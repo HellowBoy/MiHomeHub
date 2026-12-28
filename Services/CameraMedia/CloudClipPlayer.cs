@@ -87,7 +87,7 @@ public sealed class CloudClipPlayer : IDisposable
             Name = "CloudClipDecode",
         };
         // Media Foundation / COM 解码必须在 MTA；macOS 没有公寓模型
-        if (PlatformInfo.IsWindows) _thread.SetApartmentState(ApartmentState.MTA);
+        if (OperatingSystem.IsWindows()) _thread.SetApartmentState(ApartmentState.MTA);
         _thread.Start();
     }
 

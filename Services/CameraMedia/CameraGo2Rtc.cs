@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 Feiyu
+// Copyright (C) 2026 Feiyu
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -2000,6 +2000,7 @@ public static class CameraGo2Rtc
     /// <summary>配置里带着会话令牌，只给当前账户读写。</summary>
     private static void TryRestrict(string path)
     {
+        if (!OperatingSystem.IsWindows()) return;
         try
         {
             var user = WindowsIdentity.GetCurrent().User;

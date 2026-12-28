@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- 目标平台归类（提前到最前面，下面的 ItemGroup 条件都依赖它）：
        摄像头画面源按目标平台挑一份内嵌：Windows 用 go2rtc.exe（本地构建版），
@@ -86,8 +86,6 @@
     <IncludeNativeLibrariesForSelfExtract Condition="!$(RuntimeIdentifier.StartsWith('osx'))">true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
-    <!-- Prefer32bit 是 Win32 概念，macOS/Linux 上无意义 -->
-    <Prefer32bit Condition="'$(OS)' == 'Windows_NT'">true</Prefer32bit>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
     <DebugSymbols>false</DebugSymbols>

@@ -30,7 +30,9 @@ if (-not (Test-Path -LiteralPath $webDist)) {
     Write-Host "web3d\dist 不存在，先构建户型 3D 网页..."
     Push-Location $webDir
     try {
-        npm run build
+        # 部分 Windows 环境执行策略禁用 npm.ps1，优先走 npm.cmd
+        $npmCmd = if (Get-Command npm.cmd -ErrorAction SilentlyContinue) { "npm.cmd" } else { "npm" }
+        & $npmCmd run build
         if ($LASTEXITCODE -ne 0) { throw "web3d build failed with exit code $LASTEXITCODE" }
     }
     finally {

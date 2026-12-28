@@ -1,4 +1,4 @@
-﻿# Build the self-contained MiHomeHub installer (embedded payload, no Inno Setup).
+# Build the self-contained MiHomeHub installer (embedded payload, no Inno Setup).
 #
 # Usage:
 #   .\scripts\package-setup.ps1                       # use current csproj version, publish main app too
@@ -7,6 +7,7 @@
 #   .\scripts\package-setup.ps1 -Channel test -ExpiresDays 7   # 测试通道清单（不覆盖仓库根 update.json）
 #   .\scripts\package-setup.ps1 -Channel test -Stage beta      # 测试包版本号 1.1.3-beta.1（默认阶段；alpha 给自己）
 #   .\scripts\package-setup.ps1 -PublicBuild          # 纯开源包：清空后台地址与 app_id，也不带本机覆盖
+#   .\scripts\package-setup.ps1 -NoRepoWrite          # 本地测试打包：不改写仓库根 update.json 或写入 changelog/release-notes/
 #
 # Output: publish\release\<version>\MiHomeHub-Setup-<version>-win-x64.exe
 #         测试通道同时生成 TEST-NOTES.md（对比上一个测试包的更新差异）与 test-snapshot.json
@@ -15,6 +16,7 @@ param(
     [string]$Version,
     [switch]$SkipMainPublish,
     [switch]$PublicBuild,
+    [switch]$NoRepoWrite,
     [string]$Notes = "",
     [ValidateSet("stable", "test")][string]$Channel = "stable",
     [ValidateSet("alpha", "beta", "rc")][string]$Stage = "beta",
@@ -113,7 +115,7 @@ if (-not $Notes -and $Channel -ne "test") {
     if (Test-Path -LiteralPath $popupNotesFile) { $notesCandidate = $popupNotesFile }
     elseif (Test-Path -LiteralPath $versionNotesFile) { $notesCandidate = $versionNotesFile }
     elseif (Test-Path -LiteralPath $archivedNotesFile) { $notesCandidate = $archivedNotesFile }
-    if (-not $notesCandidate) {
+    if (-not $notesCandidate -and -not $NoRepoWrite) {
         # 两个都没有：让 changelog.ps1 用实时稿生成一份（没写内容时不会产出文件）
         $changeScript = Join-Path $PSScriptRoot "changelog.ps1"
         if (Test-Path -LiteralPath $changeScript) {
@@ -263,11 +265,13 @@ $json = ($manifest | ConvertTo-Json -Depth 4) + "`n"
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $releaseDir $manifestName), $json, $utf8)
 
-if ($Channel -eq "stable" -and $manifestName -eq "update.json") {
+if ($Channel -eq "stable" -and $manifestName -eq "update.json" -and -not $NoRepoWrite) {
     # 仓库根再放一份：给 jsDelivr 镜像兜底（GitHub 主站不通时 App 会读它），提交后即生效。
     # 只有正式通道的 x64 清单写这里——测试清单、arm64 清单都不能污染镜像。
     [System.IO.File]::WriteAllText((Join-Path $root "update.json"), $json, $utf8)
     Write-Host "Manifest:  $(Join-Path $releaseDir $manifestName) (stable + repo mirror)"
+} elseif ($NoRepoWrite) {
+    Write-Host "Manifest:  $(Join-Path $releaseDir $manifestName) (NoRepoWrite, repo mirror untouched)"
 } else {
     Write-Host "Manifest:  $(Join-Path $releaseDir $manifestName) (channel=$Channel, repo mirror untouched)"
 }
