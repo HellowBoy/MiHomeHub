@@ -42,11 +42,37 @@ public partial class MainViewModel : ObservableObject
     /// <summary>设置·账户：未登录时显示「扫码登录」。</summary>
     public bool ShowQrLoginAction => !IsLoggedIn;
 
-    /// <summary>本机记住的米家账号（家庭浮层「账号」区）：按上次使用时间倒序，点一行就切过去。</summary>
+    /// <summary>本机记住的个人米家账号（家庭浮层「账号」区）：按上次使用时间倒序，点一行就切过去。</summary>
     public ObservableCollection<AccountOption> Accounts { get; } = new();
+
+    /// <summary>本机记住的客户米家账号（家庭浮层「客户」区）：支持扫码登录与自定义备注。</summary>
+    public ObservableCollection<AccountOption> CustomerAccounts { get; } = new();
 
     /// <summary>只有存过账号时才显示浮层里的账号区。</summary>
     [ObservableProperty] private bool _hasSavedAccounts;
+
+    /// <summary>是否已添加客户账号。</summary>
+    [ObservableProperty] private bool _hasCustomerAccounts;
+
+    /// <summary>当前这轮扫码登录是否归入「客户」分组。</summary>
+    private bool _pendingCustomerLogin;
+
+    /// <summary>正在编辑备注的客户账号（非空时在浮层「客户」区下方显示行内编辑条）。</summary>
+    [ObservableProperty] private AccountOption? _editingAccount;
+
+    /// <summary>行内编辑条里的备注文本。</summary>
+    [ObservableProperty] private string _editingAccountRemark = "";
+
+    public bool IsEditingAccountRemark => EditingAccount is not null;
+
+    /// <summary>备注编辑条顶部显示的原账号名。</summary>
+    public string EditingAccountOriginalName => EditingAccount?.OriginalName ?? "";
+
+    partial void OnEditingAccountChanged(AccountOption? value)
+    {
+        OnPropertyChanged(nameof(IsEditingAccountRemark));
+        OnPropertyChanged(nameof(EditingAccountOriginalName));
+    }
 
     /// <summary>浮层里的登录入口文案：已登录时是「登录其他账号」，未登录时是「扫码登录」。</summary>
     public string LoginActionText => IsLoggedIn ? "登录其他账号" : "扫码登录";
@@ -125,6 +151,7 @@ public partial class MainViewModel : ObservableObject
         {
             CancelAuth();
             ClearQrImage();
+            _pendingCustomerLogin = false;
             return;
         }
         if (!_authBusy) _ = QrLoginAsync();
@@ -144,6 +171,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Login()
     {
+        _pendingCustomerLogin = false;
         // 扫码换号前先把手上的账号存进列表：新账号登录成功后还能一键切回来
         RememberCurrentAccount();
         IsHomeOpen = false;
@@ -152,6 +180,91 @@ public partial class MainViewModel : ObservableObject
         IsLoginOpen = true;
         // 面板本来就开着（没触发 IsLoginOpen 变更）时手动再来一轮
         if (wasOpen) _ = QrLoginAsync();
+    }
+
+    /// <summary>扫码登录「客户」家庭：登录成功后自动归入「客户」分组，支持备注。</summary>
+    [RelayCommand]
+    private void LoginCustomer()
+    {
+        _pendingCustomerLogin = true;
+        RememberCurrentAccount();
+        IsHomeOpen = false;
+        IsSettingsOpen = false;
+        var wasOpen = IsLoginOpen;
+        IsLoginOpen = true;
+        if (wasOpen) _ = QrLoginAsync();
+    }
+
+    /// <summary>开始编辑某个客户账号的备注（在家庭浮层里就地展开编辑条）。</summary>
+    [RelayCommand]
+    private void BeginEditAccountRemark(AccountOption? option)
+    {
+        if (option == null || option.IsAdd) return;
+        EditingAccount = option;
+        EditingAccountRemark = option.Remark;
+    }
+
+    /// <summary>保存客户账号备注并持久化到 accounts.json。</summary>
+    [RelayCommand]
+    private void SaveAccountRemark()
+    {
+        var option = EditingAccount;
+        if (option == null) return;
+        var remark = (EditingAccountRemark ?? "").Trim();
+        var records = AccountStore.Load();
+        var record = records.FirstOrDefault(r =>
+            string.Equals(string.IsNullOrWhiteSpace(r.Uid) ? r.Auth.UserId : r.Uid, option.Uid, StringComparison.Ordinal));
+        if (record != null)
+        {
+            record.Remark = remark;
+            AccountStore.Save(records);
+            option.Remark = remark;
+            Log(remark.Length > 0
+                ? $"已更新「{option.OriginalName}」备注：{remark}"
+                : $"已清空「{option.OriginalName}」备注");
+        }
+        EditingAccount = null;
+        EditingAccountRemark = "";
+    }
+
+    /// <summary>取消备注编辑。</summary>
+    [RelayCommand]
+    private void CancelEditAccountRemark()
+    {
+        EditingAccount = null;
+        EditingAccountRemark = "";
+    }
+
+    /// <summary>把指定账号移到「客户」分组。</summary>
+    [RelayCommand]
+    private void MoveAccountToCustomer(AccountOption? option)
+    {
+        if (option == null || option.IsAdd || option.IsCustomer) return;
+        MoveAccountToGroup(option.Uid, toCustomer: true);
+    }
+
+    /// <summary>把指定账号移到「账号」分组。</summary>
+    [RelayCommand]
+    private void MoveAccountToPersonal(AccountOption? option)
+    {
+        if (option == null || option.IsAdd || !option.IsCustomer) return;
+        MoveAccountToGroup(option.Uid, toCustomer: false);
+    }
+
+    /// <summary>调整账号所属分组（个人「账号」 ↔ 「客户」），立即落盘并刷新列表。</summary>
+    public void MoveAccountToGroup(string uid, bool toCustomer)
+    {
+        if (string.IsNullOrWhiteSpace(uid)) return;
+        var records = AccountStore.Load();
+        var record = records.FirstOrDefault(r =>
+            string.Equals(string.IsNullOrWhiteSpace(r.Uid) ? r.Auth.UserId : r.Uid, uid, StringComparison.Ordinal));
+        if (record == null || record.IsCustomer == toCustomer) return;
+
+        record.IsCustomer = toCustomer;
+        AccountStore.Save(records);
+        ReloadAccounts();
+        var name = string.IsNullOrWhiteSpace(record.NickName) ? uid : record.NickName.Trim();
+        Log($"已将「{name}」移至{(toCustomer ? "客户" : "账号")}分组");
     }
 
     /// <summary>
@@ -283,6 +396,7 @@ public partial class MainViewModel : ObservableObject
         IsLoginOpen = false;
         // 登录成功就把这个账号记进本机账号列表（名片稍后补昵称与头像）
         RememberCurrentAccount();
+        _pendingCustomerLogin = false;
         // 只记登录方式与结果，不记账号/昵称/家庭
         TelemetryService.Track("mijia_login", "米家登录", new Dictionary<string, object?>
         {
@@ -312,9 +426,12 @@ public partial class MainViewModel : ObservableObject
         _auth.Logout();
         // 临时登录开关跟着复位：退出后回到「默认保存」的常态
         TempLogin = false;
+        var hasSavedAfterRemove = AccountStore.Load().Count > 0;
         CameraGo2Rtc.ClearAccountConfig();
         _desktopRestorePending = true;
-        ResetSessionUi();
+        if (hasSavedAfterRemove)
+            AvatarCache.Remove(uid);
+        ResetSessionUi(clearAvatarCaches: !hasSavedAfterRemove);
         IsLoggedIn = false;
         StatusText = "未登录";
         IsDrawerOpen = false;
@@ -339,10 +456,11 @@ public partial class MainViewModel : ObservableObject
     private async Task SwitchAccount(AccountOption? option)
     {
         if (option == null || _authBusy) return;
-        // 「＋ 登录」占位：只是打开扫码，不动当前账号
+        // 「＋ 登录」/「＋ 客户」占位：只是打开扫码，不动当前账号
         if (option.IsAdd)
         {
-            Login();
+            if (option.IsCustomer) LoginCustomer();
+            else Login();
             return;
         }
         // 选中即收起浮层，和切换家庭同一个手感
@@ -393,7 +511,13 @@ public partial class MainViewModel : ObservableObject
     private async Task LoadCurrentAvatarAsync(string uid, string url)
     {
         var bitmap = await AvatarCache.LoadAsync(uid, url);
-        if (bitmap is not null) await Dispatcher.UIThread.InvokeAsync(() => AccountAvatar = bitmap);
+        if (bitmap is null) return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            // 异步下载回来时用户可能已切走账号，避免旧账号头像覆盖新账号
+            if (!string.Equals(_auth.Auth.UserId, uid, StringComparison.Ordinal)) return;
+            AccountAvatar = bitmap;
+        });
     }
 
     /// <summary>
@@ -429,6 +553,11 @@ public partial class MainViewModel : ObservableObject
             record.AvatarUrl = _accountAvatarUrl;
             changed = true;
         }
+        if (_pendingCustomerLogin && !record.IsCustomer)
+        {
+            record.IsCustomer = true;
+            changed = true;
+        }
         record.SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         AccountStore.Save(records);
 
@@ -439,7 +568,7 @@ public partial class MainViewModel : ObservableObject
         else Dispatcher.UIThread.Post(ReloadAccounts);
     }
 
-    /// <summary>按账号列表重建浮层里的「账号」区，并把当前账号标上描边与绿点。</summary>
+    /// <summary>按账号列表重建浮层里的「账号」与「客户」区，并把当前账号标上描边与绿点。</summary>
     private void ReloadAccounts()
     {
         var records = AccountStore.Load();
@@ -447,28 +576,36 @@ public partial class MainViewModel : ObservableObject
         records.Sort((a, b) => b.SavedAt.CompareTo(a.SavedAt));
 
         Accounts.Clear();
+        CustomerAccounts.Clear();
         foreach (var r in records)
         {
             var uid = string.IsNullOrWhiteSpace(r.Uid) ? r.Auth.UserId : r.Uid;
-            Accounts.Add(new AccountOption
+            var opt = new AccountOption
             {
                 Uid = uid,
                 NickName = r.NickName,
                 AvatarUrl = r.AvatarUrl,
+                IsCustomer = r.IsCustomer,
+                Remark = r.Remark,
                 IsCurrent = !string.IsNullOrEmpty(currentUid)
                             && string.Equals(uid, currentUid, StringComparison.Ordinal),
-            });
+            };
+            if (r.IsCustomer) CustomerAccounts.Add(opt);
+            else Accounts.Add(opt);
         }
-        // 末尾固定一枚「＋ 登录」：换号 / 首次登录都从这里进，不用在别处再放一个按钮
-        Accounts.Add(new AccountOption { Uid = "", IsAdd = true });
+        // 各自末尾固定一枚占位：普通「＋ 登录」、客户「＋ 客户」
+        Accounts.Add(new AccountOption { Uid = "", IsAdd = true, IsCustomer = false });
+        CustomerAccounts.Add(new AccountOption { Uid = "", IsAdd = true, IsCustomer = true });
 
         HasSavedAccounts = records.Count > 0;
+        HasCustomerAccounts = CustomerAccounts.Count > 1;
         _ = LoadSavedAccountAvatarsAsync();
     }
 
     private async Task LoadSavedAccountAvatarsAsync()
     {
-        foreach (var account in Accounts.ToList())
+        var snapshot = Accounts.Concat(CustomerAccounts).ToList();
+        foreach (var account in snapshot)
         {
             if (string.IsNullOrWhiteSpace(account.AvatarUrl)) continue;
             var bitmap = await AvatarCache.LoadAsync(account.Uid, account.AvatarUrl);
@@ -498,15 +635,13 @@ public partial class MainViewModel : ObservableObject
         // 退出登录时释放跨会话常驻缓存：Skia 原生像素不计入托管堆，不 Dispose 会一直占内存
         MijiaIconService.Reset();
         SceneIconService.Reset();
-        // 账号头像是账号级数据，跟凭证一起清：磁盘原图和内存里那张都不留；
-        // 切换账号时保留（clearAvatarCaches=false），各账号头像按 uid 分文件，切回来不用重下
+        // 账号头像 URL 是当前会话级状态：无论是否保留磁盘缓存（切号），都必须清掉，
+        // 避免随后 RememberCurrentAccount 把上一个账号的 URL 写入新账号记录。
         AccountAvatar = null;
         AccountNickName = "";
+        _accountAvatarUrl = "";
         if (clearAvatarCaches)
-        {
-            _accountAvatarUrl = "";
             AvatarCache.Clear();
-        }
         DeviceSpecService.Clear();
         // 桌面组件窗口持有 MijiaDevice 实例（进而持有 Icon Bitmap），不清空它们设备就回收不掉
         DesktopHost.HideAll();
@@ -612,6 +747,9 @@ public partial class MainViewModel : ObservableObject
         EnvReadingsCountText = "";
         EnvSourceText = "";
         HasSpeaker = false;
+        GeekHubs.Clear();
+        HasGeekHub = false;
+        OnPropertyChanged(nameof(HasMultipleGeekHubs));
         _suppressSpeakerSelect = true;
         SelectedSpeakerValue = null;
         _suppressSpeakerSelect = false;

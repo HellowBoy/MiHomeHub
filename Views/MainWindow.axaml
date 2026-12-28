@@ -252,6 +252,39 @@
                         </StackPanel>
                     </Grid>
                 </Button>
+                <!-- 极客：仅检测到支持极客功能的网关（独立中枢或内置中枢的路由器）时出现；多个网关时点击弹菜单选择 -->
+                <Button x:Name="GeekBtn" Classes="GeekCapsule"
+                        IsVisible="{Binding HasGeekHub}"
+                        ctl:ChipEnter.Enabled="True"
+                        Click="GeekBtn_Click"
+                        ToolTip.Tip="极客版（自动化本地编辑器）">
+                    <Grid>
+                        <Border Classes="CapTint Geek" />
+                        <StackPanel Orientation="Horizontal" Spacing="4"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Viewbox Width="15" Height="15" VerticalAlignment="Center">
+                                <Panel Width="24" Height="24">
+                                    <Path Stroke="{DynamicResource GeekCapsuleAccentBrush}" StrokeThickness="1.8"
+                                          StrokeLineCap="Round" StrokeJoin="Round"
+                                          Data="M5 4 H19 A2 2 0 0 1 21 6 V18 A2 2 0 0 1 19 20 H5 A2 2 0 0 1 3 18 V6 A2 2 0 0 1 5 4 Z M8 9 L11.5 12 L8 15 M13 15 H16.5" />
+                                </Panel>
+                            </Viewbox>
+                            <TextBlock Classes="CapLabel" Text="极客" VerticalAlignment="Center" Margin="2,0" />
+                            <Path Width="8" Height="4" Stretch="Fill" Margin="0,0,1,0"
+                                  VerticalAlignment="Center"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Data="M6 9 L12 15 L18 9">
+                                <Path.IsVisible>
+                                    <MultiBinding Converter="{x:Static bconv:BoolConverters.And}">
+                                        <Binding Path="HasMultipleGeekHubs" />
+                                        <Binding Path="!TitleBarCompact" />
+                                    </MultiBinding>
+                                </Path.IsVisible>
+                            </Path>
+                        </StackPanel>
+                    </Grid>
+                </Button>
             </StackPanel>
             <!-- 刷新 + 搜索：两枚 32px 圆钮并排；刷新放左侧，搜索圆钮在最右，点击后就地向右展开成输入框（宽 32 → 252），不会挡住刷新钮 -->
             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8"

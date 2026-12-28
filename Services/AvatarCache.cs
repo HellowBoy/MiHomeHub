@@ -26,6 +26,7 @@ public static class AvatarCache
     private static readonly object Gate = new();
 
     private static Bitmap? _bitmap;
+    private static string _uid = "";
     private static string _url = "";
 
     private static readonly HttpClient Http = new(new HttpClientHandler
@@ -46,7 +47,7 @@ public static class AvatarCache
 
         lock (Gate)
         {
-            if (_bitmap is not null && _url == url) return _bitmap;
+            if (_bitmap is not null && _uid == uid && _url == url) return _bitmap;
         }
 
         try
@@ -62,7 +63,7 @@ public static class AvatarCache
                 var fromDisk = Decode(await File.ReadAllBytesAsync(imgPath));
                 if (fromDisk is not null)
                 {
-                    Swap(url, fromDisk);
+                    Swap(uid, url, fromDisk);
                     return fromDisk;
                 }
             }
@@ -75,7 +76,7 @@ public static class AvatarCache
             // 原图落盘（以后换显示尺寸只要重新解码，不用再走网络）
             await File.WriteAllBytesAsync(imgPath, bytes);
             await File.WriteAllTextAsync(urlPath, url);
-            Swap(url, bitmap);
+            Swap(uid, url, bitmap);
             return bitmap;
         }
         catch
@@ -85,12 +86,39 @@ public static class AvatarCache
         }
     }
 
+    /// <summary>只清理单个账号的头像缓存（退出当前账号但本机仍有其他账号时使用）。</summary>
+    public static void Remove(string? uid)
+    {
+        if (string.IsNullOrWhiteSpace(uid)) return;
+        lock (Gate)
+        {
+            if (_uid == uid)
+            {
+                _bitmap = null;
+                _uid = "";
+                _url = "";
+            }
+        }
+        try
+        {
+            var imgPath = Path.Combine(Dir, SafeName(uid) + ".img");
+            var urlPath = Path.Combine(Dir, SafeName(uid) + ".url");
+            if (File.Exists(imgPath)) File.Delete(imgPath);
+            if (File.Exists(urlPath)) File.Delete(urlPath);
+        }
+        catch
+        {
+            // 删不掉不影响正确性：下次登录 URL 对不上会重下
+        }
+    }
+
     /// <summary>退出登录时清空（磁盘 + 内存），跟凭证、设备缓存同一套口径。</summary>
     public static void Clear()
     {
         lock (Gate)
         {
             _bitmap = null;
+            _uid = "";
             _url = "";
         }
         try
@@ -103,11 +131,12 @@ public static class AvatarCache
         }
     }
 
-    private static void Swap(string url, Bitmap bitmap)
+    private static void Swap(string uid, string url, Bitmap bitmap)
     {
         // 不 Dispose 旧图：它还绑在界面上的 Image 里，换引用就够，96 px 的小图留着也无所谓
         lock (Gate)
         {
+            _uid = uid;
             _bitmap = bitmap;
             _url = url;
         }

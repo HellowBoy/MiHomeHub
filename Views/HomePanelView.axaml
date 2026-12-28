@@ -44,68 +44,183 @@
                     <Button Grid.Column="2" Classes="PanelText" Content="退出登录"
                             Command="{Binding LogoutCommand}" IsVisible="{Binding IsLoggedIn}" />
                 </Grid>
-                <!-- 账号：头像位横排（末尾一枚「＋ 登录」） -->
-                <StackPanel Spacing="4">
-                    <TextBlock Classes="PanelSection" Text="账号" Margin="12,2,0,0" />
-                    <ItemsControl ItemsSource="{Binding Accounts}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:AccountOption">
-                                <Button Classes="AccountDot"
-                                        Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SwitchAccountCommand}"
-                                        CommandParameter="{Binding}">
-                                    <StackPanel Spacing="1" HorizontalAlignment="Center">
-                                        <Panel Width="34" Height="34">
-                                            <!-- 头像本体 -->
-                                            <Border Width="27" Height="27" CornerRadius="13.5" ClipToBounds="True"
-                                                    Background="{DynamicResource AccentSoftBrush}"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                    IsVisible="{Binding !IsAdd}">
-                                                <Panel>
-                                                    <Path Width="12" Height="12" Stretch="Uniform"
+                <!-- 账号：头像位横排（末尾一枚「＋ 登录」），支持右键备注与拖动到「客户」分组 -->
+                <Border x:Name="AccountsGroupBorder" CornerRadius="10" Padding="2,4"
+                        BorderThickness="1" BorderBrush="Transparent">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="PanelSection" Text="账号" Margin="10,0,0,0" />
+                        <ItemsControl ItemsSource="{Binding Accounts}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:AccountOption">
+                                    <Button Classes="AccountDot"
+                                            ToolTip.Tip="{Binding ToolTipText}"
+                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SwitchAccountCommand}"
+                                            CommandParameter="{Binding}">
+                                        <Button.ContextMenu>
+                                            <ContextMenu Theme="{StaticResource CardContextMenu}" IsVisible="{Binding !IsAdd}">
+                                                <MenuItem Theme="{StaticResource CardMenuItem}"
+                                                          Header="编辑备注"
+                                                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BeginEditAccountRemarkCommand}"
+                                                          CommandParameter="{Binding}" />
+                                                <MenuItem Theme="{StaticResource CardMenuItem}"
+                                                          Header="移至客户分组"
+                                                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).MoveAccountToCustomerCommand}"
+                                                          CommandParameter="{Binding}" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                        <StackPanel Spacing="1" HorizontalAlignment="Center">
+                                            <Panel Width="34" Height="34">
+                                                <!-- 头像本体 -->
+                                                <Border Width="27" Height="27" CornerRadius="13.5" ClipToBounds="True"
+                                                        Background="{DynamicResource AccentSoftBrush}"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        IsVisible="{Binding !IsAdd}">
+                                                    <Panel>
+                                                        <Path Width="12" Height="12" Stretch="Uniform"
+                                                              Stroke="{DynamicResource Text3Brush}" StrokeThickness="1.6"
+                                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              Data="M12 11.6 A3.4 3.4 0 1 0 12 4.8 A3.4 3.4 0 1 0 12 11.6 Z M5.5 20.5 C5.5 17 8.2 15.2 12 15.2 C15.8 15.2 18.5 17 18.5 20.5"
+                                                              IsVisible="{Binding !HasAvatar}" />
+                                                        <Image Source="{Binding Avatar}" Stretch="UniformToFill"
+                                                               IsVisible="{Binding HasAvatar}" />
+                                                    </Panel>
+                                                </Border>
+                                                <!-- 当前账号：外描边 + 右下绿点 -->
+                                                <Border Width="34" Height="34" CornerRadius="17" BorderThickness="1.5"
+                                                        BorderBrush="{DynamicResource Accent2Brush}"
+                                                        IsVisible="{Binding IsCurrent}" />
+                                                <Border Width="9" Height="9" CornerRadius="4.5"
+                                                        Background="{DynamicResource GreenBrush}"
+                                                        BorderBrush="{DynamicResource CardSolidBrush}" BorderThickness="1.5"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                        Margin="0,0,-1,-1"
+                                                        IsVisible="{Binding IsCurrent}" />
+                                                <!-- ＋ 登录位：虚线圈 + 加号 -->
+                                                <Panel IsVisible="{Binding IsAdd}">
+                                                    <Ellipse Width="29" Height="29"
+                                                             Stroke="{DynamicResource LineBrush}" StrokeThickness="1.2"
+                                                             StrokeDashArray="3,2" />
+                                                    <Path Width="10" Height="10" Stretch="Uniform"
                                                           Stroke="{DynamicResource Text3Brush}" StrokeThickness="1.6"
-                                                          StrokeLineCap="Round" StrokeJoin="Round"
-                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                          Data="M12 11.6 A3.4 3.4 0 1 0 12 4.8 A3.4 3.4 0 1 0 12 11.6 Z M5.5 20.5 C5.5 17 8.2 15.2 12 15.2 C15.8 15.2 18.5 17 18.5 20.5"
-                                                          IsVisible="{Binding !HasAvatar}" />
-                                                    <Image Source="{Binding Avatar}" Stretch="UniformToFill"
-                                                           IsVisible="{Binding HasAvatar}" />
+                                                          StrokeLineCap="Round" Data="M12 4 V20 M4 12 H20"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Panel>
-                                            </Border>
-                                            <!-- 当前账号：外描边 + 右下绿点 -->
-                                            <Border Width="34" Height="34" CornerRadius="17" BorderThickness="1.5"
-                                                    BorderBrush="{DynamicResource Accent2Brush}"
-                                                    IsVisible="{Binding IsCurrent}" />
-                                            <Border Width="9" Height="9" CornerRadius="4.5"
-                                                    Background="{DynamicResource GreenBrush}"
-                                                    BorderBrush="{DynamicResource CardSolidBrush}" BorderThickness="1.5"
-                                                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                    Margin="0,0,-1,-1"
-                                                    IsVisible="{Binding IsCurrent}" />
-                                            <!-- ＋ 登录位：虚线圈 + 加号 -->
-                                            <Panel IsVisible="{Binding IsAdd}">
-                                                <Ellipse Width="29" Height="29"
-                                                         Stroke="{DynamicResource LineBrush}" StrokeThickness="1.2"
-                                                         StrokeDashArray="3,2" />
-                                                <Path Width="10" Height="10" Stretch="Uniform"
-                                                      Stroke="{DynamicResource Text3Brush}" StrokeThickness="1.6"
-                                                      StrokeLineCap="Round" Data="M12 4 V20 M4 12 H20"
-                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Panel>
-                                        </Panel>
-                                        <TextBlock Text="{Binding DisplayName}" FontSize="10" MaxWidth="48"
-                                                   TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource Text2Brush}" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="10" MaxWidth="48"
+                                                       TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                                       Foreground="{DynamicResource Text2Brush}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <!-- 客户：扫码登录客户家庭，支持右键备注与拖动到「账号」分组（末尾一枚「＋ 客户」） -->
+                <Border x:Name="CustomersGroupBorder" CornerRadius="10" Padding="2,4"
+                        BorderThickness="1" BorderBrush="Transparent">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="PanelSection" Text="客户" Margin="10,0,0,0" />
+                        <ItemsControl ItemsSource="{Binding CustomerAccounts}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:AccountOption">
+                                    <Button Classes="AccountDot"
+                                            ToolTip.Tip="{Binding ToolTipText}"
+                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SwitchAccountCommand}"
+                                            CommandParameter="{Binding}">
+                                        <Button.ContextMenu>
+                                            <ContextMenu Theme="{StaticResource CardContextMenu}" IsVisible="{Binding !IsAdd}">
+                                                <MenuItem Theme="{StaticResource CardMenuItem}"
+                                                          Header="编辑备注"
+                                                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BeginEditAccountRemarkCommand}"
+                                                          CommandParameter="{Binding}" />
+                                                <MenuItem Theme="{StaticResource CardMenuItem}"
+                                                          Header="移至账号分组"
+                                                          Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).MoveAccountToPersonalCommand}"
+                                                          CommandParameter="{Binding}" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                        <StackPanel Spacing="1" HorizontalAlignment="Center">
+                                            <Panel Width="34" Height="34">
+                                                <!-- 头像本体 -->
+                                                <Border Width="27" Height="27" CornerRadius="13.5" ClipToBounds="True"
+                                                        Background="{DynamicResource AccentSoftBrush}"
+                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        IsVisible="{Binding !IsAdd}">
+                                                    <Panel>
+                                                        <Path Width="12" Height="12" Stretch="Uniform"
+                                                              Stroke="{DynamicResource Text3Brush}" StrokeThickness="1.6"
+                                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                              Data="M12 11.6 A3.4 3.4 0 1 0 12 4.8 A3.4 3.4 0 1 0 12 11.6 Z M5.5 20.5 C5.5 17 8.2 15.2 12 15.2 C15.8 15.2 18.5 17 18.5 20.5"
+                                                              IsVisible="{Binding !HasAvatar}" />
+                                                        <Image Source="{Binding Avatar}" Stretch="UniformToFill"
+                                                               IsVisible="{Binding HasAvatar}" />
+                                                    </Panel>
+                                                </Border>
+                                                <!-- 当前账号：外描边 + 右下绿点 -->
+                                                <Border Width="34" Height="34" CornerRadius="17" BorderThickness="1.5"
+                                                        BorderBrush="{DynamicResource Accent2Brush}"
+                                                        IsVisible="{Binding IsCurrent}" />
+                                                <Border Width="9" Height="9" CornerRadius="4.5"
+                                                        Background="{DynamicResource GreenBrush}"
+                                                        BorderBrush="{DynamicResource CardSolidBrush}" BorderThickness="1.5"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                        Margin="0,0,-1,-1"
+                                                        IsVisible="{Binding IsCurrent}" />
+                                                <!-- ＋ 客户位：虚线圈 + 加号 -->
+                                                <Panel IsVisible="{Binding IsAdd}">
+                                                    <Ellipse Width="29" Height="29"
+                                                             Stroke="{DynamicResource LineBrush}" StrokeThickness="1.2"
+                                                             StrokeDashArray="3,2" />
+                                                    <Path Width="10" Height="10" Stretch="Uniform"
+                                                          Stroke="{DynamicResource Text3Brush}" StrokeThickness="1.6"
+                                                          StrokeLineCap="Round" Data="M12 4 V20 M4 12 H20"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Panel>
+                                            </Panel>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="10" MaxWidth="48"
+                                                       TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                                       Foreground="{DynamicResource Text2Brush}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <!-- 行内备注编辑条：右键任意账号 → 编辑备注（顶部显示原账号名） -->
+                <Border IsVisible="{Binding IsEditingAccountRemark}"
+                        Margin="6,0,6,0" Padding="8,6" CornerRadius="8"
+                        Background="{DynamicResource AccentSoftBrush}">
+                    <StackPanel Spacing="6">
+                        <TextBlock FontSize="11.5"
+                                   Foreground="{DynamicResource Text2Brush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Text="{Binding EditingAccountOriginalName, StringFormat='原账号：{0}'}" />
+                        <TextBox Text="{Binding EditingAccountRemark, Mode=TwoWay}"
+                                 Watermark="输入备注（如：家、办公室、张先生家）"
+                                 FontSize="12" MaxLength="24" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                            <Button Classes="PanelText" Content="取消"
+                                    Command="{Binding CancelEditAccountRemarkCommand}" />
+                            <Button Classes="PanelText" Content="保存"
+                                    Foreground="{DynamicResource Accent2Brush}"
+                                    Command="{Binding SaveAccountRemarkCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
                 <StackPanel Spacing="8" IsVisible="{Binding HasHomeList}">
                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="4,0" />
                     <!-- 家庭：选中项带强调色与行尾勾选 -->

@@ -268,6 +268,13 @@
                     </LinearGradientBrush>
                     <SolidColorBrush x:Key="MusicCapsuleTextBrush" Color="#FFD6E8"/>
                     <SolidColorBrush x:Key="MusicCapsuleAccentBrush" Color="#FF9DC7"/>
+                    <LinearGradientBrush x:Key="GeekCapsuleTintBrush" StartPoint="0%,50%" EndPoint="100%,50%">
+                        <GradientStop Color="#732DD4BF" Offset="0"/>
+                        <GradientStop Color="#362DD4BF" Offset="0.42"/>
+                        <GradientStop Color="#002DD4BF" Offset="0.78"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="GeekCapsuleTextBrush" Color="#C9F7F0"/>
+                    <SolidColorBrush x:Key="GeekCapsuleAccentBrush" Color="#5EEAD4"/>
                     <LinearGradientBrush x:Key="Home3DCapsuleTintBrush" StartPoint="0%,50%" EndPoint="100%,50%">
                         <GradientStop Color="#7338C6FF" Offset="0"/>
                         <GradientStop Color="#3638C6FF" Offset="0.42"/>
@@ -292,6 +299,7 @@
                     <!-- 彩色胶囊一律不描边（深色 / 浅色 / 毛玻璃、静止 / 悬停 / 展开都不画边），靠底色、柔光与文字色区分状态 -->
                     <SolidColorBrush x:Key="XiaoAiCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="MusicCapsuleHoverLineBrush" Color="#00000000"/>
+                    <SolidColorBrush x:Key="GeekCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="Home3DCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="AiCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="FamilyCapsuleHoverLineBrush" Color="#00000000"/>
@@ -868,6 +876,13 @@
                     </LinearGradientBrush>
                     <SolidColorBrush x:Key="MusicCapsuleTextBrush" Color="#C22E7C"/>
                     <SolidColorBrush x:Key="MusicCapsuleAccentBrush" Color="#E8559B"/>
+                    <LinearGradientBrush x:Key="GeekCapsuleTintBrush" StartPoint="0%,50%" EndPoint="100%,50%">
+                        <GradientStop Color="#3B14B8A6" Offset="0"/>
+                        <GradientStop Color="#1E14B8A6" Offset="0.30"/>
+                        <GradientStop Color="#0014B8A6" Offset="0.58"/>
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="GeekCapsuleTextBrush" Color="#0F766E"/>
+                    <SolidColorBrush x:Key="GeekCapsuleAccentBrush" Color="#0D9488"/>
                     <LinearGradientBrush x:Key="Home3DCapsuleTintBrush" StartPoint="0%,50%" EndPoint="100%,50%">
                         <GradientStop Color="#3B2BA8F0" Offset="0"/>
                         <GradientStop Color="#1E2BA8F0" Offset="0.30"/>
@@ -892,6 +907,7 @@
                     <!-- 浅色模式彩色胶囊一律不描边：悬停 / 展开的描边色置透明 -->
                     <SolidColorBrush x:Key="XiaoAiCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="MusicCapsuleHoverLineBrush" Color="#00000000"/>
+                    <SolidColorBrush x:Key="GeekCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="Home3DCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="AiCapsuleHoverLineBrush" Color="#00000000"/>
                     <SolidColorBrush x:Key="FamilyCapsuleHoverLineBrush" Color="#00000000"/>

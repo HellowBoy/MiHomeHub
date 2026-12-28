@@ -24,5 +24,11 @@ public class AccountRecord
     /// <summary>上次使用时间（Unix 毫秒）：账号列表按它倒序，最近用过的排最前。</summary>
     [JsonPropertyName("savedAt")] public long SavedAt { get; set; }
 
+    /// <summary>是否为「客户」分组的账号（用于售后/代管客户家庭）。</summary>
+    [JsonPropertyName("isCustomer")] public bool IsCustomer { get; set; }
+
+    /// <summary>客户账号备注（显示名优先取备注，没有则回落昵称）。</summary>
+    [JsonPropertyName("remark")] public string Remark { get; set; } = "";
+
     [JsonPropertyName("auth")] public AuthData Auth { get; set; } = new();
 }

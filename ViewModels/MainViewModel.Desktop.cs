@@ -158,6 +158,7 @@ public partial class MainViewModel : IDeviceCardHost
         RebuildHomeGroups();
         UpdateStats();
         RefreshSpeakers();
+        RefreshGeekHubs();
         Log($"已移除设备「{device.CardName}」，可在 设置 → 设备 → 已移除设备 恢复");
     }
 
@@ -178,6 +179,7 @@ public partial class MainViewModel : IDeviceCardHost
         RebuildHomeGroups();
         UpdateStats();
         RefreshSpeakers();
+        RefreshGeekHubs();
         Log($"已恢复设备「{device.CardName}」");
     }
 

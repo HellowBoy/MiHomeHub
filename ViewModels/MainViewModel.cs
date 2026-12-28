@@ -798,6 +798,7 @@ public partial class MainViewModel : ObservableObject
         RebuildHomeGroups();
         UpdateStats();
         RefreshSpeakers();
+        RefreshGeekHubs();
         Log(value ? "已隐藏开关类设备" : "已显示开关类设备");
     }
 
@@ -2151,17 +2152,41 @@ HomeWatchTick();
     private async Task LoadAccountProfileAsync()
     {
         if (_client == null || SelectedHome == null) return;
+        var expectedUid = _auth.Auth.UserId;
+        if (string.IsNullOrWhiteSpace(expectedUid)) return;
         try
         {
             var profile = await _client.GetAccountProfileAsync(SelectedHome.Id);
             if (profile == null) return;
-            await Dispatcher.UIThread.InvokeAsync(() => AccountNickName = profile.NickName);
+            // 请求期间若用户已切换账号，丢弃过期名片，避免串号覆盖
+            if (!string.Equals(_auth.Auth.UserId, expectedUid, StringComparison.Ordinal)) return;
+            if (!string.IsNullOrWhiteSpace(profile.Uid)
+                && !string.Equals(profile.Uid, expectedUid, StringComparison.Ordinal)) return;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!string.Equals(_auth.Auth.UserId, expectedUid, StringComparison.Ordinal)) return;
+                AccountNickName = profile.NickName;
+            });
             // 名片是账号级的：昵称与头像直链一起记进账号列表，下次切回来不用再问
             _accountAvatarUrl = profile.AvatarUrl;
             RememberCurrentAccount();
-            if (string.IsNullOrWhiteSpace(profile.AvatarUrl)) return;
+            if (string.IsNullOrWhiteSpace(profile.AvatarUrl))
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (!string.Equals(_auth.Auth.UserId, expectedUid, StringComparison.Ordinal)) return;
+                    AccountAvatar = null;
+                });
+                return;
+            }
             var bitmap = await AvatarCache.LoadAsync(profile.Uid, profile.AvatarUrl);
-            if (bitmap is not null) await Dispatcher.UIThread.InvokeAsync(() => AccountAvatar = bitmap);
+            if (bitmap is null) return;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!string.Equals(_auth.Auth.UserId, expectedUid, StringComparison.Ordinal)) return;
+                AccountAvatar = bitmap;
+            });
         }
         catch (Exception ex)
         {
@@ -2266,6 +2291,7 @@ HomeWatchTick();
                 RebuildRooms();
                 ApplyFilter();
                 RefreshSpeakers();
+                RefreshGeekHubs();
             }, DispatcherPriority.Background);
         });
         Log($"已加载本地缓存的 {cached.Count} 个设备（开关按关显示）");
@@ -2444,6 +2470,7 @@ HomeWatchTick();
                         RebuildRooms();
                         ApplyFilter();
                         RefreshSpeakers();
+                        RefreshGeekHubs();
                     }, DispatcherPriority.Background);
                 }
                 finally
@@ -2472,7 +2499,7 @@ HomeWatchTick();
             _ = LoadIconsAsync(devices);
 
             // 家里的路由器有没有内置中枢：设备列表到手先探一次，遥控按键那句提醒要早知道「家里有中枢」
-            _ = WarmUpHomeHubsAsync(devices);
+            _ = WarmUpHomeHubsAsync(devices, RefreshGeekHubs);
 
             // 规格解析较慢（每种型号一次请求），放后台跑，完成后再刷新状态与读数
             _ = ResolveSpecsThenRefreshAsync(devices, gen);
@@ -2654,6 +2681,7 @@ HomeWatchTick();
 
         // 规格解析后才知道哪些是音箱、哪些有耗材；这里统一刷新这两块的候选与汇总
         RefreshSpeakers();
+        RefreshGeekHubs();
         RebuildConsumables();
         RecomputeEnvironment();
         _ = RefreshEnergyStatsAsync(true);

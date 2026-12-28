@@ -1,4 +1,4 @@
-﻿<Styles
+<Styles
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ani="clr-namespace:Avalonia.Animation.Easings;assembly=Avalonia.Base"
@@ -1199,7 +1199,7 @@
              左右内边距统一收在这一条：胶囊同一数值，内容不再各自留 Margin；内容撑满内圈好让柔光层贴边 -->
         <!-- 自绘胶囊外壳：不套 Fluent 默认模板，圆角边里直接挂 BoxShadow（浅色下白底靠柔阴影立轮廓，深色下阴影为 0），
              悬停/按下只换底与描边，颜色都走实色可平滑过渡 -->
-        <Style Selector="Button.XiaoAiCapsule, Button.MusicCapsule, Button.Home3DCapsule, Button.AiCapsule">
+        <Style Selector="Button.XiaoAiCapsule, Button.MusicCapsule, Button.GeekCapsule, Button.Home3DCapsule, Button.AiCapsule">
             <Setter Property="Height" Value="32" />
             <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Padding" Value="12,0" />
@@ -1238,6 +1238,9 @@
         <Style Selector="Button.MusicCapsule">
             <Setter Property="Foreground" Value="{DynamicResource MusicCapsuleTextBrush}" />
         </Style>
+        <Style Selector="Button.GeekCapsule">
+            <Setter Property="Foreground" Value="{DynamicResource GeekCapsuleTextBrush}" />
+        </Style>
         <Style Selector="Button.Home3DCapsule">
             <Setter Property="Foreground" Value="{DynamicResource Home3DCapsuleTextBrush}" />
         </Style>
@@ -1266,6 +1269,9 @@
         <Style Selector="Border.CapTint.Music">
             <Setter Property="Background" Value="{DynamicResource MusicCapsuleTintBrush}" />
         </Style>
+        <Style Selector="Border.CapTint.Geek">
+            <Setter Property="Background" Value="{DynamicResource GeekCapsuleTintBrush}" />
+        </Style>
         <Style Selector="Border.CapTint.Home3D">
             <Setter Property="Background" Value="{DynamicResource Home3DCapsuleTintBrush}" />
         </Style>
@@ -1275,11 +1281,11 @@
         <Style Selector="Border.CapTint.Family">
             <Setter Property="Background" Value="{DynamicResource FamilyCapsuleTintBrush}" />
         </Style>
-        <Style Selector="Button.XiaoAiCapsule:pointerover Border.CapTint, Button.MusicCapsule:pointerover Border.CapTint, Button.Home3DCapsule:pointerover Border.CapTint, Button.AiCapsule:pointerover Border.CapTint, Button.XiaoAiCapsule.open Border.CapTint, Button.MusicCapsule.open Border.CapTint">
+        <Style Selector="Button.XiaoAiCapsule:pointerover Border.CapTint, Button.MusicCapsule:pointerover Border.CapTint, Button.GeekCapsule:pointerover Border.CapTint, Button.Home3DCapsule:pointerover Border.CapTint, Button.AiCapsule:pointerover Border.CapTint, Button.XiaoAiCapsule.open Border.CapTint, Button.MusicCapsule.open Border.CapTint">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <!-- 模板外壳补 0.16s 变色过渡（底与描边都是实色，可平滑过渡） -->
-        <Style Selector="Button.XiaoAiCapsule /template/ Border#Bd, Button.MusicCapsule /template/ Border#Bd, Button.Home3DCapsule /template/ Border#Bd, Button.AiCapsule /template/ Border#Bd">
+        <Style Selector="Button.XiaoAiCapsule /template/ Border#Bd, Button.MusicCapsule /template/ Border#Bd, Button.GeekCapsule /template/ Border#Bd, Button.Home3DCapsule /template/ Border#Bd, Button.AiCapsule /template/ Border#Bd">
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.16" />
@@ -1301,6 +1307,10 @@
             <Setter Property="Foreground" Value="{DynamicResource MusicCapsuleAccentBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource MusicCapsuleHoverLineBrush}" />
         </Style>
+        <Style Selector="Button.GeekCapsule:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource GeekCapsuleAccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GeekCapsuleHoverLineBrush}" />
+        </Style>
         <Style Selector="Button.Home3DCapsule:pointerover">
             <Setter Property="Foreground" Value="{DynamicResource Home3DCapsuleAccentBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Home3DCapsuleHoverLineBrush}" />
@@ -1309,7 +1319,7 @@
             <Setter Property="Foreground" Value="{DynamicResource AiCapsuleAccentBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AiCapsuleHoverLineBrush}" />
         </Style>
-        <Style Selector="Button.XiaoAiCapsule:pointerover /template/ Border#Bd, Button.XiaoAiCapsule:pressed /template/ Border#Bd, Button.MusicCapsule:pointerover /template/ Border#Bd, Button.MusicCapsule:pressed /template/ Border#Bd, Button.Home3DCapsule:pointerover /template/ Border#Bd, Button.Home3DCapsule:pressed /template/ Border#Bd, Button.AiCapsule:pointerover /template/ Border#Bd, Button.AiCapsule:pressed /template/ Border#Bd">
+        <Style Selector="Button.XiaoAiCapsule:pointerover /template/ Border#Bd, Button.XiaoAiCapsule:pressed /template/ Border#Bd, Button.MusicCapsule:pointerover /template/ Border#Bd, Button.MusicCapsule:pressed /template/ Border#Bd, Button.GeekCapsule:pointerover /template/ Border#Bd, Button.GeekCapsule:pressed /template/ Border#Bd, Button.Home3DCapsule:pointerover /template/ Border#Bd, Button.Home3DCapsule:pressed /template/ Border#Bd, Button.AiCapsule:pointerover /template/ Border#Bd, Button.AiCapsule:pressed /template/ Border#Bd">
             <Setter Property="Background" Value="{DynamicResource CapsuleHoverBgBrush}" />
         </Style>
         <!-- 展开：文字转到本胶囊强调色（深色下加一道强调色细环表示「浮层归我」，浅色下不描边） -->
@@ -1732,6 +1742,7 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="Grid.TitleBar.compact Button.XiaoAiCapsule,
+                        Grid.TitleBar.compact Button.GeekCapsule,
                         Grid.TitleBar.compact Button.Home3DCapsule,
                         Grid.TitleBar.compact Button.AiCapsule,
                         Grid.TitleBar.compact Button.MusicCapsule:not(.playing)">
@@ -1740,6 +1751,7 @@
             <Setter Property="Width" Value="32" />
         </Style>
         <Style Selector="Grid.TitleBar.compact Button.XiaoAiCapsule Border.CapTint,
+                        Grid.TitleBar.compact Button.GeekCapsule Border.CapTint,
                         Grid.TitleBar.compact Button.Home3DCapsule Border.CapTint,
                         Grid.TitleBar.compact Button.AiCapsule Border.CapTint,
                         Grid.TitleBar.compact Button.MusicCapsule:not(.playing) Border.CapTint">

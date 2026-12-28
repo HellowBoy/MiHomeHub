@@ -274,7 +274,84 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>当前家里有没有中枢（独立中枢网关，或内置中枢的路由器）：
     /// 有它才可能存在「自动化极客版」里绑的本地自动化。</summary>
-    private bool HomeHasHub => _allDevices.Any(d => d.CanOpenGeek);
+    private bool HomeHasHub => _allDevices.Any(d => d.CanOpenGeek && !IsDeletedDevice(d));
+
+    /// <summary>当前家庭里支持极客功能的网关列表（标题栏「极客」按钮据此显隐与切换）。</summary>
+    public ObservableCollection<MijiaDevice> GeekHubs { get; } = new();
+
+    /// <summary>当前家庭是否检测到支持极客功能的网关。</summary>
+    [ObservableProperty] private bool _hasGeekHub;
+
+    /// <summary>是否有多个支持极客功能的网关（点击按钮时弹出选择菜单）。</summary>
+    public bool HasMultipleGeekHubs => GeekHubs.Count > 1;
+
+    /// <summary>刷新标题栏「极客」网关列表（设备列表变更、移除/恢复、路由器探出内置中枢时调用）；在线的排在前面。</summary>
+    private void RefreshGeekHubs()
+    {
+        var hubs = OrderDevices(_allDevices.Where(d => d.CanOpenGeek && !IsDeletedDevice(d)))
+            .OrderByDescending(d => d.IsOnline)
+            .ToList();
+        GeekHubs.Clear();
+        foreach (var h in hubs) GeekHubs.Add(h);
+        HasGeekHub = GeekHubs.Count > 0;
+        OnPropertyChanged(nameof(HasMultipleGeekHubs));
+    }
+
+    /// <summary>从标题栏快速打开指定中枢网关的「极客版」网页；未找到地址时打开该设备详情供手填/自动查找。</summary>
+    [RelayCommand]
+    private async Task OpenGeekFromTitleBarAsync(MijiaDevice? target)
+    {
+        var device = target ?? GeekHubs.FirstOrDefault();
+        if (device == null) return;
+
+        var saved = AppSettingsStore.GetHubIp(device.Did);
+        var address = "";
+
+        if (device.IsHub)
+        {
+            address = !string.IsNullOrWhiteSpace(device.LocalIp)
+                ? HubGeek.NormalizeAddress(device.LocalIp)
+                : saved;
+        }
+        else if (device.HasRouterHub || device.IsRouter)
+        {
+            if (saved.Length > 0)
+            {
+                address = saved;
+            }
+            else
+            {
+                var candidates = new List<string>();
+                if (HubGeek.HostOf(device.LocalIp) is { Length: > 0 } cloudHost) candidates.Add(cloudHost);
+                var gw = await Task.Run(() => HubGeek.LocalGatewayIp());
+                if (gw.Length > 0 && !candidates.Contains(gw)) candidates.Add(gw);
+                foreach (var host in candidates)
+                {
+                    var probe = await HubGeek.ProbeAsync(host);
+                    if (probe.IsHub)
+                    {
+                        device.HasRouterHub = true;
+                        address = HubGeek.Qualify(host, probe.Port);
+                        break;
+                    }
+                }
+            }
+        }
+
+        var url = HubGeek.BuildUrl(address);
+        if (url.Length > 0)
+        {
+            if (HubGeek.Open(url))
+                Log($"{device.Name} 极客版 → {url}");
+            else
+                Log($"{device.Name} 调用浏览器失败，手动打开：{url}");
+            return;
+        }
+
+        // 拿不到地址时直接打开该网关详情页，用户可在极客版卡片里手填或点「自动查找」
+        Log($"{device.Name} 暂未获取到极客版地址，已打开设备详情");
+        OpenDrawer(device);
+    }
 
     /// <summary>上次记过账的遥控设备 + 场景数，避免同一条缺口反复刷日志。</summary>
     private string _remoteGapLogged = "";
@@ -5203,7 +5280,7 @@ public partial class MainViewModel : ObservableObject
     /// 设备列表到手后先探一次：家里的路由器要是内置中枢，遥控按键那句提醒才说得准
     /// （「云端没绑」而不是「米家里没绑」）。认到就记在设备上，本次运行不再重复探。
     /// </summary>
-    private static async Task WarmUpHomeHubsAsync(IReadOnlyList<MijiaDevice> devices)
+    private static async Task WarmUpHomeHubsAsync(IReadOnlyList<MijiaDevice> devices, Action? onHubFound = null)
     {
         var routers = devices.Where(d => d.IsRouter && !d.HasRouterHub).ToList();
         if (routers.Count == 0) return;
@@ -5230,7 +5307,11 @@ public partial class MainViewModel : ObservableObject
             if (!hit) continue;
 
             var target = router;
-            await Dispatcher.UIThread.InvokeAsync(() => target.HasRouterHub = true);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                target.HasRouterHub = true;
+                onHubFound?.Invoke();
+            });
         }
     }
 

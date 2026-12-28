@@ -9,6 +9,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -1851,5 +1852,98 @@ public partial class MainWindow : SurfaceWindow
             Setters = { new Setter(OpacityProperty, to) }
         });
         return anim;
+    }
+
+    /// <summary>标题栏「极客」按钮：只有一台网关时直接打开，多台时弹出与整体风格一致的选择菜单（在线排在前面，行尾小图标显示在线状态）。</summary>
+    private void GeekBtn_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        var hubs = vm.GeekHubs.OrderByDescending(h => h.IsOnline).ToList();
+        if (hubs.Count == 0) return;
+
+        if (hubs.Count == 1)
+        {
+            vm.OpenGeekFromTitleBarCommand.Execute(hubs[0]);
+            return;
+        }
+
+        if (sender is not Control anchor) return;
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+            VerticalOffset = -12,
+        };
+        if (Application.Current?.TryFindResource("CardContextMenu", out var menuThemeObj) == true
+            && menuThemeObj is ControlTheme menuTheme)
+            menu.Theme = menuTheme;
+
+        ControlTheme? itemTheme = null;
+        if (Application.Current?.TryFindResource("CardMenuItem", out var itemThemeObj) == true)
+            itemTheme = itemThemeObj as ControlTheme;
+
+        foreach (var hub in hubs)
+        {
+            var target = hub;
+            var ip = AppSettingsStore.GetHubIp(target.Did);
+            if (string.IsNullOrWhiteSpace(ip)) ip = HubGeek.NormalizeAddress(target.LocalIp);
+
+            var row = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                MinWidth = 200,
+                ColumnSpacing = 10,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+
+            var textStack = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var nameBlock = new TextBlock
+            {
+                Text = target.Name,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            nameBlock.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("TextBrush"));
+            textStack.Children.Add(nameBlock);
+
+            if (!string.IsNullOrWhiteSpace(ip))
+            {
+                var ipBlock = new TextBlock
+                {
+                    Text = $"({ip})",
+                    FontSize = 11.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                ipBlock.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Text3Brush"));
+                textStack.Children.Add(ipBlock);
+            }
+            Grid.SetColumn(textStack, 0);
+            row.Children.Add(textStack);
+
+            // 行尾小圆点图标：在线绿点 / 离线灰点
+            var statusDot = new Avalonia.Controls.Shapes.Ellipse
+            {
+                Width = 7,
+                Height = 7,
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = target.IsOnline ? 1.0 : 0.45,
+            };
+            statusDot.Bind(
+                Avalonia.Controls.Shapes.Shape.FillProperty,
+                this.GetResourceObservable(target.IsOnline ? "GreenBrush" : "Text3Brush"));
+            ToolTip.SetTip(statusDot, target.IsOnline ? "在线" : "离线");
+            Grid.SetColumn(statusDot, 1);
+            row.Children.Add(statusDot);
+
+            var item = new MenuItem { Header = row };
+            if (itemTheme != null) item.Theme = itemTheme;
+            item.Click += (_, _) => vm.OpenGeekFromTitleBarCommand.Execute(target);
+            menu.Items.Add(item);
+        }
+
+        menu.Open(anchor);
     }
 }
