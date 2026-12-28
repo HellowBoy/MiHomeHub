@@ -54,6 +54,8 @@ public static class CameraGo2Rtc
         { Timeout = TimeSpan.FromSeconds(2) };
     private static readonly HttpClient HttpPlayback = new(new HttpClientHandler { UseProxy = false })
         { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient HttpKeepAlive = new(new HttpClientHandler { UseProxy = false })
+        { Timeout = Timeout.InfiniteTimeSpan };
 
     private static readonly object Gate = new();
     private static Process? _process;
@@ -79,6 +81,10 @@ public static class CameraGo2Rtc
     private static readonly Dictionary<string, CameraQualitySample> Quality = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, CameraQualitySample> QualityByModel = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, CameraQualitySession> LiveQuality = new(StringComparer.Ordinal);
+    private static readonly TimeSpan KeepAliveDuration = TimeSpan.FromSeconds(45);
+    private static string _keepAliveStream = "";
+    private static CancellationTokenSource? _keepAliveCts;
+    private static bool _keepAliveConnected;
     private static Dictionary<string, string[]>? _profileQualities;
     private static bool _qualityLoaded;
 
@@ -1037,6 +1043,7 @@ public static class CameraGo2Rtc
         _uid = "";
         Configured.Clear();
         LiveQuality.Clear();
+        CancelKeepAliveLocked();
         Playbacks.Clear();
     }
 
@@ -1360,7 +1367,20 @@ public static class CameraGo2Rtc
     {
         var locals = CameraNetDiagnostics.LocalIPv4();
         if (locals.Count == 0) return "";
-        return string.Join("|", locals.Select(l => l.Ip).OrderBy(ip => ip, StringComparer.Ordinal));
+        // 忽略代理 / TUN 虚拟网卡（如 Clash/Mihomo 使用的 198.18.0.0/15）：
+        // 开关代理不应导致 routes.json 里的线路记忆与跳过局域网记录失效。
+        var real = locals.Where(l => !IsProxyVirtualIp(l.Ip)).ToList();
+        var picked = real.Count > 0 ? real : locals;
+        return string.Join("|", picked.Select(l => l.Ip).OrderBy(ip => ip, StringComparer.Ordinal));
+    }
+
+    private static bool IsProxyVirtualIp(string ip)
+    {
+        if (!System.Net.IPAddress.TryParse(ip, out var addr) ||
+            addr.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+            return false;
+        var bytes = addr.GetAddressBytes();
+        return bytes[0] == 198 && (bytes[1] == 18 || bytes[1] == 19);
     }
 
     private static CameraLiveRoute? ChooseRouteLocked(string name, string did, string ip,
@@ -1676,6 +1696,7 @@ public static class CameraGo2Rtc
                 LiveQuality[name] = session = NewQualityLocked(entry, tier);
             }
             session.Viewers++;
+            EnsureKeepAliveLocked(name, entry);
             return session;
         }
     }
@@ -1685,8 +1706,109 @@ public static class CameraGo2Rtc
         lock (Gate)
         {
             if (--session.Viewers == 0 && ReferenceEquals(LiveQuality.GetValueOrDefault(name), session))
+            {
                 LiveQuality.Remove(name);
+                // 只在保活流确实已经连上时才开始 45s 倒计时；否则立即取消，不额外发起无谓握手。
+                if (string.Equals(_keepAliveStream, name, StringComparison.Ordinal) && _keepAliveCts is { } cts)
+                {
+                    if (_keepAliveConnected)
+                    {
+                        try { cts.CancelAfter(KeepAliveDuration); } catch { /* 已释放 */ }
+                        CameraOpenLog.Write($"保活进入倒计时 {name}（{(int)KeepAliveDuration.TotalSeconds}s）");
+                    }
+                    else
+                    {
+                        CancelKeepAliveLocked();
+                    }
+                }
+            }
         }
+    }
+
+    /// <summary>
+    /// 在观看期间就挂接一个零解码的本机 HTTP 保活消费者（消费者数 1→2），
+    /// 这样关闭窗口时 go2rtc 的消费者数只从 2→1 而不归 0，CS2 P2P 隧道真正不断开。
+    /// 若 45s 内重新打开同一台，直接复用热会话；超时无人看则自动断开。
+    /// </summary>
+    private static void EnsureKeepAliveLocked(string name, StreamEntry entry)
+    {
+        if (_baseUrl.Length == 0 || entry.Battery) return;
+        if (Playbacks.ContainsKey(PlaybackStreamName(entry.Did))) return;
+
+        // 同一台已经在保活：取消倒计时，继续保持连接不断开
+        if (string.Equals(_keepAliveStream, name, StringComparison.Ordinal) && _keepAliveCts is { } existing)
+        {
+            try { existing.CancelAfter(Timeout.InfiniteTimeSpan); } catch { /* 已释放 */ }
+            if (_keepAliveConnected) CameraOpenLog.Write($"保活命中续期 {name}");
+            return;
+        }
+
+        CancelKeepAliveLocked();
+        var baseUrl = _baseUrl;
+        var cts = new CancellationTokenSource();
+        _keepAliveStream = name;
+        _keepAliveCts = cts;
+        _keepAliveConnected = false;
+        var token = cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // 稍等 1.5s 让真实观看者先完成首帧握手，避免并发抢占首次建连
+                await Task.Delay(1500, token).ConfigureAwait(false);
+                var url = $"{baseUrl}/api/stream.mp4?src={Uri.EscapeDataString(name)}";
+                using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                using var resp = await HttpKeepAlive.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, token)
+                    .ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode) return;
+
+                lock (Gate)
+                {
+                    if (!ReferenceEquals(_keepAliveCts, cts)) return;
+                    _keepAliveConnected = true;
+                }
+                CameraOpenLog.Write($"保活已挂接 {name}");
+
+                using var stream = await resp.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+                var buf = new byte[16 * 1024];
+                while (!token.IsCancellationRequested)
+                {
+                    var n = await stream.ReadAsync(buf, token).ConfigureAwait(false);
+                    if (n <= 0) break;
+                }
+            }
+            catch
+            {
+                // 保活到期、切换其他摄像头或画面源重启：静默收尾即可
+            }
+            finally
+            {
+                var wasConnected = false;
+                lock (Gate)
+                {
+                    if (ReferenceEquals(_keepAliveCts, cts))
+                    {
+                        wasConnected = _keepAliveConnected;
+                        _keepAliveCts = null;
+                        _keepAliveStream = "";
+                        _keepAliveConnected = false;
+                    }
+                }
+                if (wasConnected) CameraOpenLog.Write($"保活已释放 {name}");
+                cts.Dispose();
+            }
+        });
+    }
+
+    private static void CancelKeepAliveLocked()
+    {
+        var cts = _keepAliveCts;
+        _keepAliveCts = null;
+        _keepAliveStream = "";
+        _keepAliveConnected = false;
+        if (cts is null) return;
+        try { cts.Cancel(); } catch { /* 已释放 */ }
     }
 
     /// <summary>只有登记成功才重开播放连接。失效的窗口不能把旧画面尺寸记到新档位。</summary>
