@@ -49,6 +49,7 @@ public sealed class VolcAsrSession : IDisposable
     private Channel<byte[]>? _audio;
     private Task? _sender;
     private Task? _receiver;
+    private readonly object _carryLock = new();
     private byte[] _carry = new byte[ChunkBytes * 2];
     private int _carryLength;
     private int _sequence = VolcAsrProtocol.FirstAudioSequence - 1;
@@ -90,6 +91,9 @@ public sealed class VolcAsrSession : IDisposable
         _carryLength = 0;
         _audio = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
 
+        // 先开麦克风预缓冲：避免 WebSocket 建连（~300ms）期间把用户刚开口的前几个字丢掉
+        StartMicrophone();
+
         try
         {
             ApplyHeaders();
@@ -110,17 +114,17 @@ public sealed class VolcAsrSession : IDisposable
 
         _receiver = Task.Run(ReceiveLoopAsync);
         await SendTextAsync(BuildStartRequest()).ConfigureAwait(false);
-        StartMicrophone();
         _sender = Task.Run(SendAudioLoopAsync);
         _ = WatchdogAsync(_cts.Token);
     }
 
-    /// <summary>停：不再采集，把尾包发出去，等服务端给最终结果。</summary>
+    /// <summary>停：不再采集，冲刷尾帧并把尾包发出去，等服务端给最终结果。</summary>
     public async Task StopAsync()
     {
         if (!IsRunning || _stopping) return;
         _stopping = true;
         StopMicrophone();
+        FlushCarry();
         _audio?.Writer.TryComplete();
 
         try
@@ -207,20 +211,36 @@ public sealed class VolcAsrSession : IDisposable
     /// <summary>攒够 200ms 就整包发出去：碎包会让服务端反复等，延迟也高。</summary>
     private void Append(byte[] buffer, int count)
     {
-        if (_carryLength + count > _carry.Length)
-            Array.Resize(ref _carry, Math.Max(_carry.Length * 2, _carryLength + count));
-
-        Buffer.BlockCopy(buffer, 0, _carry, _carryLength, count);
-        _carryLength += count;
-
-        while (_carryLength >= ChunkBytes)
+        lock (_carryLock)
         {
-            var chunk = new byte[ChunkBytes];
-            Buffer.BlockCopy(_carry, 0, chunk, 0, ChunkBytes);
-            _audio?.Writer.TryWrite(chunk);
+            if (_carryLength + count > _carry.Length)
+                Array.Resize(ref _carry, Math.Max(_carry.Length * 2, _carryLength + count));
 
-            _carryLength -= ChunkBytes;
-            Buffer.BlockCopy(_carry, ChunkBytes, _carry, 0, _carryLength);
+            Buffer.BlockCopy(buffer, 0, _carry, _carryLength, count);
+            _carryLength += count;
+
+            while (_carryLength >= ChunkBytes)
+            {
+                var chunk = new byte[ChunkBytes];
+                Buffer.BlockCopy(_carry, 0, chunk, 0, ChunkBytes);
+                _audio?.Writer.TryWrite(chunk);
+
+                _carryLength -= ChunkBytes;
+                Buffer.BlockCopy(_carry, ChunkBytes, _carry, 0, _carryLength);
+            }
+        }
+    }
+
+    /// <summary>停止录音后把不足 200ms 的最后一段 PCM 也发出去，避免松手瞬间截掉尾音。</summary>
+    private void FlushCarry()
+    {
+        lock (_carryLock)
+        {
+            if (_carryLength <= 0) return;
+            var tail = new byte[_carryLength];
+            Buffer.BlockCopy(_carry, 0, tail, 0, _carryLength);
+            _carryLength = 0;
+            _audio?.Writer.TryWrite(tail);
         }
     }
 
@@ -306,7 +326,9 @@ public sealed class VolcAsrSession : IDisposable
         var utterances = result?["utterances"] as JsonArray;
         if (utterances is not null)
         {
-            var definite = new StringBuilder(_definite);
+            // result_type = "full" 时服务端每帧都返回完整 utterances 列表，
+            // 必须从空串重建，不能在旧 _definite 上继续 Append（否则已定句会不断重复）。
+            var definite = new StringBuilder();
             var partial = new StringBuilder();
             foreach (var node in utterances)
             {
@@ -323,6 +345,8 @@ public sealed class VolcAsrSession : IDisposable
         }
         else if (result?["text"]?.GetValue<string>() is { Length: > 0 } text)
         {
+            // result_type = "full" 下 result.text 同样是整句结果，直接替换避免与旧 _definite 叠加
+            _definite = "";
             _partial = text;
             PartialText?.Invoke(FullText());
         }

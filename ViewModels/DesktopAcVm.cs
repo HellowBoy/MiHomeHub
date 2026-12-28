@@ -67,6 +67,7 @@ public partial class DesktopAcVm : DesktopZoneVm
     /// <summary>副标题：在线报运行状态，离线直接写离线；规格没就位时提示先等一下。</summary>
     public string AcMeta => _ac switch
     {
+        null => "",
         { IsOnline: false } => "离线",
         { IsOn: false } => "已关机",
         var d => RunningWord(d)

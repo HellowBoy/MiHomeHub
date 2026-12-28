@@ -338,7 +338,7 @@ internal sealed class CardDragEngine
             // 按在卡片区里却没认出是哪一张：容器与数据脱了钩才会这样，记一条好定位
             if (InsideGrid(zone, p))
                 RuntimeDiagnostics.Note(
-                    $"drag miss zone={zone.Key} at={p.X:F0},{p.Y:F0} items={zone.Items.ItemCount}");
+                    $"drag miss zone={zone.Key} at={p.X:F0},{p.Y:F0} items={zone.Items?.ItemCount ?? zone.Board?.Children.Count ?? 0}");
             return;
         }
 

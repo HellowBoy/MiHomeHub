@@ -34,6 +34,16 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private object? _selectedSpeakerValue;
     [ObservableProperty] private bool _hasSpeaker;
 
+    /// <summary>小爱同学浮层候选：仅保留支持文本指令（execute-text-directive）的设备。</summary>
+    public ObservableCollection<OptionItem> VoiceSpeakerOptions { get; } = new();
+    [ObservableProperty] private object? _selectedVoiceSpeakerValue;
+    [ObservableProperty] private bool _hasVoiceSpeaker;
+
+    /// <summary>音乐浮层候选：仅保留支持音乐播放控制的设备。</summary>
+    public ObservableCollection<OptionItem> MusicSpeakerOptions { get; } = new();
+    [ObservableProperty] private object? _selectedMusicSpeakerValue;
+    [ObservableProperty] private bool _hasMusicSpeaker;
+
     /// <summary>回话方式的三档（Value 是落盘的 key，与 <see cref="AppSettingsStore.VoiceReplyModeKey"/> 同值）。</summary>
     public ObservableCollection<OptionItem> VoiceReplyOptions { get; } = new()
     {
@@ -219,13 +229,18 @@ public partial class MainViewModel : ObservableObject
         else
         {
             AbortVoiceDictation();
+            if (_voiceWakeHintDid.Length > 0) SetVoiceHint("", false);
         }
     }
 
     partial void OnIsVoicePopupOpenChanged(bool value)
     {
         if (value) IsVoiceOpen = false;
-        else AbortVoiceDictation();
+        else
+        {
+            AbortVoiceDictation();
+            if (_voiceWakeHintDid.Length > 0) SetVoiceHint("", false);
+        }
     }
 
     partial void OnIsMusicOpenChanged(bool value)
@@ -250,8 +265,74 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedSpeakerValueChanged(object? value)
     {
         if (_suppressSpeakerSelect) return;
-        AppSettingsStore.SetDefaultSpeakerDid(value as string ?? "");
+        var did = value as string ?? "";
+        AppSettingsStore.SetDefaultSpeakerDid(did);
+        SyncFilteredSpeakerSelection(did);
         UpdateDefaultSpeakerName();
+    }
+
+    private string _voiceWakeHintDid = "";
+    private int _voiceWakeHintToken;
+
+    partial void OnSelectedVoiceSpeakerValueChanged(object? value)
+    {
+        OnPropertyChanged(nameof(VoiceSpeakerCanWakeUp));
+        OnPropertyChanged(nameof(VoiceWakeUpTip));
+        var newDid = value as string ?? "";
+        if (_voiceWakeHintDid.Length > 0 && !string.Equals(_voiceWakeHintDid, newDid, StringComparison.Ordinal))
+            SetVoiceHint("", false);
+        if (_suppressSpeakerSelect) return;
+        var did = newDid;
+        AppSettingsStore.SetDefaultSpeakerDid(did);
+        _suppressSpeakerSelect = true;
+        try
+        {
+            if (SpeakerOptions.Any(o => Equals(o.Value, did)))
+                SelectedSpeakerValue = did;
+            if (MusicSpeakerOptions.Any(o => Equals(o.Value, did)))
+                SelectedMusicSpeakerValue = did;
+        }
+        finally
+        {
+            _suppressSpeakerSelect = false;
+        }
+        UpdateDefaultSpeakerName();
+    }
+
+    partial void OnSelectedMusicSpeakerValueChanged(object? value)
+    {
+        if (_suppressSpeakerSelect) return;
+        var did = value as string ?? "";
+        AppSettingsStore.SetDefaultSpeakerDid(did);
+        _suppressSpeakerSelect = true;
+        try
+        {
+            if (SpeakerOptions.Any(o => Equals(o.Value, did)))
+                SelectedSpeakerValue = did;
+            if (VoiceSpeakerOptions.Any(o => Equals(o.Value, did)))
+                SelectedVoiceSpeakerValue = did;
+        }
+        finally
+        {
+            _suppressSpeakerSelect = false;
+        }
+        UpdateDefaultSpeakerName();
+    }
+
+    private void SyncFilteredSpeakerSelection(string did)
+    {
+        _suppressSpeakerSelect = true;
+        try
+        {
+            if (VoiceSpeakerOptions.Any(o => Equals(o.Value, did)))
+                SelectedVoiceSpeakerValue = did;
+            if (MusicSpeakerOptions.Any(o => Equals(o.Value, did)))
+                SelectedMusicSpeakerValue = did;
+        }
+        finally
+        {
+            _suppressSpeakerSelect = false;
+        }
     }
 
     partial void OnSelectedDesktopAcValueChanged(object? value)
@@ -276,11 +357,42 @@ public partial class MainViewModel : ObservableObject
             ? _allDevices.FirstOrDefault(d => d.IsSpeaker && d.Did == did)
             : null;
 
-    /// <summary>重建默认音箱候选：优先保留上次的 did，没有则取第一台并落盘。隐藏的设备不进候选。</summary>
+    /// <summary>小爱同学当前选中的设备（仅从支持文本指令的候选中取）。</summary>
+    private MijiaDevice? VoiceSpeaker =>
+        SelectedVoiceSpeakerValue is string did
+            ? _allDevices.FirstOrDefault(d => d.IsSpeaker && d.HasTextDirective && d.Did == did)
+            : null;
+
+    private static List<MijiaDevice> RankVoiceSpeakers(IEnumerable<MijiaDevice> ordered) =>
+        ordered
+            .Where(d => d.HasTextDirective)
+            .OrderBy(d => d.IsOnline ? 0 : 1)
+            .ThenBy(d => d.IsDedicatedSpeaker ? 0 : 1)
+            .ThenBy(d => d.HasMediaPlayback ? 0 : 1)
+            .ThenBy(d => d.SpeakerVolumeSiid > 0 ? 0 : 1)
+            .ToList();
+
+    private static List<MijiaDevice> RankMusicSpeakers(IEnumerable<MijiaDevice> ordered) =>
+        ordered
+            .Where(d => d.HasMediaPlayback)
+            .OrderBy(d => d.IsOnline ? 0 : 1)
+            .ThenBy(d => d.IsDedicatedSpeaker ? 0 : 1)
+            .ThenBy(d => (d.PlaySiid > 0 || d.PauseSiid > 0 || d.TogglePlaySiid > 0) &&
+                         (d.PreviousSiid > 0 || d.NextSiid > 0) ? 0 : 1)
+            .ThenBy(d => d.PlayingStateSiid > 0 ? 0 : 1)
+            .ThenBy(d => d.SpeakerVolumeSiid > 0 ? 0 : 1)
+            .ToList();
+
+    /// <summary>重建音箱候选：小爱同学与音乐分别过滤不支持的设备，默认选最合适的在线独立音箱。</summary>
     private void RefreshSpeakers()
     {
         var speakers = OrderDevices(_allDevices.Where(d => d.IsSpeaker && !d.IsHidden && !IsDeletedDevice(d))).ToList();
+        var voiceSpeakers = RankVoiceSpeakers(speakers);
+        var musicSpeakers = RankMusicSpeakers(speakers);
+
         HasSpeaker = speakers.Count > 0;
+        HasVoiceSpeaker = voiceSpeakers.Count > 0;
+        HasMusicSpeaker = musicSpeakers.Count > 0;
         var wanted = AppSettingsStore.DefaultSpeakerDid;
 
         _suppressSpeakerSelect = true;
@@ -290,7 +402,30 @@ public partial class MainViewModel : ObservableObject
             foreach (var s in speakers)
                 SpeakerOptions.Add(new OptionItem { Label = s.Name, Value = s.Did, Meta = SpeakerRoom(s), Device = s });
 
+            VoiceSpeakerOptions.Clear();
+            foreach (var s in voiceSpeakers)
+                VoiceSpeakerOptions.Add(new OptionItem { Label = s.Name, Value = s.Did, Meta = SpeakerRoom(s), Device = s });
+
+            MusicSpeakerOptions.Clear();
+            foreach (var s in musicSpeakers)
+                MusicSpeakerOptions.Add(new OptionItem { Label = s.Name, Value = s.Did, Meta = SpeakerRoom(s), Device = s });
+
+            // 小爱候选：保留上次且支持小爱的设备；否则取最合适的一台
+            var voicePick = VoiceSpeakerOptions.FirstOrDefault(o => Equals(o.Value, wanted))
+                            ?? VoiceSpeakerOptions.FirstOrDefault();
+            SelectedVoiceSpeakerValue = voicePick?.Value;
+            foreach (var o in VoiceSpeakerOptions) o.IsSelected = o == voicePick;
+
+            // 音乐候选：保留上次且支持音乐的设备；否则取最合适的一台
+            var musicPick = MusicSpeakerOptions.FirstOrDefault(o => Equals(o.Value, wanted))
+                            ?? MusicSpeakerOptions.FirstOrDefault();
+            SelectedMusicSpeakerValue = musicPick?.Value;
+            foreach (var o in MusicSpeakerOptions) o.IsSelected = o == musicPick;
+
+            // 全局默认音箱（设置 / 桌面媒体 / 托盘）：优先保留上次，否则优先取最合适的音箱
             var pick = SpeakerOptions.FirstOrDefault(o => Equals(o.Value, wanted))
+                       ?? (musicPick != null ? SpeakerOptions.FirstOrDefault(o => Equals(o.Value, musicPick.Value)) : null)
+                       ?? (voicePick != null ? SpeakerOptions.FirstOrDefault(o => Equals(o.Value, voicePick.Value)) : null)
                        ?? SpeakerOptions.FirstOrDefault();
             SelectedSpeakerValue = pick?.Value;
             foreach (var o in SpeakerOptions) o.IsSelected = o == pick;
@@ -303,13 +438,12 @@ public partial class MainViewModel : ObservableObject
         }
 
         UpdateDefaultSpeakerName();
+        OnPropertyChanged(nameof(VoiceSpeakerCanWakeUp));
+        OnPropertyChanged(nameof(VoiceWakeUpTip));
         RefreshDesktopAcs();
         RefreshDesktopCameras();
-        if (!HasSpeaker)
-        {
-            IsVoiceOpen = false;
-            IsMusicOpen = false;
-        }
+        if (!HasVoiceSpeaker) IsVoiceOpen = false;
+        if (!HasMusicSpeaker) IsMusicOpen = false;
     }
 
     /// <summary>重建桌面空调候选：优先保留上次绑定的 did，没有则取第一台空调并落盘。</summary>
@@ -409,7 +543,7 @@ public partial class MainViewModel : ObservableObject
 
     private void UpdateDefaultSpeakerName()
     {
-        var d = DefaultSpeaker;
+        var d = MediaSpeaker;
         var did = d?.Did ?? "";
         if (!string.Equals(did, _mediaSpeakerDid, StringComparison.Ordinal))
         {
@@ -427,14 +561,69 @@ public partial class MainViewModel : ObservableObject
         RestartMediaTrackPolling();
     }
 
+    private long _suppressVoiceToggleUntilMs;
+
     [RelayCommand]
-    private void ToggleVoice() => IsVoiceOpen = !IsVoiceOpen;
+    private void ToggleVoice()
+    {
+        if (Environment.TickCount64 < _suppressVoiceToggleUntilMs) return;
+        IsVoiceOpen = !IsVoiceOpen;
+    }
+
+    public void SuppressNextVoiceToggle() => _suppressVoiceToggleUntilMs = Environment.TickCount64 + 450;
 
     [RelayCommand]
     private void ToggleMusic() => IsMusicOpen = !IsMusicOpen;
 
     [RelayCommand]
     private void ToggleHome() => IsHomeOpen = !IsHomeOpen;
+
+    /// <summary>当前小爱同学选中的设备是否支持 wake-up 唤醒动作。</summary>
+    public bool VoiceSpeakerCanWakeUp => VoiceSpeaker is { HasWakeUp: true };
+
+    /// <summary>小爱面板左上角声纹徽标的悬停提示。</summary>
+    public string VoiceWakeUpTip => VoiceSpeaker is { HasWakeUp: true } d
+        ? $"唤醒 {d.Name}"
+        : "当前设备不支持唤醒";
+
+    /// <summary>点击小爱面板左上角声纹图标：若当前设备支持 wake-up，下发唤醒动作。</summary>
+    [RelayCommand]
+    private async Task WakeUpVoiceSpeakerAsync()
+    {
+        if (_client is not { } client)
+        {
+            SetVoiceHint("正在连接米家，稍后再试", true);
+            return;
+        }
+        if (VoiceSpeaker is not { } d || !d.HasWakeUp) return;
+        if (!d.IsOnline)
+        {
+            SetVoiceHint($"{d.Name} 离线，无法唤醒", true);
+            Log($"{d.Name} 离线，无法唤醒");
+            return;
+        }
+
+        try
+        {
+            await client.RunActionAsync(d.TargetDid, d.WakeUpSiid, d.WakeUpAiid);
+            SetVoiceHint($"已唤醒 {d.Name}", false);
+            _voiceWakeHintDid = d.Did;
+            var token = _voiceWakeHintToken;
+            Log($"唤醒音箱：{d.Name}");
+            // 唤醒提示停留 4 秒后自动收回，避免长期停留在「已唤醒」状态
+            _ = Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                await Task.Delay(4000);
+                if (_voiceWakeHintToken == token && _voiceWakeHintDid == d.Did)
+                    SetVoiceHint("", false);
+            });
+        }
+        catch (Exception ex)
+        {
+            SetVoiceHint($"唤醒失败：{ex.Message}", true);
+            Log($"唤醒 {d.Name} 失败：{ex.Message}");
+        }
+    }
 
     /// <summary>把输入框里的话交给默认音箱的 execute-text-directive 动作。</summary>
     [RelayCommand]
@@ -454,11 +643,11 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var d = DefaultSpeaker;
+        var d = VoiceSpeaker;
         if (d == null)
         {
-            SetVoiceHint("还没有默认音箱，先到设置里选一台小爱音箱", true);
-            Log("还没有默认音箱，先到设置里选一台小爱音箱");
+            SetVoiceHint("没有支持小爱指令的音箱", true);
+            Log("没有支持小爱指令的音箱");
             return;
         }
         if (!d.IsOnline)
@@ -556,6 +745,54 @@ public partial class MainViewModel : ObservableObject
     private VolcAsrSession? _voiceDictation;
     private bool _voiceConnecting;
     private bool _voiceStopPending;
+    private bool _autoSendVoiceOnComplete;
+
+    /// <summary>标题栏「小爱同学」长按：校验语音与设备是否就绪，就绪则开始监听并在松开识别完成后自动发送。</summary>
+    public bool BeginTitleBarVoiceHold()
+    {
+        if (!DeveloperEntriesVisible)
+        {
+            HotkeyToast.Show("小爱同学", "请先开启开发模式并配置语音识别", HotkeyToastKind.Off);
+            return false;
+        }
+        if (!SpeechConfigStore.IsConfigured)
+        {
+            HotkeyToast.Show("小爱同学", "请先配置语音识别 Token", HotkeyToastKind.Off);
+            return false;
+        }
+        if (VoiceSpeaker is not { } d)
+        {
+            HotkeyToast.Show("小爱同学", "未选择支持小爱的音箱", HotkeyToastKind.Off);
+            return false;
+        }
+        if (!d.IsOnline)
+        {
+            HotkeyToast.Show("小爱同学", $"{d.Name} 当前离线", HotkeyToastKind.Off);
+            return false;
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            HotkeyToast.Show("小爱同学", "语音输入仅支持 Windows", HotkeyToastKind.Off);
+            return false;
+        }
+
+        if (_voiceDictation is not null) return true;
+        _ = StartVoiceDictationCoreAsync(autoSend: true);
+        return true;
+    }
+
+    /// <summary>标题栏「小爱同学」长按松开：保留 180ms 尾音缓冲后结束监听，识别完自动发送给当前选中音箱。</summary>
+    public void EndTitleBarVoiceHold()
+    {
+        var session = _voiceDictation;
+        if (session is null) return;
+        _ = Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            await Task.Delay(180);
+            if (ReferenceEquals(_voiceDictation, session))
+                await StopVoiceDictationAsync();
+        });
+    }
 
     /// <summary>点麦克风：没在听就开始，在听就收尾。</summary>
     [RelayCommand]
@@ -567,15 +804,18 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        await StartVoiceDictationAsync();
+        await StartVoiceDictationCoreAsync(autoSend: false);
     }
 
     /// <summary>开始语音输入（轻点与按住共用）。连接期间就进入听的状态，界面立刻给反馈。</summary>
     [RelayCommand]
-    private async Task StartVoiceDictationAsync()
+    private Task StartVoiceDictationAsync() => StartVoiceDictationCoreAsync(autoSend: false);
+
+    private async Task StartVoiceDictationCoreAsync(bool autoSend)
     {
         // 语音识别配置在 AI 分栏里，开发模式关闭时不响应任何麦克风入口
         if (!DeveloperEntriesVisible || _voiceDictation is not null) return;
+        _autoSendVoiceOnComplete = autoSend;
 
         var session = new VolcAsrSession(SpeechConfigStore.Current);
         session.PartialText += text => Dispatcher.UIThread.Post(() =>
@@ -614,6 +854,9 @@ public partial class MainViewModel : ObservableObject
             ClearListeningState();
             session.Dispose();
             SetVoiceHint(ex is SpeechException ? ex.Message : $"语音输入起不来：{ex.Message}", true);
+            if (_autoSendVoiceOnComplete)
+                HotkeyToast.Show("小爱同学", ex is SpeechException ? ex.Message : "语音输入启动失败", HotkeyToastKind.Off);
+            _autoSendVoiceOnComplete = false;
             return;
         }
 
@@ -658,6 +901,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (!ReferenceEquals(_voiceDictation, session)) return;
 
+        var autoSend = _autoSendVoiceOnComplete;
+        _autoSendVoiceOnComplete = false;
         _voiceDictation = null;
         _voiceConnecting = false;
         _voiceStopPending = false;
@@ -667,12 +912,21 @@ public partial class MainViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(text))
         {
             VoiceText = text;
-            SetVoiceHint("识别好了，回车发送", false);
             Log($"语音识别：{text}");
+            if (autoSend)
+            {
+                HotkeyToast.Show("小爱同学", text, HotkeyToastKind.On);
+                _ = SendVoiceAsync();
+            }
+            else
+            {
+                SetVoiceHint("识别好了，回车发送", false);
+            }
         }
         else
         {
             SetVoiceHint("没听清，再说一次", true);
+            if (autoSend) HotkeyToast.Show("小爱同学", "没听清，再说一次", HotkeyToastKind.Off);
         }
     }
 
@@ -680,6 +934,8 @@ public partial class MainViewModel : ObservableObject
     {
         var session = _voiceDictation;
         if (session is null) return;
+
+        _autoSendVoiceOnComplete = false;
 
         _voiceDictation = null;
         _voiceConnecting = false;
@@ -730,6 +986,8 @@ public partial class MainViewModel : ObservableObject
 
     private void SetVoiceHint(string text, bool isError)
     {
+        _voiceWakeHintToken++;
+        _voiceWakeHintDid = "";
         VoiceHint = text;
         VoiceHintIsError = isError;
     }
@@ -774,8 +1032,11 @@ public partial class MainViewModel : ObservableObject
     /// <summary>主界面音乐浮层与桌面媒体分区共用的当前曲目。</summary>
     public MediaTrackInfo MediaTrack { get; } = new();
 
-    /// <summary>媒体区当前控制的音箱：跟随音箱下拉选择。</summary>
-    public MijiaDevice? MediaSpeaker => DefaultSpeaker;
+    /// <summary>媒体区当前控制的音箱：优先取音乐浮层选中的设备。</summary>
+    public MijiaDevice? MediaSpeaker =>
+        SelectedMusicSpeakerValue is string did
+            ? _allDevices.FirstOrDefault(d => d.IsSpeaker && d.HasMediaPlayback && d.Did == did)
+            : DefaultSpeaker;
 
     /// <summary>
     /// 播放状态优先用曲目接口的 status；拿不到曲目时回落到 MIoT 的 playing-state。
@@ -791,7 +1052,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MediaTogglePlayAsync()
     {
-        if (DefaultSpeaker is not { } d) return;
+        if (MediaSpeaker is not { } d) return;
         await ToggleSpeakerPlaybackAsync(d);
     }
 
@@ -982,7 +1243,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MediaPreviousAsync()
     {
-        var d = DefaultSpeaker;
+        var d = MediaSpeaker;
         await SendSpeakerActionAsync(d, "上一首", d?.PreviousSiid ?? 0, d?.PreviousAiid ?? 0, "previous");
         _ = RefreshMediaTrackSoonAsync();
     }
@@ -990,7 +1251,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MediaNextAsync()
     {
-        var d = DefaultSpeaker;
+        var d = MediaSpeaker;
         await SendSpeakerActionAsync(d, "下一首", d?.NextSiid ?? 0, d?.NextAiid ?? 0, "next");
         _ = RefreshMediaTrackSoonAsync();
     }

@@ -42,7 +42,7 @@ public class CustomerAccountTests
     }
 
     [Fact]
-    public void AccountOption_DisplayNameKeepsOriginalNameEvenWithRemark()
+    public void AccountOption_DisplayNameUsesRemarkAndTooltipShowsOriginalName()
     {
         var opt = new AccountOption
         {
@@ -52,19 +52,20 @@ public class CustomerAccountTests
             Remark = "  李总别墅  ",
         };
 
-        Assert.Equal("原昵称", opt.DisplayName);
+        Assert.Equal("李总别墅", opt.DisplayName);
         Assert.Equal("原昵称", opt.OriginalName);
-        Assert.Contains("李总别墅", opt.ToolTipText);
-        Assert.Contains("原昵称", opt.ToolTipText);
+        Assert.Equal("原昵称", opt.ToolTipText);
 
         opt.Remark = "";
         Assert.Equal("原昵称", opt.DisplayName);
-        Assert.Contains("右键可添加备注", opt.ToolTipText);
-        Assert.Contains("长按拖动移至账号", opt.ToolTipText);
+        Assert.Equal("原昵称", opt.ToolTipText);
 
         var personal = new AccountOption { Uid = "10001", NickName = "本人", IsCustomer = false };
-        Assert.Contains("右键可添加备注", personal.ToolTipText);
-        Assert.Contains("长按拖动移至客户", personal.ToolTipText);
+        Assert.Equal("本人", personal.DisplayName);
+        Assert.Equal("本人", personal.ToolTipText);
+
+        var add = new AccountOption { Uid = "", IsAdd = true, IsCustomer = false };
+        Assert.Null(add.ToolTipText);
     }
 
     [Fact]
@@ -74,6 +75,6 @@ public class CustomerAccountTests
         var addCustomer = new AccountOption { Uid = "", IsAdd = true, IsCustomer = true };
 
         Assert.Equal("登录", addPersonal.DisplayName);
-        Assert.Equal("客户", addCustomer.DisplayName);
+        Assert.Equal("登录", addCustomer.DisplayName);
     }
 }

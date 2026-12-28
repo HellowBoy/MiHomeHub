@@ -110,8 +110,8 @@
                 <ctl:OptionPicker Grid.Column="2" Classes="wide"
                                   VerticalAlignment="Center" HorizontalAlignment="Stretch"
                                   ToolTip.Tip="切换要控制的音箱"
-                                  Options="{Binding SpeakerOptions}"
-                                  SelectedValue="{Binding SelectedSpeakerValue, Mode=TwoWay}" />
+                                  Options="{Binding MusicSpeakerOptions}"
+                                  SelectedValue="{Binding SelectedMusicSpeakerValue, Mode=TwoWay}" />
             </Grid>
 
             <!-- 曲目卡：封面 + 歌名 + 歌手·专辑；没有曲目时保留占位，不让布局塌下去 -->

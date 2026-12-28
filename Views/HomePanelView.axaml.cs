@@ -22,21 +22,21 @@ public partial class HomePanelView : UserControl
 {
     private const int LongPressMs = 360;
     private const double CancelBeforePressThreshold = 8d;
+    private const double DragGhostSize = 34d;
 
     private MainViewModel? Vm => DataContext as MainViewModel;
 
     private AccountOption? _pressAccount;
     private Button? _pressButton;
     private Point _pressStart;
+    private Point _lastPointerPos;
     private bool _isDraggingAccount;
 
     private readonly DispatcherTimer _longPressTimer;
     private readonly DispatcherTimer _jiggleTimer;
     private double _jiggleAngle = 5.5;
-    private TranslateTransform? _dragTranslate;
+    private Control? _dragGhost;
     private RotateTransform? _dragRotate;
-    private ScaleTransform? _dragScale;
-    private ITransform? _originalTransform;
     private double _originalOpacity = 1.0;
 
     public HomePanelView()
@@ -97,7 +97,8 @@ public partial class HomePanelView : UserControl
         CancelAccountDrag();
         _pressAccount = option;
         _pressButton = button;
-        _pressStart = e.GetPosition(HomePanel);
+        _pressStart = e.GetPosition(AccountDragLayer);
+        _lastPointerPos = _pressStart;
         _longPressTimer.Start();
     }
 
@@ -107,20 +108,121 @@ public partial class HomePanelView : UserControl
         if (_pressButton == null || _pressAccount == null) return;
 
         _isDraggingAccount = true;
-        _originalTransform = _pressButton.RenderTransform;
         _originalOpacity = _pressButton.Opacity;
+        _pressButton.Opacity = 0.3;
 
-        _dragTranslate = new TranslateTransform(0, 0);
         _dragRotate = new RotateTransform(_jiggleAngle);
-        _dragScale = new ScaleTransform(1.06, 1.06);
-        _pressButton.RenderTransformOrigin = RelativePoint.Center;
-        _pressButton.RenderTransform = new TransformGroup
-        {
-            Children = { _dragScale, _dragRotate, _dragTranslate }
-        };
-        _pressButton.Opacity = 0.88;
-        _pressButton.ZIndex = 99;
+        _dragGhost = CreateDragGhost(_pressAccount, _dragRotate);
+        AccountDragLayer.Children.Clear();
+        AccountDragLayer.Children.Add(_dragGhost);
+        PositionDragGhost(_lastPointerPos);
+
         _jiggleTimer.Start();
+    }
+
+    private Control CreateDragGhost(AccountOption account, RotateTransform rotate)
+    {
+        var avatarInner = new Panel();
+        if (account.HasAvatar && account.Avatar is not null)
+        {
+            avatarInner.Children.Add(new Image
+            {
+                Source = account.Avatar,
+                Stretch = Stretch.UniformToFill
+            });
+        }
+        else
+        {
+            var stroke = this.TryFindResource("Text3Brush", out var sObj) && sObj is IBrush sb ? sb : Brushes.Gray;
+            avatarInner.Children.Add(new Avalonia.Controls.Shapes.Path
+            {
+                Width = 12,
+                Height = 12,
+                Stretch = Stretch.Uniform,
+                Stroke = stroke,
+                StrokeThickness = 1.6,
+                StrokeLineCap = PenLineCap.Round,
+                StrokeJoin = PenLineJoin.Round,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                Data = Geometry.Parse("M12 11.6 A3.4 3.4 0 1 0 12 4.8 A3.4 3.4 0 1 0 12 11.6 Z M5.5 20.5 C5.5 17 8.2 15.2 12 15.2 C15.8 15.2 18.5 17 18.5 20.5")
+            });
+        }
+
+        var bg = this.TryFindResource("AccentSoftBrush", out var bgObj) && bgObj is IBrush bgBrush ? bgBrush : Brushes.Transparent;
+        var avatarBorder = new Border
+        {
+            Width = 27,
+            Height = 27,
+            CornerRadius = new CornerRadius(13.5),
+            ClipToBounds = true,
+            Background = bg,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Child = avatarInner
+        };
+
+        var root = new Panel
+        {
+            Width = DragGhostSize,
+            Height = DragGhostSize,
+            IsHitTestVisible = false,
+            RenderTransformOrigin = RelativePoint.Center,
+            RenderTransform = new TransformGroup
+            {
+                Children = { new ScaleTransform(1.1, 1.1), rotate }
+            }
+        };
+
+        // 独立阴影圈（avatarBorder 开了 ClipToBounds，阴影放在外层不裁剪）
+        var shadowCircle = new Border
+        {
+            Width = 27,
+            Height = 27,
+            CornerRadius = new CornerRadius(13.5),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            BoxShadow = BoxShadows.Parse("0 6 14 0 #38000000")
+        };
+        root.Children.Add(shadowCircle);
+        root.Children.Add(avatarBorder);
+
+        if (account.IsCurrent)
+        {
+            var accent = this.TryFindResource("Accent2Brush", out var aObj) && aObj is IBrush ab ? ab : Brushes.DodgerBlue;
+            root.Children.Add(new Border
+            {
+                Width = DragGhostSize,
+                Height = DragGhostSize,
+                CornerRadius = new CornerRadius(DragGhostSize / 2),
+                BorderThickness = new Thickness(1.5),
+                BorderBrush = accent
+            });
+
+            var green = this.TryFindResource("GreenBrush", out var gObj) && gObj is IBrush gb ? gb : Brushes.LimeGreen;
+            var cardBg = this.TryFindResource("CardSolidBrush", out var cObj) && cObj is IBrush cb ? cb : Brushes.White;
+            root.Children.Add(new Border
+            {
+                Width = 9,
+                Height = 9,
+                CornerRadius = new CornerRadius(4.5),
+                Background = green,
+                BorderBrush = cardBg,
+                BorderThickness = new Thickness(1.5),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, -1, -1)
+            });
+        }
+
+        return root;
+    }
+
+    private void PositionDragGhost(Point pos)
+    {
+        if (_dragGhost == null) return;
+        Canvas.SetLeft(_dragGhost, pos.X - DragGhostSize / 2);
+        Canvas.SetTop(_dragGhost, pos.Y - DragGhostSize / 2);
     }
 
     private void OnJiggleTick(object? sender, EventArgs e)
@@ -134,7 +236,8 @@ public partial class HomePanelView : UserControl
     {
         if (_pressAccount == null || _pressButton == null) return;
 
-        var pos = e.GetPosition(HomePanel);
+        var pos = e.GetPosition(AccountDragLayer);
+        _lastPointerPos = pos;
         var dx = pos.X - _pressStart.X;
         var dy = pos.Y - _pressStart.Y;
 
@@ -146,11 +249,7 @@ public partial class HomePanelView : UserControl
             return;
         }
 
-        if (_dragTranslate != null)
-        {
-            _dragTranslate.X = dx;
-            _dragTranslate.Y = dy;
-        }
+        PositionDragGhost(pos);
         UpdateDropHighlight(e);
     }
 
@@ -183,17 +282,15 @@ public partial class HomePanelView : UserControl
         _jiggleTimer.Stop();
         ClearDropHighlight();
 
+        AccountDragLayer.Children.Clear();
+
         if (_pressButton != null)
         {
-            _pressButton.RenderTransform = _originalTransform;
             _pressButton.Opacity = _originalOpacity;
-            _pressButton.ZIndex = 0;
         }
 
-        _dragTranslate = null;
+        _dragGhost = null;
         _dragRotate = null;
-        _dragScale = null;
-        _originalTransform = null;
         _pressAccount = null;
         _pressButton = null;
         _isDraggingAccount = false;

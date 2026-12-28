@@ -1349,6 +1349,8 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     [JsonIgnore] public int NextAiid { get; private set; }
     [JsonIgnore] public int TextDirectiveSiid { get; private set; }
     [JsonIgnore] public int TextDirectiveAiid { get; private set; }
+    [JsonIgnore] public int WakeUpSiid { get; private set; }
+    [JsonIgnore] public int WakeUpAiid { get; private set; }
 
     /// <summary>
     /// 文本指令的静默标志入参：规格声明成 bool 还是 uint8 决定下发 true/false 还是 0/1。
@@ -1366,6 +1368,20 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
 
     /// <summary>是否支持 execute-text-directive（小爱语音指令依赖这个动作）。</summary>
     [JsonIgnore] public bool HasTextDirective => TextDirectiveSiid > 0 && TextDirectiveAiid > 0;
+
+    /// <summary>是否支持 wake-up 唤醒动作（唤醒小爱音箱进入聆听态）。</summary>
+    [JsonIgnore] public bool HasWakeUp => WakeUpSiid > 0 && WakeUpAiid > 0;
+
+    /// <summary>是否支持音乐播放控制（播放/暂停/切换/上一曲/下一曲任一动作，或有 playing-state 回读）。</summary>
+    [JsonIgnore] public bool HasMediaPlayback =>
+        PlaySiid > 0 || PauseSiid > 0 || TogglePlaySiid > 0 ||
+        PreviousSiid > 0 || NextSiid > 0 || PlayingStateSiid > 0;
+
+    /// <summary>是否为独立音箱（排除中控屏等附带扬声器的面板设备），用于默认推荐优先级。</summary>
+    [JsonIgnore] public bool IsDedicatedSpeaker =>
+        IsSpeaker &&
+        !Category.Equals("control-panel", StringComparison.OrdinalIgnoreCase) &&
+        !Model.Contains(".controller.", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>静默标志的候选写法：规格声明类型优先，其余是旧固件的兼容写法。</summary>
     public IReadOnlyList<object> TextDirectiveSilentFlags(bool silent) =>
@@ -5949,6 +5965,7 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
 
         var volume = spec.SpeakerVolume;
         var text = spec.FindAction("execute-text-directive");
+        var wakeUp = spec.FindAction("wake-up");
         var play = spec.FindAction("play");
         var pause = spec.FindAction("pause");
         var toggle = spec.FindAction("toggle-play");
@@ -5979,6 +5996,8 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         NextAiid = next?.Aiid ?? 0;
         TextDirectiveSiid = text?.Siid ?? 0;
         TextDirectiveAiid = text?.Aiid ?? 0;
+        WakeUpSiid = wakeUp?.Siid ?? 0;
+        WakeUpAiid = wakeUp?.Aiid ?? 0;
         TextDirectiveSilentArg = SpeakerTextDirective.SilentArg(spec);
         PlayingStateSiid = playingState?.Siid ?? 0;
         PlayingStatePiid = playingState?.Piid ?? 0;

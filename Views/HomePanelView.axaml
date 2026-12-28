@@ -13,6 +13,7 @@
         <Border.RenderTransform>
             <TranslateTransform Y="0" />
         </Border.RenderTransform>
+        <Panel>
         <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">
@@ -44,7 +45,7 @@
                     <Button Grid.Column="2" Classes="PanelText" Content="退出登录"
                             Command="{Binding LogoutCommand}" IsVisible="{Binding IsLoggedIn}" />
                 </Grid>
-                <!-- 账号：头像位横排（末尾一枚「＋ 登录」），支持右键备注与拖动到「客户」分组 -->
+                <!-- 账号：头像位横排（末尾一枚「＋ 登录」），支持右键备注与拖动到「协助」分组 -->
                 <Border x:Name="AccountsGroupBorder" CornerRadius="10" Padding="2,4"
                         BorderThickness="1" BorderBrush="Transparent">
                     <StackPanel Spacing="4">
@@ -68,7 +69,7 @@
                                                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BeginEditAccountRemarkCommand}"
                                                           CommandParameter="{Binding}" />
                                                 <MenuItem Theme="{StaticResource CardMenuItem}"
-                                                          Header="移至客户分组"
+                                                          Header="移至协助分组"
                                                           Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).MoveAccountToCustomerCommand}"
                                                           CommandParameter="{Binding}" />
                                             </ContextMenu>
@@ -122,11 +123,11 @@
                         </ItemsControl>
                     </StackPanel>
                 </Border>
-                <!-- 客户：扫码登录客户家庭，支持右键备注与拖动到「账号」分组（末尾一枚「＋ 客户」） -->
+                <!-- 协助：扫码登录协助家庭，支持右键备注与拖动到「账号」分组（末尾一枚「＋ 协助」） -->
                 <Border x:Name="CustomersGroupBorder" CornerRadius="10" Padding="2,4"
                         BorderThickness="1" BorderBrush="Transparent">
                     <StackPanel Spacing="4">
-                        <TextBlock Classes="PanelSection" Text="客户" Margin="10,0,0,0" />
+                        <TextBlock Classes="PanelSection" Text="协助" Margin="10,0,0,0" />
                         <ItemsControl ItemsSource="{Binding CustomerAccounts}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -179,7 +180,7 @@
                                                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                         Margin="0,0,-1,-1"
                                                         IsVisible="{Binding IsCurrent}" />
-                                                <!-- ＋ 客户位：虚线圈 + 加号 -->
+                                                <!-- ＋ 协助位：虚线圈 + 加号 -->
                                                 <Panel IsVisible="{Binding IsAdd}">
                                                     <Ellipse Width="29" Height="29"
                                                              Stroke="{DynamicResource LineBrush}" StrokeThickness="1.2"
@@ -247,5 +248,9 @@
                            IsVisible="{Binding HasHomeList}" />
             </StackPanel>
         </ScrollViewer>
+        <!-- 拖动账号头像时置于最上层的浮动层：避免被 ScrollViewer / 其他分组遮挡或裁剪 -->
+        <Canvas x:Name="AccountDragLayer" Margin="-16"
+                IsHitTestVisible="False" ZIndex="1000" ClipToBounds="False" />
+        </Panel>
     </Border>
 </UserControl>

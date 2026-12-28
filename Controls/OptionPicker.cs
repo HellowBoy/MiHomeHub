@@ -379,8 +379,8 @@ public partial class OptionPicker : UserControl
     private void FitPanelHeight()
     {
         var top = TopLevel.GetTopLevel(this);
-        var screen = top is Window win ? top.Screens.ScreenFromWindow(win) : null;
-        screen ??= top?.Screens.Primary;
+        var screen = top is Window win ? top.Screens?.ScreenFromWindow(win) : null;
+        screen ??= top?.Screens?.Primary;
         if (screen is null) return;
 
         var cap = screen.WorkingArea.Height / Math.Max(1, screen.Scaling) * 0.82;

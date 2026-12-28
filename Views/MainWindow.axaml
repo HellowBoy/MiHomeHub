@@ -179,7 +179,7 @@
                         VerticalAlignment="Center">
                 <Button x:Name="XiaoAiBtn" Classes="XiaoAiCapsule"
                         Classes.open="{Binding IsVoiceOpen}"
-                        IsVisible="{Binding HasSpeaker}"
+                        IsVisible="{Binding HasVoiceSpeaker}"
                         ctl:ChipEnter.Enabled="True"
                         Command="{Binding ToggleVoiceCommand}" ToolTip.Tip="小爱语音指令">
                     <!-- 左端柔光层固定底图、只过渡透明度；图标取本胶囊各自的强调色，文字与描边同色相 -->
@@ -188,6 +188,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="6"
                                     HorizontalAlignment="Center" VerticalAlignment="Center">
                             <ctl:VoiceBars Width="16" Height="14" VerticalAlignment="Center"
+                                           IsActive="{Binding IsVoiceListening}"
                                            BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
                             <TextBlock Classes="CapLabel" Text="小爱同学" VerticalAlignment="Center" />
                         </StackPanel>
@@ -197,7 +198,7 @@
                 <Button x:Name="MusicBtn" Classes="MusicCapsule"
                         Classes.open="{Binding IsMusicOpen}"
                         Classes.playing="{Binding MediaIsPlaying}"
-                        IsVisible="{Binding HasSpeaker}"
+                        IsVisible="{Binding HasMusicSpeaker}"
                         ctl:ChipEnter.Enabled="True"
                         Command="{Binding ToggleMusicCommand}" ToolTip.Tip="音箱播放控制">
                     <Grid>

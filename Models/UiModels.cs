@@ -172,13 +172,13 @@ public sealed partial class AccountOption : ObservableObject
     public string NickName { get; init; } = "";
     public string AvatarUrl { get; init; } = "";
 
-    /// <summary>行尾的「＋ 登录」/「＋ 客户」占位：不是真账号，点了只是打开扫码登录。</summary>
+    /// <summary>行尾的「＋ 登录」/「＋ 协助」占位：不是真账号，点了只是打开扫码登录。</summary>
     public bool IsAdd { get; init; }
 
-    /// <summary>是否属于「客户」分组。</summary>
+    /// <summary>是否属于「协助」分组。</summary>
     public bool IsCustomer { get; init; }
 
-    /// <summary>客户备注（非空时优先用作显示名）。</summary>
+    /// <summary>账号备注（非空时优先用作显示名）。</summary>
     [ObservableProperty] private string _remark = "";
 
     /// <summary>正在使用的账号，驱动外圈描边与右下绿点。</summary>
@@ -192,30 +192,22 @@ public sealed partial class AccountOption : ObservableObject
 
     partial void OnRemarkChanged(string value)
     {
+        OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(ToolTipText));
     }
 
     /// <summary>原始账号名（昵称，不含备注）。</summary>
     public string OriginalName => string.IsNullOrWhiteSpace(NickName)
-        ? (IsCustomer ? "客户账号" : "米家账号")
+        ? (IsCustomer ? "协助账号" : "米家账号")
         : NickName.Trim();
 
-    /// <summary>界面显示名始终保留原账号名，不被备注覆盖。</summary>
-    public string DisplayName => IsAdd ? (IsCustomer ? "客户" : "登录") : OriginalName;
+    /// <summary>界面显示名：备注后显示备注名，否则显示原账号名。</summary>
+    public string DisplayName => IsAdd
+        ? "登录"
+        : (!string.IsNullOrWhiteSpace(Remark) ? Remark.Trim() : OriginalName);
 
-    /// <summary>悬停提示：保留原账号名，若有备注一并展示，并提示右键备注与长按拖动分组。</summary>
-    public string ToolTipText
-    {
-        get
-        {
-            if (IsAdd) return IsCustomer ? "扫码登录客户家庭" : "扫码登录米家账号";
-            var nick = OriginalName;
-            var target = IsCustomer ? "账号" : "客户";
-            if (!string.IsNullOrWhiteSpace(Remark))
-                return $"{nick}（备注：{Remark.Trim()}）· 右键可修改备注 · 长按拖动移至{target}";
-            return $"{nick} · 右键可添加备注 · 长按拖动移至{target}";
-        }
-    }
+    /// <summary>悬停提示：显示账户名，不附带其他提示信息。</summary>
+    public string? ToolTipText => IsAdd ? null : OriginalName;
 }
 
 /// <summary>下拉项的最小契约：OptionPicker 只认这几样，规格下拉项（SpecOptionVm）也能直接当选项用。</summary>

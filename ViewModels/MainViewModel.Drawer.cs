@@ -4329,6 +4329,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>下发一条写-only 触发属性：布尔复位写 true，数值按滑杆当前值下发。</summary>
     private async Task RunTriggerPropAsync(SpecPropVm prop, string actionName)
     {
+        if (_client is not { } client) return;
         var d = prop.Device;
         if (prop.IsBusy) return;
         prop.IsBusy = true;
@@ -4346,7 +4347,7 @@ public partial class MainViewModel : ObservableObject
                     ? Math.Round(prop.Number, 1)
                     : (int)Math.Round(prop.Number);
             }
-            await _client.SetPropAsync(d.TargetDid, prop.Def.Siid, prop.Def.Piid, value);
+            await client.SetPropAsync(d.TargetDid, prop.Def.Siid, prop.Def.Piid, value);
             Log($"{d.Name} · {prop.Title} → {prop.SliderText}");
         }
         finally

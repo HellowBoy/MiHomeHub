@@ -182,12 +182,13 @@ public partial class MainViewModel : ObservableObject
         if (wasOpen) _ = QrLoginAsync();
     }
 
-    /// <summary>扫码登录「客户」家庭：登录成功后自动归入「客户」分组，支持备注。</summary>
+    /// <summary>扫码登录「协助」家庭：登录成功后自动归入「协助」分组，支持备注。</summary>
     [RelayCommand]
     private void LoginCustomer()
     {
-        _pendingCustomerLogin = true;
+        // 先保存当前账号（保持其原有分组），再标记本轮扫码的新账号归入「协助」分组
         RememberCurrentAccount();
+        _pendingCustomerLogin = true;
         IsHomeOpen = false;
         IsSettingsOpen = false;
         var wasOpen = IsLoginOpen;
@@ -264,7 +265,7 @@ public partial class MainViewModel : ObservableObject
         AccountStore.Save(records);
         ReloadAccounts();
         var name = string.IsNullOrWhiteSpace(record.NickName) ? uid : record.NickName.Trim();
-        Log($"已将「{name}」移至{(toCustomer ? "客户" : "账号")}分组");
+        Log($"已将「{name}」移至{(toCustomer ? "协助" : "账号")}分组");
     }
 
     /// <summary>
@@ -747,11 +748,15 @@ public partial class MainViewModel : ObservableObject
         EnvReadingsCountText = "";
         EnvSourceText = "";
         HasSpeaker = false;
+        HasVoiceSpeaker = false;
+        HasMusicSpeaker = false;
         GeekHubs.Clear();
         HasGeekHub = false;
         OnPropertyChanged(nameof(HasMultipleGeekHubs));
         _suppressSpeakerSelect = true;
         SelectedSpeakerValue = null;
+        SelectedVoiceSpeakerValue = null;
+        SelectedMusicSpeakerValue = null;
         _suppressSpeakerSelect = false;
         DefaultSpeakerName = "";
         VoiceText = "";
