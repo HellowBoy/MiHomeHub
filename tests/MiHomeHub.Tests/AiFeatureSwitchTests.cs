@@ -69,9 +69,9 @@ public class AiFeatureSwitchTests
     [Fact]
     public void FilterTools_AllOff_KeepsOnlyGeneralTools()
     {
-        // 家里功能全关也不影响日常对话：读链接这类通用工具始终下发
-        Assert.Equal(["read_link"], AiFeatures.FilterTools(true, _ => false).Select(t => t.Name));
-        Assert.Equal(["read_link"], AiFeatures.FilterTools(false, _ => false).Select(t => t.Name));
+        // 家里功能全关也不影响日常对话：读链接、查时间、查天气这类通用工具始终下发
+        Assert.Equal(["read_link", "get_current_time", "get_weather"], AiFeatures.FilterTools(true, _ => false).Select(t => t.Name));
+        Assert.Equal(["read_link", "get_current_time", "get_weather"], AiFeatures.FilterTools(false, _ => false).Select(t => t.Name));
     }
 
     [Fact]

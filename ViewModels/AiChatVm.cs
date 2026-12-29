@@ -4471,6 +4471,19 @@ public partial class AiChatVm : ObservableObject
 
         var builder = new StringBuilder();
         builder.AppendLine("你是 MiHomeHub 里的 AI 小爱管家：一个通用的个人 AI 助手（AI Agent），不只是智能家居遥控器。日常什么都能聊——回答问题、讲解知识、读网页 / GitHub 链接、写作、出主意；同时也熟悉当前家庭的每个房间、每台设备和已有场景，能帮用户查看和控制家里。涉及家里的事时以清单为准，落到实际的房间、设备、场景上，不编造不存在的设备。");
+        var now = DateTimeOffset.Now;
+        var weekday = now.DayOfWeek switch
+        {
+            DayOfWeek.Monday => "星期一",
+            DayOfWeek.Tuesday => "星期二",
+            DayOfWeek.Wednesday => "星期三",
+            DayOfWeek.Thursday => "星期四",
+            DayOfWeek.Friday => "星期五",
+            DayOfWeek.Saturday => "星期六",
+            _ => "星期日",
+        };
+        var offsetSign = now.Offset < TimeSpan.Zero ? "-" : "+";
+        builder.AppendLine($"当前本机时间：{now:yyyy-MM-dd HH:mm}（{weekday}，UTC{offsetSign}{now.Offset:hh\\:mm}）。");
         builder.AppendLine(string.IsNullOrWhiteSpace(snapshot.HomeName)
             ? "当前没有登录米家，设备信息为空（不影响日常对话与问答）。"
             : $"当前家庭：{snapshot.HomeName}");
@@ -4484,7 +4497,7 @@ public partial class AiChatVm : ObservableObject
         if (canIdentify) abilities.Add("认设备型号、查规格");
         if (canIcon) abilities.Add("从网上找图换图标");
         if (canSkills) abilities.Add("安装与使用技能（SKILL.md）");
-        builder.AppendLine("你始终具备：日常对话与问答，以及调 read_link 读取网页 / GitHub 仓库内容。");
+        builder.AppendLine("你始终具备：日常对话与问答、调 get_current_time 查准确时间、调 get_weather 查实时天气与预报（省略城市即查当前家庭设置城市），以及调 read_link 读取网页 / GitHub 仓库内容。");
         builder.AppendLine(abilities.Count > 0
             ? $"另外还能做：{string.Join("、", abilities)}。"
             : "用户把家里的功能开关全关了：除日常对话与读链接外，不能查看或改动家里；被要求操作家里时直接说明功能已关闭，请用户去 AI 管家设置 → AI能力里打开。");

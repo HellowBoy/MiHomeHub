@@ -165,6 +165,8 @@ public static partial class AiHomeTools
                 "capture_camera_frame" => await CaptureCameraFrameAsync(call, ctx, ct).ConfigureAwait(false),
                 "ptz_camera" => await MoveCameraPtzAsync(call, ctx, ct).ConfigureAwait(false),
                 "read_link" => await ReadLinkToolAsync(call, ct).ConfigureAwait(false),
+                "get_current_time" => GetCurrentTimeTool(call),
+                "get_weather" => await GetWeatherToolAsync(call, ctx).ConfigureAwait(false),
                 "list_skills" => ListSkillsTool(call),
                 "search_skill" => await SearchSkillToolAsync(call, ct).ConfigureAwait(false),
                 "load_skill" => LoadSkillTool(call),
