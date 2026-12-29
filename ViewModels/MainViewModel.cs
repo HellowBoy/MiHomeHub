@@ -4793,14 +4793,34 @@ HomeWatchTick();
         if (d.IsCamera || string.Equals(d.IconKey, "camera", StringComparison.Ordinal)) return 2; // 3. 摄像头
         if (d.IconKey is "ac" or "fan") return 3;         // 4. 空调 / 风扇
         if (d.IconKey is "washer" or "dryer" or "oven") return 4; // 5. 大家电
-        if (d.IconKey is "curtain" or "window") return 6; // 7. 窗帘 / 开窗器
-        if (!string.IsNullOrEmpty(m) && (
+        if (d.IsCurtainLike || d.IconKey is "curtain" or "window") return 6; // 7. 窗帘 / 开窗器
+        if (d.IsPresenceSensor || d.IsMotionSensor || d.IsContactSensor || d.IsBodySensor || d.IsFenceSensor
+            || (!string.IsNullOrEmpty(m) && (
                 m.Contains("sensor", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("magnet", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("motion", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("occupy", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("presence", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("smoke", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("natgas", StringComparison.OrdinalIgnoreCase)
-                || m.Contains("water", StringComparison.OrdinalIgnoreCase)))
+                || m.Contains("flood", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("wleak", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("leak", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("submersion", StringComparison.OrdinalIgnoreCase)
+                || (m.Contains("water", StringComparison.OrdinalIgnoreCase)
+                    && !m.Contains("heater", StringComparison.OrdinalIgnoreCase)
+                    && !m.Contains("purifier", StringComparison.OrdinalIgnoreCase))))
+            || (!string.IsNullOrEmpty(d.Name) && (
+                d.Name.Contains("传感器", StringComparison.Ordinal)
+                || d.Name.Contains("水浸", StringComparison.Ordinal)
+                || d.Name.Contains("漏水", StringComparison.Ordinal)
+                || d.Name.Contains("烟感", StringComparison.Ordinal)
+                || d.Name.Contains("烟雾", StringComparison.Ordinal)
+                || d.Name.Contains("燃气", StringComparison.Ordinal)
+                || d.Name.Contains("天然气", StringComparison.Ordinal)
+                || d.Name.Contains("温湿度", StringComparison.Ordinal)
+                || d.Name.Contains("人体存在", StringComparison.Ordinal)
+                || d.Name.Contains("门窗", StringComparison.Ordinal))))
             return 7;                     // 8. 传感器
         if (d.IsLightLike || d.IsBoundLightKey || string.Equals(d.IconKey, "light", StringComparison.Ordinal)) return 8; // 9. 灯光（含手动标灯的多键开关）
         if (d.IconKey is "switch" or "socket") return 9;  // 10. 开关、插座 / 电源

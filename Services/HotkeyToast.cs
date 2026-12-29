@@ -413,16 +413,59 @@ public static class HotkeyToast
         return null;
     }
 
-    /// <summary>主窗口移动/缩放时同步固定在右下角的消息通知位置。</summary>
-    public static void SyncToMainWindowBounds()
+    /// <summary>主窗口移动/缩放时同步固定在右下角的消息通知位置（按帧合并且跳过显示器枚举，避免拖动卡顿）。</summary>
+    private static bool _boundsSyncPending;
+    private static PixelPoint _lastAppCornerOrigin;
+    private static bool _hasLastAppCornerOrigin;
+
+    public static void SyncToMainWindowBounds(bool immediate = false)
     {
         if (Stack.Count == 0 || !AppSettingsStore.ToastPinToAppCorner) return;
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(SyncToMainWindowBounds);
+            Dispatcher.UIThread.Post(() => SyncToMainWindowBounds(immediate));
             return;
         }
-        Layout(animate: false);
+
+        if (immediate)
+        {
+            _boundsSyncPending = false;
+            Layout(animate: false);
+            return;
+        }
+
+        // 拖动期间只做轻量像素平移：把同一帧内的多次 WM_MOVE 合并为一次，且不枚举显示器/任务栏
+        if (TryFastShiftWithMainWindow()) return;
+
+        if (_boundsSyncPending) return;
+        _boundsSyncPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _boundsSyncPending = false;
+            Layout(animate: false);
+        }, DispatcherPriority.Background);
+    }
+
+    private static bool TryFastShiftWithMainWindow()
+    {
+        if (!_hasLastAppCornerOrigin || Stack.Count == 0 || Stack[0].PinBottomRight) return false;
+        var main = GetVisibleMainWindow();
+        if (main == null) return false;
+
+        var dx = main.Position.X - _lastAppCornerOrigin.X;
+        var dy = main.Position.Y - _lastAppCornerOrigin.Y;
+        if (dx == 0 && dy == 0) return true;
+
+        _lastAppCornerOrigin = main.Position;
+        _anchorX += dx;
+        foreach (var entry in Stack)
+        {
+            if (entry.Closing || entry.PinBottomRight || entry.HeightDip <= 1) continue;
+            entry.Y += dy;
+            entry.TargetY += dy;
+            entry.Window.Position = new PixelPoint(entry.Window.Position.X + dx, entry.Window.Position.Y + dy);
+        }
+        return true;
     }
 
     /// <summary>主窗口激活/失活时同步固定通知的置顶状态，避免遮挡其他软件。</summary>
@@ -492,9 +535,15 @@ public static class HotkeyToast
         var saved = !pinned && appCorner == null && PopupPlacement.PlaceSavedPosition(first, w0, h0dip);
         if (appCorner != null)
         {
+            _lastAppCornerOrigin = appCorner.Position;
+            _hasLastAppCornerOrigin = true;
             (wa, scale) = PopupPlacement.WorkAreaAt(first, appCorner.Position);
         }
-        else if (saved)
+        else
+        {
+            _hasLastAppCornerOrigin = false;
+        }
+        if (appCorner == null && saved)
         {
             // 以前拖到任务栏上的落点先挪开，否则下次弹出还是压着任务栏、点不到任务栏按钮
             PopupPlacement.EnsureOffTaskbar(first);
