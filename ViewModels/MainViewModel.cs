@@ -4803,6 +4803,43 @@ HomeWatchTick();
             .ThenBy(d => d.RoomName ?? "", DeviceNameComparer)
             .ThenBy(d => d.Name ?? "", DeviceNameComparer);
 
+    /// <summary>
+    /// 差量同步设备集合（RemoveAt / Move / Insert），避免 Clear + Add 整批重建卡片容器、
+    /// 触发全量重排及 Avalonia 字体缓存持续膨胀；同时让宫格面板走 Move 复用并平滑过渡。
+    /// </summary>
+    internal static void SyncDeviceCollection(ObservableCollection<MijiaDevice> target, IReadOnlyList<MijiaDevice> desired)
+    {
+        if (SameSequence(target, desired)) return;
+
+        // 1. 移除目标里已不在 desired 的项（倒序删除避免索引偏移）
+        var desiredSet = new HashSet<MijiaDevice>(desired, ReferenceEqualityComparer.Instance);
+        for (var i = target.Count - 1; i >= 0; i--)
+        {
+            if (!desiredSet.Contains(target[i]))
+                target.RemoveAt(i);
+        }
+
+        // 2. 按 desired 顺序逐位对齐：已在后面则 Move 过来，不在则 Insert
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var item = desired[i];
+            if (i < target.Count && ReferenceEquals(target[i], item)) continue;
+
+            var existingIndex = -1;
+            for (var j = i + 1; j < target.Count; j++)
+            {
+                if (ReferenceEquals(target[j], item))
+                {
+                    existingIndex = j;
+                    break;
+                }
+            }
+
+            if (existingIndex >= 0) target.Move(existingIndex, i);
+            else target.Insert(i, item);
+        }
+    }
+
     private void ApplyFilter()
     {
         var filterStarted = Environment.TickCount64;
@@ -4834,23 +4871,9 @@ HomeWatchTick();
         // 而重排会在 Avalonia 的字体缓存里不断新建字体对象（只增不减），
         // 每轮刷新都整批重建的话内存会随刷新次数一直涨。
         var collectStarted = Environment.TickCount64;
-        if (!SameSequence(Devices, list))
-        {
-            Devices.Clear();
-            foreach (var d in list) Devices.Add(d);
-        }
-
-        if (!SameSequence(OfflineDevices, offline))
-        {
-            OfflineDevices.Clear();
-            foreach (var d in offline) OfflineDevices.Add(d);
-        }
-
-        if (!SameSequence(HiddenDevices, hidden))
-        {
-            HiddenDevices.Clear();
-            foreach (var d in hidden) HiddenDevices.Add(d);
-        }
+        SyncDeviceCollection(Devices, list);
+        SyncDeviceCollection(OfflineDevices, offline);
+        SyncDeviceCollection(HiddenDevices, hidden);
 
         // 第三方导航页：单独一份清单（只认品牌标识），和房间过滤互不影响
         RefreshThirdPartyPage();
@@ -5443,11 +5466,7 @@ HomeWatchTick();
         var list = _statRoom == "全部"
             ? all
             : all.Where(d => string.Equals(d.RoomName, _statRoom, StringComparison.Ordinal)).ToList();
-        if (!SameSequence(StatDevices, list))
-        {
-            StatDevices.Clear();
-            foreach (var d in list) StatDevices.Add(d);
-        }
+        SyncDeviceCollection(StatDevices, list);
 
         // 灯光 / 窗帘 / 空调按开关状态切成两段：上面已打开、下面未打开（离线的一律算未打开）
         var splitGroups = kind is StatListKind.Lights or StatListKind.Curtains or StatListKind.Ac;

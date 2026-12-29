@@ -234,9 +234,11 @@ public sealed class VirtualizingAdaptiveGridPanel : VirtualizingPanel
         RecycleOutside(gen, range);
 
         bool needsHeight = _rowHeight <= 0 || Math.Abs(layout.ItemWidth - _heightMeasureWidth) > 0.5;
-        // KeepAlive 的面板本来就要一次建全（首页房间组、全屋清单），分帧会把首屏拖成慢慢冒出来；
-        // 只有会回收的房间/场景列表才按帧摊开。
-        var createBudget = KeepAlive ? int.MaxValue : MaxNewContainersPerPass;
+        // KeepAlive 面板滚动时不回收容器；但首次测量若视口尚未就绪（viewport=0x0）且项数较多，
+        // 先只建首屏两行并按帧摊开补齐，避免启动时一口气创建 54 张卡阻塞主线程 1s+。
+        var createBudget = KeepAlive && _hasViewport
+            ? int.MaxValue
+            : Math.Max(MaxNewContainersPerPass, Math.Max(1, layout.Columns) * 2);
         var createdThisPass = 0;
         var deferred = false;
         if (needsHeight && (_rowHeight <= 0 || range.Start < range.End || !_hasViewport))
