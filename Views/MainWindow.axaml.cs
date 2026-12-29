@@ -136,7 +136,11 @@ public partial class MainWindow : SurfaceWindow
             QueueCaptureNormalBounds();
             MiHomeHub.Services.HotkeyToast.SyncToMainWindowBounds();
         };
-        Activated += (_, _) => MiHomeHub.Services.HotkeyToast.SyncMainWindowTopmost(true);
+        Activated += (_, _) =>
+        {
+            MiHomeHub.Services.HotkeyToast.SyncMainWindowTopmost(true);
+            _xiaoAiFloatWindow?.EnsureTopmost();
+        };
         Deactivated += (_, _) => MiHomeHub.Services.HotkeyToast.SyncMainWindowTopmost(false);
         SizeChanged += (_, _) =>
         {
@@ -911,8 +915,12 @@ public partial class MainWindow : SurfaceWindow
     {
         SetGlassBackdrop(ThemeStore.Glass);
         ApplyWindowChrome();
-        // 主窗重建原生毛玻璃宿主后可能改变 Win32 Z 序：把当前打开的模态玻璃弹窗重新拉回前台
-        Dispatcher.UIThread.Post(GlassDialogWindow.ActivateTop, DispatcherPriority.Render);
+        // 主窗重建原生毛玻璃宿主后可能改变 Win32 Z 序：把当前打开的模态玻璃弹窗与悬浮圆环重新拉回前台
+        Dispatcher.UIThread.Post(() =>
+        {
+            GlassDialogWindow.ActivateTop();
+            _xiaoAiFloatWindow?.EnsureTopmost();
+        }, DispatcherPriority.Render);
     }
 
     /// <summary>

@@ -54,6 +54,7 @@ public partial class XiaoAiFloatWindow : Window
             RestorePositionOrDefault();
             UpdateDockedState();
             AttachViewModel();
+            EnsureTopmost();
         };
         DataContextChanged += (_, _) => AttachViewModel();
         Closed += (_, _) =>
@@ -85,6 +86,24 @@ public partial class XiaoAiFloatWindow : Window
     {
         if (e.PropertyName is not (nameof(MainViewModel.IsVoiceListening) or nameof(MainViewModel.VoiceText))) return;
         Dispatcher.UIThread.Post(SyncCaption);
+    }
+
+    /// <summary>重新向 Windows 声明 HWND_TOPMOST（不抢焦点、不闪烁），防止主窗激活或切换主题后被压到下面。</summary>
+    internal void EnsureTopmost()
+    {
+        if (!IsVisible) return;
+        if (!Topmost) Topmost = true;
+        if (!OperatingSystem.IsWindows()) return;
+        if (TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != nint.Zero)
+        {
+            Services.Windows.DesktopNative.SetWindowPos(
+                hwnd,
+                Services.Windows.DesktopNative.HWND_TOPMOST,
+                0, 0, 0, 0,
+                Services.Windows.DesktopNative.SWP_NOMOVE
+                | Services.Windows.DesktopNative.SWP_NOSIZE
+                | Services.Windows.DesktopNative.SWP_NOACTIVATE);
+        }
     }
 
     private void SyncCaption()
@@ -245,6 +264,7 @@ public partial class XiaoAiFloatWindow : Window
                 AppSettingsStore.SetFloatingXiaoAiPosition(win.Position.X, win.Position.Y);
                 _dragging = false;
                 UpdateDockedState();
+                EnsureTopmost();
             });
             e.Handled = true;
             return;
