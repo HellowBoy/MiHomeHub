@@ -22,13 +22,13 @@ public partial class XiaoAiFloatWindow : Window
 {
     private const double EdgeDockThresholdDip = 48.0;
     private const int HoldDelayMs = 100;
-    private const long MultiClickWindowMs = 400;
+    // 中心圆（声纹图标区域）半径：按住内圈说话，按住外圈圆环边缘直接拖动（贴边缩小时按 0.68 同步缩放）
+    private const double CenterVoiceRadiusDip = 15.0;
+    private const double DockedScale = 0.68;
 
     private DispatcherTimer? _holdTimer;
     private PointerPressedEventArgs? _pressArgs;
     private Point _pressPoint;
-    private long _lastPressTickMs;
-    private int _pressCount;
     private bool _pointerDown;
     private bool _dragging;
     private bool _holdTriggered;
@@ -269,18 +269,19 @@ public partial class XiaoAiFloatWindow : Window
         _holdStartedListening = false;
         SetGesture(FloatVoiceGesture.None);
 
-        var now = Environment.TickCount64;
-        if (now - _lastPressTickMs <= MultiClickWindowMs)
-            _pressCount++;
-        else
-            _pressCount = 1;
-        _lastPressTickMs = now;
+        var wasDocked = RingHost.Classes.Contains("docked");
+        var cx = Width / 2.0;
+        var cy = Height / 2.0;
+        var dxCenter = _pressPoint.X - cx;
+        var dyCenter = _pressPoint.Y - cy;
+        var voiceRadius = wasDocked ? CenterVoiceRadiusDip * DockedScale : CenterVoiceRadiusDip;
+        var pressedOuterRing = dxCenter * dxCenter + dyCenter * dyCenter > voiceRadius * voiceRadius;
 
         // 按下即展开到正常尺寸，方便操作与看清声波
         RingHost.Classes.Set("docked", false);
 
-        // 连续点击 2 次及以上并按住：进入位置拖动模式（不重置计数，2/3/4...次快按均不会误切回语音）
-        if (_pressCount >= 2)
+        // 单击按住悬浮窗边缘圆环部分：直接进入位置拖动模式（无需双击）
+        if (pressedOuterRing)
         {
             _pointerDown = false;
             _pressArgs = null;
