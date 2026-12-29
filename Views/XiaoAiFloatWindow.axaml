@@ -30,11 +30,8 @@
             <Setter Property="Opacity" Value="0.72" />
             <Setter Property="RenderTransform" Value="scale(0.68)" />
         </Style>
-        <Style Selector="Grid.RingHost.docked:pointerover, Grid.RingHost.listening">
-            <Setter Property="Opacity" Value="1" />
-            <Setter Property="RenderTransform" Value="scale(1)" />
-        </Style>
         <Style Selector="Grid.RingHost.listening">
+            <Setter Property="Opacity" Value="1" />
             <Setter Property="RenderTransform" Value="scale(1.06)" />
         </Style>
 

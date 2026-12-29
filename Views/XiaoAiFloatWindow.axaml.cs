@@ -29,6 +29,7 @@ public partial class XiaoAiFloatWindow : Window
     private bool _dragging;
     private bool _holdTriggered;
     private bool _holdStartedListening;
+    private bool _suppressHoverExpand;
     private PixelPoint _pressScreenPoint;
     private PixelPoint _windowStartPos;
 
@@ -40,6 +41,17 @@ public partial class XiaoAiFloatWindow : Window
         AddHandler(PointerMovedEvent, OnRingPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnRingPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, OnRingCaptureLost, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerEntered += (_, _) =>
+        {
+            if (_suppressHoverExpand || _pointerDown) return;
+            RingHost.Classes.Set("docked", false);
+        };
+        PointerExited += (_, _) =>
+        {
+            _suppressHoverExpand = false;
+            if (!_pointerDown && !_dragging)
+                UpdateDockedState();
+        };
 
         Opened += (_, _) =>
         {
@@ -213,6 +225,8 @@ public partial class XiaoAiFloatWindow : Window
         if (wasDragging)
         {
             AppSettingsStore.SetFloatingXiaoAiPosition(Position.X, Position.Y);
+            // 松手瞬间指针仍在圆环内：立即按贴边状态缩小给用户确认反馈，等下次移出再移入才重新放大
+            _suppressHoverExpand = true;
             UpdateDockedState();
             e.Handled = true;
             return;
