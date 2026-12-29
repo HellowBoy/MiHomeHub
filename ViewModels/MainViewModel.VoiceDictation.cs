@@ -131,6 +131,9 @@ public partial class MainViewModel
         });
     }
 
+    /// <summary>拖动悬浮圆环时取消误触发的语音监听，不发送任何指令。</summary>
+    public void CancelTitleBarVoiceHold() => AbortVoiceDictation();
+
     /// <summary>点麦克风：没在听就开始，在听就收尾。</summary>
     [RelayCommand]
     private async Task ToggleVoiceDictationAsync()

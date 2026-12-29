@@ -80,23 +80,25 @@
         </Style>
     </Window.Styles>
 
-    <!-- 四周留 14px 透明边距，避免投影和聆听放大被窗口边缘裁切 -->
-    <Grid x:Name="RingHost"
-          Classes="RingHost"
-          Classes.listening="{Binding IsVoiceListening}"
-          HorizontalAlignment="Center"
-          VerticalAlignment="Center"
-          Width="52" Height="52"
-          ToolTip.Tip="长按说话发送语音指令 · 拖动调整位置">
-        <Border x:Name="Ring" Classes="OuterRing">
-            <Grid>
-                <Border Classes="InnerHalo" Margin="3" />
-                <ctl:VoiceBars Width="18" Height="16"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               IsActive="{Binding IsVoiceListening}"
-                               BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
-            </Grid>
-        </Border>
+    <!-- 外层保留接近透明的命中热区，缩小贴边后依然容易按中拖动；四周留白避免投影和放大被裁切 -->
+    <Grid Background="#01000000">
+        <Grid x:Name="RingHost"
+              Classes="RingHost"
+              Classes.listening="{Binding IsVoiceListening}"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Width="52" Height="52"
+              ToolTip.Tip="长按说话发送语音指令 · 拖动调整位置">
+            <Border x:Name="Ring" Classes="OuterRing">
+                <Grid>
+                    <Border Classes="InnerHalo" Margin="3" />
+                    <ctl:VoiceBars Width="18" Height="16"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsActive="{Binding IsVoiceListening}"
+                                   BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

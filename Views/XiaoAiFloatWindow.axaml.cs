@@ -19,7 +19,8 @@ namespace MiHomeHub.Views;
 /// </summary>
 public partial class XiaoAiFloatWindow : Window
 {
-    private const double DragThresholdDip = 10.0;
+    private const double DragThresholdDip = 8.0;
+    private const double DragAfterHoldThresholdDip = 14.0;
     private const double EdgeDockThresholdDip = 48.0;
     private const int HoldDelayMs = 100;
 
@@ -79,7 +80,19 @@ public partial class XiaoAiFloatWindow : Window
             y = work.Bottom - h - margin;
         }
 
-        Position = new PixelPoint(x, y);
+        Position = ClampToWorkArea(x, y, w, h);
+    }
+
+    private PixelPoint ClampToWorkArea(int x, int y, int w, int h)
+    {
+        var screen = Screens.ScreenFromPoint(new PixelPoint(x + w / 2, y + h / 2))
+                     ?? Screens.ScreenFromWindow(this)
+                     ?? Screens.Primary;
+        if (screen is null) return new PixelPoint(x, y);
+        var wa = screen.WorkingArea;
+        var clampedX = Math.Clamp(x, wa.X, Math.Max(wa.X, wa.Right - w));
+        var clampedY = Math.Clamp(y, wa.Y, Math.Max(wa.Y, wa.Bottom - h));
+        return new PixelPoint(clampedX, clampedY);
     }
 
     private void UpdateDockedState()
@@ -152,21 +165,32 @@ public partial class XiaoAiFloatWindow : Window
 
     private void OnRingPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_pointerDown || _holdTriggered) return;
+        if (!_pointerDown) return;
 
         var current = this.PointToScreen(e.GetPosition(this));
         var dx = current.X - _pressScreenPoint.X;
         var dy = current.Y - _pressScreenPoint.Y;
-        var threshold = DragThresholdDip * CurrentScaling();
+        var scale = CurrentScaling();
+        var threshold = (_holdTriggered ? DragAfterHoldThresholdDip : DragThresholdDip) * scale;
 
         if (!_dragging)
         {
             if (Math.Abs(dx) < threshold && Math.Abs(dy) < threshold) return;
             _dragging = true;
             CancelHoldTimer();
+            // 若刚刚已误触发语音监听，拖动时立即取消本次监听，避免边拖边发送
+            if (_holdTriggered)
+            {
+                _holdTriggered = false;
+                if (_holdStartedListening && DataContext is MainViewModel vm)
+                    vm.CancelTitleBarVoiceHold();
+                _holdStartedListening = false;
+            }
         }
 
-        Position = new PixelPoint(_windowStartPos.X + dx, _windowStartPos.Y + dy);
+        var w = Math.Max(80, (int)Math.Ceiling(Width * scale));
+        var h = Math.Max(80, (int)Math.Ceiling(Height * scale));
+        Position = ClampToWorkArea(_windowStartPos.X + dx, _windowStartPos.Y + dy, w, h);
     }
 
     private void OnRingPointerReleased(object? sender, PointerReleasedEventArgs e)
