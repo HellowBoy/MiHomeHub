@@ -571,6 +571,8 @@ public partial class MainViewModel : ObservableObject
             _mediaTrackBackoffUntil = 0;
             _mediaQueueKey = "";
             _mediaQueueToken++;
+            _mediaTrackPollToken++;
+            _mediaTrackPolling = false;
             MediaTrack.ClearFor(d);
         }
         DefaultSpeakerName = d?.Name ?? (HasSpeaker ? "未选择音箱" : "");
@@ -1183,6 +1185,7 @@ public partial class MainViewModel : ObservableObject
     private DispatcherTimer? _mediaTrackTimer;
     private DispatcherTimer? _mediaProgressTimer;
     private bool _mediaTrackPolling;
+    private int _mediaTrackPollToken;
     private bool _mediaSeeking;
     private bool _mediaSelecting;
     private bool _mediaSeekOriginalValid;
@@ -1242,6 +1245,10 @@ public partial class MainViewModel : ObservableObject
             : await StopSpeakerPlaybackAsync(d);
         if (!sent) return;
 
+        // 切换播放态立即作废在飞的旧轮询，避免旧响应回来把刚切好的按钮状态翻回去
+        _mediaTrackPollToken++;
+        _mediaTrackPolling = false;
+        d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
         d.IsPlaying = play;
         d.PlayingState = play ? 1 : 2;   // 先按指令猜一态，下一拍 playing-state 回读会纠正
         if (play) _speakerStartedAt[d.Did] = Environment.TickCount64;
@@ -1410,6 +1417,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MediaPreviousAsync()
     {
+        _mediaTrackPollToken++;
+        _mediaTrackPolling = false;
         var d = MediaSpeaker;
         await SendSpeakerActionAsync(d, "上一首", d?.PreviousSiid ?? 0, d?.PreviousAiid ?? 0, "previous");
         _ = RefreshMediaTrackSoonAsync();
@@ -1418,6 +1427,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task MediaNextAsync()
     {
+        _mediaTrackPollToken++;
+        _mediaTrackPolling = false;
         var d = MediaSpeaker;
         await SendSpeakerActionAsync(d, "下一首", d?.NextSiid ?? 0, d?.NextAiid ?? 0, "next");
         _ = RefreshMediaTrackSoonAsync();
@@ -1585,11 +1596,16 @@ public partial class MainViewModel : ObservableObject
 
     private async Task RefreshMediaTrackSoonAsync()
     {
+        var token = _mediaTrackPollToken;
         await Task.Delay(TimeSpan.FromSeconds(1.3));
+        if (token != _mediaTrackPollToken) return;
         // 补这一拍时上一拍可能还在路上：PollMediaTrackAsync 遇到在飞的轮询会直接返回，
         // 这次校准就被跳过了，状态得等下一个周期（暂停态 12 秒）才回来。先等它落地再发。
         for (var i = 0; i < 8 && _mediaTrackPolling; i++)
+        {
             await Task.Delay(250);
+            if (token != _mediaTrackPollToken) return;
+        }
         await PollMediaTrackAsync(true);
     }
 
@@ -1622,7 +1638,8 @@ public partial class MainViewModel : ObservableObject
 
     private async Task PollMediaTrackAsync(bool force)
     {
-        if (_mediaSeeking || _mediaSelecting || _mediaTrackPolling || !IsLoggedIn) return;
+        if (_mediaSeeking || _mediaSelecting || !IsLoggedIn) return;
+        if (!force && _mediaTrackPolling) return;
 
         var now = Environment.TickCount64;
         if (!force && now < _mediaTrackBackoffUntil) return;
@@ -1640,22 +1657,57 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var token = ++_mediaTrackPollToken;
         _mediaTrackPolling = true;
         try
         {
             _mina ??= new MinaClient(_auth);
             var status = await _mina.GetPlayStatusAsync(d.Did);
+            // 切换了音箱或期间用户又点了播放/暂停/切歌：丢弃过期响应，绝不覆盖新状态
+            if (token != _mediaTrackPollToken
+                || !string.Equals(d.Did, MediaSpeaker?.Did, StringComparison.Ordinal))
+                return;
             // 手指还按在进度条上时，这一拍可能在按下前就发出去了；
             // 回来时不要再把旧位置写回界面，等松手后统一校准。
             if (_mediaSeeking) return;
             if (status is not null)
             {
+                var settledAt = Environment.TickCount64;
+                var isPlayingNow = status.Status == 1;
+                var inPending = settledAt < d.PendingUntilMs;
+
+                // 明确读到已停止且距起播已过 3 秒：及时清理 15 秒防重放锁，避免按钮显示播放却发暂停
+                if (!isPlayingNow
+                    && _speakerStartedAt.TryGetValue(d.Did, out var startedAt)
+                    && settledAt - startedAt >= 3_000)
+                {
+                    _speakerStartedAt.Remove(d.Did);
+                }
+
+                // 保护期内跳过普通轮询对播放状态的覆盖；非保护期（或显式 force 校准）同步两边状态源
+                var applyPlayState = force || !inPending;
+                var prevPlaying = MediaTrack.IsPlaying;
+                var prevHasStatus = MediaTrack.HasStatus;
+                var prevStatusText = MediaTrack.StatusText;
+
                 MediaTrack.Apply(status, d);
+                if (!applyPlayState && prevHasStatus)
+                {
+                    MediaTrack.HasStatus = true;
+                    MediaTrack.IsPlaying = prevPlaying;
+                    MediaTrack.StatusText = prevStatusText;
+                }
+                else if (applyPlayState && !inPending)
+                {
+                    d.IsPlaying = isPlayingNow;
+                    d.PlayingState = isPlayingNow ? 1 : 2;
+                }
+
                 ApplySpeakerVolumeFromMedia(d, status);
                 _ = RefreshMediaQueueAsync(d, status);
                 if (_mediaTrackTimer is not null)
-                    _mediaTrackTimer.Interval = TimeSpan.FromSeconds(status.Status == 1 ? 5.5 : 12);
-                _mediaTrackLastOkAt = Environment.TickCount64;
+                    _mediaTrackTimer.Interval = TimeSpan.FromSeconds(isPlayingNow ? 5.5 : 12);
+                _mediaTrackLastOkAt = settledAt;
                 _mediaTrackBackoffUntil = 0;
                 _mediaPosBaseMs = status.PositionMs;
                 _mediaPosAtTicks = Stopwatch.GetTimestamp();
@@ -1675,6 +1727,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            if (token != _mediaTrackPollToken) return;
             var failedAt = Environment.TickCount64;
             _mediaTrackBackoffUntil = failedAt + 30_000;
             if (failedAt - _lastMediaErrorLogAt > 60_000)
@@ -1685,7 +1738,8 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            _mediaTrackPolling = false;
+            if (token == _mediaTrackPollToken)
+                _mediaTrackPolling = false;
         }
     }
 
