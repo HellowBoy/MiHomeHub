@@ -138,6 +138,8 @@ public partial class MainWindow : SurfaceWindow
             QueueCaptureNormalBounds();
             MiHomeHub.Services.HotkeyToast.SyncToMainWindowBounds();
         };
+        Activated += (_, _) => MiHomeHub.Services.HotkeyToast.SyncMainWindowTopmost(true);
+        Deactivated += (_, _) => MiHomeHub.Services.HotkeyToast.SyncMainWindowTopmost(false);
         SizeChanged += (_, _) =>
         {
             EnforceSizeLimits();

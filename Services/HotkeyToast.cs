@@ -419,6 +419,23 @@ public static class HotkeyToast
         Layout(animate: false);
     }
 
+    /// <summary>主窗口激活/失活时同步固定通知的置顶状态，避免遮挡其他软件。</summary>
+    public static void SyncMainWindowTopmost(bool isActive)
+    {
+        if (Stack.Count == 0 || !AppSettingsStore.ToastPinToAppCorner) return;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => SyncMainWindowTopmost(isActive));
+            return;
+        }
+        foreach (var entry in Stack)
+        {
+            if (entry.PinBottomRight) continue;
+            if (entry.Window.Topmost != isActive)
+                entry.Window.Topmost = isActive;
+        }
+    }
+
     public static void ApplyPlacement()
     {
         if (!Dispatcher.UIThread.CheckAccess())
@@ -458,6 +475,14 @@ public static class HotkeyToast
         // 3) 否则回到用户拖过的位置或设置的屏幕角落 / 边距。
         var pinned = Stack[0].PinBottomRight;
         var appCorner = !pinned && AppSettingsStore.ToastPinToAppCorner ? GetVisibleMainWindow() : null;
+        // 固定在主窗口右下角时：仅当主窗口处于前台激活态才置顶，
+        // 切换到 VS Code / 浏览器等其他软件时自动退到后方，避免挡住其他窗口。
+        var shouldTopmost = appCorner == null || appCorner.IsActive;
+        foreach (var item in Stack)
+        {
+            if (item.Window.Topmost != shouldTopmost)
+                item.Window.Topmost = shouldTopmost;
+        }
         var saved = !pinned && appCorner == null && PopupPlacement.PlaceSavedPosition(first, w0, h0dip);
         if (appCorner != null)
         {

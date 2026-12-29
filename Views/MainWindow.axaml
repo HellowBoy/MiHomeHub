@@ -431,8 +431,9 @@
                         <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
                               StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoSun}"
                               IsVisible="{Binding IsLightTheme}" />
-                        <Ellipse Width="13" Height="13" Fill="#005EEB"
-                                 IsVisible="{Binding IsModernBlueTheme}" />
+                        <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
+                              StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoDrop}"
+                              IsVisible="{Binding IsModernBlueTheme}" />
                         <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
                               StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoGlassMode}"
                               IsVisible="{Binding IsGlassTheme}" />
