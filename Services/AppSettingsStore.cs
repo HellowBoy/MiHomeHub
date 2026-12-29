@@ -88,7 +88,8 @@ public static class AppSettingsStore
     /// 默认只在 Windows 打开：macOS 没有「双击桌面」这套手势（CGEventTap 要辅助功能授权，
     /// 自签分发每次重编译都会被系统重置授权），那一版改用全局快捷键，这里默认关掉。
     /// </summary>
-    public static bool DoubleClickDesktopToggles { get; private set; } = !OperatingSystem.IsMacOS();
+    /// <summary>双击桌面空白处切换桌面组件显隐（默认关闭，避免与桌面双击或悬浮圆环双击拖动误撞）。</summary>
+    public static bool DoubleClickDesktopToggles { get; private set; }
 
     /// <summary>
     /// 桌面分区卡片「显示 / 隐藏」的全局快捷键组合（macOS 用 Carbon 注册，免辅助功能权限）。
@@ -916,7 +917,7 @@ public static class AppSettingsStore
             if (root.TryGetProperty("useGpu", out var ug))
                 UseGpu = ug.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("doubleClickDesktopToggles", out var dc))
-                DoubleClickDesktopToggles = dc.ValueKind != JsonValueKind.False && !OperatingSystem.IsMacOS();
+                DoubleClickDesktopToggles = dc.ValueKind == JsonValueKind.True && !OperatingSystem.IsMacOS();
             if (root.TryGetProperty("desktopToggleHotkey", out var dk) && dk.ValueKind == JsonValueKind.String)
             {
                 // 空串是用户在设置页选的「无快捷键」，要原样保留；只有键缺失时才回落默认组合

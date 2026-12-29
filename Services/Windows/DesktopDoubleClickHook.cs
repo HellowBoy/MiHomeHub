@@ -72,7 +72,8 @@ internal static class DesktopDoubleClickHook
     /// 桌面不在本实例手里（另一份 MiHomeHub 正显示桌面组件）时同样不挂：这里没有卡窗可切，
     /// 几份构建各挂一条全局钩子只会一起空转。
     /// </summary>
-    private static bool ShouldRun => DesktopOwner.IsOwner && (DesktopHost.Enabled || DesktopHost.HasGroups) && AppSettingsStore.DoubleClickDesktopToggles;
+    // 仅在桌面组件总开关已开启时监听双击，避免关掉组件后误双击桌面把全部组件重新弹出来
+    private static bool ShouldRun => DesktopOwner.IsOwner && DesktopHost.Enabled && AppSettingsStore.DoubleClickDesktopToggles;
 
     /// <summary>按当前开关状态装 / 卸钩子：总开关和「双击桌面切换」任一关掉就卸掉。</summary>
     public static void Sync()
