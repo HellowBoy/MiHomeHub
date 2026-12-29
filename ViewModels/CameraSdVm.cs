@@ -731,25 +731,20 @@ public partial class CameraSdVm : ObservableObject, IDisposable
             StopAudio();
             decoder.Dispose();
             if (ReferenceEquals(_decoder, decoder)) _decoder = null;
-            var wasCanceled = token.IsCancellationRequested;
+            cts.Dispose();
             Dispatcher.UIThread.Post(() =>
             {
-                if (ReferenceEquals(_playCts, cts))
-                {
-                    _playCts = null;
-                    _playClock = null;
-                    _switchAt = 0;
-                    if (!_closed && !wasCanceled)
-                    {
-                        // 这一段自然播完：还在录就顺手收尾，别把录像挂在这一段上
-                        StopRecording(notify: true);
-                        IsPlaying = false;
-                        IsBuffering = false;
-                        StageStatus = "这段播放结束";
-                        ProgressValue = 1;
-                    }
-                }
-                cts.Dispose();
+                if (_closed || !ReferenceEquals(_playCts, cts)) return;
+                _playCts = null;
+                _playClock = null;
+                _switchAt = 0;
+                if (token.IsCancellationRequested) return;
+                // 这一段自然播完：还在录就顺手收尾，别把录像挂在这一段上
+                StopRecording(notify: true);
+                IsPlaying = false;
+                IsBuffering = false;
+                StageStatus = "这段播放结束";
+                ProgressValue = 1;
             });
         }
     }
@@ -788,7 +783,7 @@ public partial class CameraSdVm : ObservableObject, IDisposable
         var error = "";
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            if (attempt > 0 && token.WaitHandle.WaitOne(1200)) { player.Dispose(); return; }
+            if (attempt > 0) Thread.Sleep(1200);
             if (token.IsCancellationRequested) { player.Dispose(); return; }
             var candidate = new CameraAudioSource();
             candidate.Pcm += player.Add;
@@ -864,16 +859,10 @@ public partial class CameraSdVm : ObservableObject, IDisposable
         else if (_soundWanted && IsPlaying && Speed == 1 && !_audioConnecting)
         {
             var cts = _playCts;
-            if (cts != null)
+            if (cts != null && !cts.Token.IsCancellationRequested)
             {
-                CancellationToken token;
-                try { token = cts.Token; }
-                catch (ObjectDisposedException) { return; }
-                if (!token.IsCancellationRequested)
-                {
-                    var gen = _audioGeneration;
-                    _ = Task.Run(() => StartAudio(token, gen));
-                }
+                var gen = _audioGeneration;
+                _ = Task.Run(() => StartAudio(cts.Token, gen));
             }
         }
         _log(_soundWanted ? "SD 回看声音：开" : "SD 回看声音：静音");

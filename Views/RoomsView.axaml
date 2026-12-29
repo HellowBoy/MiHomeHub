@@ -102,8 +102,16 @@
             <!-- 标题块：房间名放大、副标题紧跟其下，成一组；灯况与「一键全关」压在副标题下一行，
                  右侧留给三张统计卡 -->
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="{Binding BannerTitle}" FontSize="27" FontWeight="Bold"
-                           Foreground="{DynamicResource TextBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding BannerTitle}" FontSize="27" FontWeight="Bold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <Button Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding ShowAllRoomSortButton}"
+                            Content="{Binding AllRoomSortButtonText}"
+                            Command="{Binding ToggleAllRoomSortCommand}"
+                            ToolTip.Tip="单击在「按设备类型排序」与「按房间排序」之间切换" />
+                </StackPanel>
                 <TextBlock Text="{Binding BannerDesc}" FontSize="13.5" Margin="0,7,0,0"
                            Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" />
                 <!-- 这个房间有灯：数量 + 一键全开 / 全关；「全部」时统计全屋 -->

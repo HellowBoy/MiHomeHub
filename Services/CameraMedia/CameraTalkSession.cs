@@ -154,21 +154,10 @@ public sealed class CameraTalkSession : IDisposable
                 return TalkCanceled;
             }
 
-            CameraTalkSession? prev = null;
-            Active.AddOrUpdate(_streamName, this, (_, existing) =>
-            {
-                prev = existing;
-                return this;
-            });
-            if (prev != null && !ReferenceEquals(prev, this))
-            {
-                prev.Preempted?.Invoke();
-                prev.Stop();
-            }
+            Active[_streamName] = this;
             if (StopRequested)
             {
-                if (Active.TryGetValue(_streamName, out var running) && ReferenceEquals(running, this))
-                    Active.TryRemove(_streamName, out _);
+                Active.TryRemove(_streamName, out _);
                 StopMic();
                 await StopSpeakerAsync().ConfigureAwait(false);
                 return TalkCanceled;
@@ -199,15 +188,8 @@ public sealed class CameraTalkSession : IDisposable
         _frames.Writer.TryComplete();
         StopMic();
 
-        // 上传请求的收尾由 HttpContent 的取消完成；这里不阻塞 UI，等上传退出后再释放 _cts
-        if (_upload is { } upload)
-        {
-            _ = upload.ContinueWith(_ => { try { _cts.Dispose(); } catch { /* 已释放 */ } }, TaskScheduler.Default);
-        }
-        else
-        {
-            try { _cts.Dispose(); } catch { /* 已释放 */ }
-        }
+        // 上传请求的收尾由 HttpContent 的取消完成；这里不阻塞 UI
+        _ = _upload?.ContinueWith(_ => { }, TaskScheduler.Default);
         _ = StopSpeakerAsync();
 
         if (Active.TryGetValue(_streamName, out var running) && ReferenceEquals(running, this))

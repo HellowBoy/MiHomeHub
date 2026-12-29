@@ -587,9 +587,6 @@ public partial class CameraCloudVm : ObservableObject, IDisposable
     [RelayCommand]
     private void StopPlayback()
     {
-        _playCts?.Cancel();
-        _playCts?.Dispose();
-        _playCts = null;
         _player.Stop();
         _playEnded = false;
         IsPlaying = false;
@@ -838,14 +835,8 @@ public partial class CameraCloudVm : ObservableObject, IDisposable
         if (_closed) return;
         _closed = true;
         _dayCts?.Cancel();
-        _dayCts?.Dispose();
-        _dayCts = null;
         _thumbCts?.Cancel();
-        _thumbCts?.Dispose();
-        _thumbCts = null;
         _playCts?.Cancel();
-        _playCts?.Dispose();
-        _playCts = null;
         _player.Dispose();
         _client.Dispose();
         _frameTimer?.Stop();

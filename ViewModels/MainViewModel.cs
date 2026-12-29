@@ -4758,11 +4758,34 @@ HomeWatchTick();
             !string.IsNullOrWhiteSpace(c.RoomName) &&
             !string.Equals(c.RoomName, device.RoomName, StringComparison.Ordinal));
 
+    /// <summary>「全屋设备」视图是否按设备类型排序（false = 按房间排序）。</summary>
+    [ObservableProperty] private bool _roomSortByType;
+
+    public bool ShowAllRoomSortButton => _selectedRoom == "全部";
+
+    public string AllRoomSortButtonText => RoomSortByType ? "按房间排序" : "按类型排序";
+
+    partial void OnRoomSortByTypeChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AllRoomSortButtonText));
+        ApplyFilter();
+    }
+
+    [RelayCommand]
+    private void ToggleAllRoomSort() => RoomSortByType = !RoomSortByType;
+
+    private static IEnumerable<MijiaDevice> OrderAllByType(IEnumerable<MijiaDevice> devices)
+        => devices
+            .OrderBy(d => string.IsNullOrEmpty(d.IconKey) ? "zzz" : d.IconKey, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(d => d.RoomName ?? "", DeviceNameComparer)
+            .ThenBy(d => d.Name ?? "", DeviceNameComparer);
+
     private void ApplyFilter()
     {
         var filterStarted = Environment.TickCount64;
         // 选中房间可能刚变（侧栏点击 / 房间被删），房间页宫格能不能拖也要跟着说一声
         OnPropertyChanged(nameof(RoomDragZone));
+        OnPropertyChanged(nameof(ShowAllRoomSortButton));
 
         var scoped = _cardDevices
             .Where(d => (_selectedRoom == "全部" || d.RoomName == _selectedRoom) && MatchesSearch(d))
@@ -4771,9 +4794,9 @@ HomeWatchTick();
         var visible = scoped.Where(d => !d.IsHidden).ToList();
         // 离线的单独归到列表末尾的「离线」区（和「已隐藏」同一套折叠交互），不占房间宫格
         var online = visible.Where(d => d.IsOnline);
-        // 单房间时这份清单跟首页那面宫格共用同一份手工顺序；「全部」按房间分段，段内也是同一份顺序
+        // 单房间时这份清单跟首页那面宫格共用同一份手工顺序；「全部」支持按房间 / 按设备类型切换
         var list = (_selectedRoom == "全部"
-            ? OrderAllByRoom(online)
+            ? (RoomSortByType ? OrderAllByType(online) : OrderAllByRoom(online))
             : OrderRoomDevices(online, _selectedRoom)).ToList();
         // 组还在线、组里却有一盏掉线的：组卡照旧留在宫格里，掉线的那盏进离线区，
         // 否则整间房看起来一台不少。重连后这一行自己消失。

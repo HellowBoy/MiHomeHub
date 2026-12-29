@@ -1036,7 +1036,6 @@ public static class CameraGo2Rtc
         {
             // 进程已经被系统回收，忽略
         }
-        try { _process?.Dispose(); } catch { /* 进程句柄已释放 */ }
         _process = null;
         _baseUrl = "";
         _apiPort = 0;
@@ -1961,20 +1960,13 @@ public static class CameraGo2Rtc
         catch { log = null; }
         if (log != null)
         {
-            var logClosed = false;
-            proc.OutputDataReceived += (_, e) => { if (e.Data != null) lock (log) { if (!logClosed) try { log.WriteLine(e.Data); } catch { /* 日志流已关闭 */ } } };
-            proc.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (log) { if (!logClosed) try { log.WriteLine(e.Data); } catch { /* 日志流已关闭 */ } } };
-            proc.BeginOutputReadLine();
-            proc.BeginErrorReadLine();
-            proc.EnableRaisingEvents = true;
-            proc.Exited += (_, _) => { lock (log) { logClosed = true; try { log.Dispose(); } catch { /* 日志流已关闭 */ } } };
+            proc.OutputDataReceived += (_, e) => { if (e.Data != null) lock (log) log.WriteLine(e.Data); };
+            proc.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (log) log.WriteLine(e.Data); };
         }
-        else
-        {
-            proc.BeginOutputReadLine();
-            proc.BeginErrorReadLine();
-            proc.EnableRaisingEvents = true;
-        }
+        proc.BeginOutputReadLine();
+        proc.BeginErrorReadLine();
+        proc.EnableRaisingEvents = true;
+        proc.Exited += (_, _) => { try { log?.Dispose(); } catch { } };
 
         if (!_exitHooked)
         {
