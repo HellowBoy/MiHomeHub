@@ -27,8 +27,8 @@
         <Style Selector="Border.CaptionPill.send">
             <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
         </Style>
-        <Style Selector="Border.CaptionPill.cancel">
-            <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
+        <Style Selector="Border.CaptionPill.ai">
+            <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
         </Style>
     </Window.Styles>
 
@@ -49,7 +49,7 @@
                            FontSize="10.5"
                            TextAlignment="Center"
                            Foreground="{DynamicResource DskText3Brush}"
-                           Text="↓ 下滑发送 · ↑ 上滑取消" />
+                           Text="↑ AI 管家 · ↓ 小爱同学 · 松手取消" />
             </StackPanel>
         </Border>
     </Border>

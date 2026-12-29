@@ -25,7 +25,7 @@ public partial class XiaoAiFloatWindow : Window
     private const int HoldDelayMs = 100;
     private const long MultiClickWindowMs = 400;
 
-    private enum FloatVoiceGesture { None, Send, Cancel }
+    private enum FloatVoiceGesture { None, SendToSpeaker, SendToAi }
 
     private DispatcherTimer? _holdTimer;
     private PointerPressedEventArgs? _pressArgs;
@@ -117,8 +117,8 @@ public partial class XiaoAiFloatWindow : Window
         _captionWindow.UpdateCaption(
             this,
             vm.VoiceText,
-            isSend: _gesture == FloatVoiceGesture.Send,
-            isCancel: _gesture == FloatVoiceGesture.Cancel);
+            isSend: _gesture == FloatVoiceGesture.SendToSpeaker,
+            isAi: _gesture == FloatVoiceGesture.SendToAi);
     }
 
     private void CloseCaption()
@@ -301,9 +301,9 @@ public partial class XiaoAiFloatWindow : Window
 
         var rawDy = point.Position.Y - _pressPoint.Y;
         var next = rawDy >= SwipeGestureDip
-            ? FloatVoiceGesture.Send
+            ? FloatVoiceGesture.SendToSpeaker
             : rawDy <= -SwipeGestureDip
-                ? FloatVoiceGesture.Cancel
+                ? FloatVoiceGesture.SendToAi
                 : FloatVoiceGesture.None;
         SetGesture(next);
     }
@@ -323,10 +323,12 @@ public partial class XiaoAiFloatWindow : Window
 
         if (wasHold && started && DataContext is MainViewModel vm)
         {
-            if (gesture == FloatVoiceGesture.Cancel)
-                vm.CancelFloatingVoiceHold();
+            if (gesture == FloatVoiceGesture.SendToAi)
+                vm.EndFloatingVoiceToAi();
+            else if (gesture == FloatVoiceGesture.SendToSpeaker)
+                vm.EndFloatingVoiceHold(send: true);
             else
-                vm.EndFloatingVoiceHold(send: gesture == FloatVoiceGesture.Send);
+                vm.CancelFloatingVoiceHold();
             e.Handled = true;
         }
 
@@ -354,8 +356,8 @@ public partial class XiaoAiFloatWindow : Window
     {
         if (_gesture == gesture) return;
         _gesture = gesture;
-        RingHost.Classes.Set("gesture-send", gesture == FloatVoiceGesture.Send);
-        RingHost.Classes.Set("gesture-cancel", gesture == FloatVoiceGesture.Cancel);
+        RingHost.Classes.Set("gesture-send", gesture == FloatVoiceGesture.SendToSpeaker);
+        RingHost.Classes.Set("gesture-ai", gesture == FloatVoiceGesture.SendToAi);
         if (_observedVm is { IsVoiceListening: true }) SyncCaption();
     }
 

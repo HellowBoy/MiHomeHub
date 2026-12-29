@@ -176,12 +176,20 @@ public partial class MainViewModel
         return true;
     }
 
-    /// <summary>悬浮圆环松手：send=true（下滑）识别完自动发送；send=false（原地松手）只识别不发送。</summary>
+    private bool _routeVoiceToAi;
+
+    /// <summary>悬浮圆环松手：send=true（下滑）识别完自动发送给小爱音箱；send=false 静默取消。</summary>
     public void EndFloatingVoiceHold(bool send)
     {
+        if (!send)
+        {
+            CancelFloatingVoiceHold();
+            return;
+        }
         var session = _voiceDictation;
         if (session is null) return;
-        _autoSendVoiceOnComplete = send;
+        _autoSendVoiceOnComplete = true;
+        _routeVoiceToAi = false;
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
             await Task.Delay(280);
@@ -190,7 +198,28 @@ public partial class MainViewModel
         });
     }
 
-    /// <summary>悬浮圆环上滑取消：静默中止识别，不弹右下角通知。</summary>
+    /// <summary>悬浮圆环上滑松手：识别完成后打开 AI 小爱管家并自动提交指令。</summary>
+    public void EndFloatingVoiceToAi()
+    {
+        if (!DeveloperEntriesVisible || !AiConfigStore.IsConfigured)
+        {
+            AbortVoiceDictation();
+            ShowVoiceToast("请先在设置 → AI 中配置对话模型", isError: true);
+            return;
+        }
+        var session = _voiceDictation;
+        if (session is null) return;
+        _autoSendVoiceOnComplete = false;
+        _routeVoiceToAi = true;
+        _ = Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            await Task.Delay(280);
+            if (ReferenceEquals(_voiceDictation, session))
+                await StopVoiceDictationAsync();
+        });
+    }
+
+    /// <summary>悬浮圆环取消：静默中止识别，不弹右下角通知。</summary>
     public void CancelFloatingVoiceHold() => AbortVoiceDictation();
 
     /// <summary>点麦克风：没在听就开始，在听就收尾。</summary>
@@ -241,6 +270,7 @@ public partial class MainViewModel
         // 语音识别配置在 AI 分栏里，开发模式关闭时不响应任何麦克风入口
         if (!DeveloperEntriesVisible || _voiceDictation is not null) return;
         _autoSendVoiceOnComplete = autoSend;
+        _routeVoiceToAi = false;
         _voicePlayBeep = playBeep;
 
         var session = new VolcAsrSession(SpeechConfigStore.Current, CollectVoiceHotwords());
@@ -331,7 +361,9 @@ public partial class MainViewModel
         if (!ReferenceEquals(_voiceDictation, session)) return;
 
         var autoSend = _autoSendVoiceOnComplete;
+        var routeToAi = _routeVoiceToAi;
         _autoSendVoiceOnComplete = false;
+        _routeVoiceToAi = false;
         _voiceDictation = null;
         _voiceConnecting = false;
         _voiceStopPending = false;
@@ -344,7 +376,17 @@ public partial class MainViewModel
             if (clean.Length == 0) clean = text.Trim();
             VoiceText = clean;
             Log($"语音识别：{clean}");
-            if (autoSend)
+            if (routeToAi)
+            {
+                if (!DeveloperEntriesVisible || !AiConfigStore.IsConfigured)
+                {
+                    ShowVoiceToast("请先在设置 → AI 中配置对话模型", isError: true);
+                    return;
+                }
+                OpenAiChat();
+                _ = AiChat.AskTextAsync(clean);
+            }
+            else if (autoSend)
             {
                 ShowVoiceToast(clean, isError: false);
                 _ = SendVoiceAsync();
@@ -357,7 +399,7 @@ public partial class MainViewModel
         else
         {
             SetVoiceHint("没听清，再说一次", true);
-            if (autoSend)
+            if (autoSend || routeToAi)
                 ShowVoiceToast("没听清，再说一次", isError: true);
         }
     }
@@ -368,6 +410,7 @@ public partial class MainViewModel
         if (session is null) return;
 
         _autoSendVoiceOnComplete = false;
+        _routeVoiceToAi = false;
 
         _voiceDictation = null;
         _voiceConnecting = false;

@@ -28,19 +28,19 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
     private Window? _anchor;
 
-    public void UpdateCaption(Window anchor, string? text, bool isSend, bool isCancel)
+    public void UpdateCaption(Window anchor, string? text, bool isSend, bool isAi)
     {
         _anchor = anchor;
         var body = string.IsNullOrWhiteSpace(text) ? "正在聆听…" : text.Trim();
         CaptionText.Text = body;
         HintText.Text = isSend
-            ? "松开发送指令"
-            : isCancel
-                ? "松开取消"
-                : "↓ 下滑发送 · ↑ 上滑取消";
+            ? "松开发给小爱同学"
+            : isAi
+                ? "松开发给 AI 小爱管家"
+                : "↑ AI 管家 · ↓ 小爱同学 · 松手取消";
 
         Pill.Classes.Set("send", isSend);
-        Pill.Classes.Set("cancel", isCancel);
+        Pill.Classes.Set("ai", isAi);
 
         if (!IsVisible) Show();
         Dispatcher.UIThread.Post(() => PositionNear(anchor), DispatcherPriority.Render);
