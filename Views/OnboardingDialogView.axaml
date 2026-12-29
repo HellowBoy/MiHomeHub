@@ -9,40 +9,71 @@
     <Canvas x:Name="TourCanvas" Background="Transparent" ClipToBounds="True"
             IsVisible="{Binding IsOnboardingOpen}"
             IsHitTestVisible="{Binding IsOnboardingOpen}">
-        <!-- 半透明聚光灯遮罩：通过 CombinedGeometry.Exclude 镂空出当前真实控件区域 -->
-        <Path x:Name="MaskPath" Fill="#9A000000" />
+        <!-- 深色聚光灯遮罩：除高亮控件外其余区域压暗，让目标按钮清晰跳出 -->
+        <Path x:Name="MaskPath" Fill="#C4000000" />
 
-        <!-- 目标控件高亮描边环 -->
+        <!-- 外圈呼吸光环 -->
+        <Border x:Name="OuterPulseRing"
+                IsHitTestVisible="False"
+                IsVisible="False"
+                CornerRadius="16"
+                BorderThickness="2"
+                BorderBrush="{DynamicResource Accent2Brush}"
+                Opacity="0.45"
+                Background="Transparent" />
+
+        <!-- 内圈高亮描边环 -->
         <Border x:Name="HighlightRing"
                 IsHitTestVisible="False"
                 IsVisible="False"
                 CornerRadius="12"
-                BorderThickness="2"
+                BorderThickness="2.2"
                 BorderBrush="{DynamicResource Accent2Brush}"
                 Background="Transparent">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="18" OffsetX="0" OffsetY="0" Opacity="0.55" Color="#7C6CFF" />
+                <DropShadowEffect BlurRadius="22" OffsetX="0" OffsetY="0" Opacity="0.72" Color="#8B7BFF" />
             </Border.Effect>
         </Border>
 
-        <!-- 浮动引导说明卡：自动停靠在目标控件下方 / 右侧 / 居中 -->
+        <!-- 引导手指图标：柔和上下/左右浮动，指向当前高亮按键 -->
+        <Border x:Name="FingerPointer"
+                IsHitTestVisible="False"
+                IsVisible="False"
+                Width="38" Height="38" CornerRadius="19"
+                Background="{DynamicResource CardBrush}"
+                BorderBrush="{DynamicResource Accent2Brush}"
+                BorderThickness="1.6">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" OffsetX="0" OffsetY="4" Opacity="0.55" Color="#000000" />
+            </Border.Effect>
+            <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                    <!-- 简洁现代矢量食指指针（朝上指） -->
+                    <Path x:Name="FingerGlyph"
+                          Fill="{DynamicResource Accent2Brush}"
+                          Data="M11.5,2 C10.4,2 9.5,2.9 9.5,4 V12.1 L7.7,11.1 C6.8,10.6 5.6,10.9 5.1,11.8 C4.7,12.5 4.8,13.4 5.4,14 L10.2,19.3 C11.1,20.3 12.4,20.9 13.8,20.9 H15.8 C18.1,20.9 20,19 20,16.7 V11.5 C20,10.4 19.1,9.5 18,9.5 C17.6,9.5 17.2,9.6 16.9,9.8 C16.6,9.1 15.9,8.6 15.1,8.6 C14.6,8.6 14.1,8.8 13.8,9.1 C13.5,8.6 12.9,8.3 12.3,8.3 V4 C12.3,2.9 12.6,2 11.5,2 Z" />
+                </Canvas>
+            </Viewbox>
+        </Border>
+
+        <!-- 浮动引导说明卡（参考 Driver.js / Shepherd.js 精致卡片风格） -->
         <Border x:Name="CalloutCard"
-                Width="390"
+                Width="396"
                 Padding="20,18"
                 CornerRadius="16"
                 Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource BorderBrush}"
+                BorderBrush="{DynamicResource Accent2Brush}"
                 BorderThickness="1">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="28" OffsetX="0" OffsetY="10" Opacity="0.45" Color="#000000" />
+                <DropShadowEffect BlurRadius="32" OffsetX="0" OffsetY="12" Opacity="0.58" Color="#000000" />
             </Border.Effect>
             <StackPanel Spacing="14">
                 <!-- 头部：图标 + 标题 + 步骤进度 -->
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                    <Border x:Name="StepBadge" Width="36" Height="36" CornerRadius="10"
+                    <Border x:Name="StepBadge" Width="38" Height="38" CornerRadius="11"
                             VerticalAlignment="Center"
                             Background="{DynamicResource AccentSoftBrush}">
-                        <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox Width="19" Height="19" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Panel Width="24" Height="24">
                                 <Path x:Name="StepIcon" StrokeThickness="1.95"
                                       StrokeLineCap="Round" StrokeJoin="Round"
@@ -53,7 +84,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                         <TextBlock Text="{Binding CurrentOnboardingStep.Title}"
-                                   FontSize="15" FontWeight="SemiBold"
+                                   FontSize="15.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextBrush}" />
                         <TextBlock Text="{Binding CurrentOnboardingStep.Subtitle}"
                                    FontSize="12" TextWrapping="Wrap"
@@ -68,8 +99,8 @@
                     </Border>
                 </Grid>
 
-                <!-- 当前聚焦操作提示条 -->
-                <Border CornerRadius="10" Padding="11,7"
+                <!-- 操作提示条 -->
+                <Border CornerRadius="10" Padding="11,8"
                         Background="{DynamicResource AccentSoftBrush}">
                     <TextBlock Text="{Binding CurrentOnboardingStep.ActionHint}"
                                FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
@@ -104,7 +135,7 @@
 
                 <!-- 底部：跳过 + 指示点 + 上一步 / 下一步 -->
                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
-                    <Button Classes="BtnGhost" Height="30" Padding="12,0" FontSize="12"
+                    <Button Classes="BtnGhost" Height="32" Padding="13,0" FontSize="12"
                             Content="跳过"
                             Command="{Binding SkipOnboardingCommand}" />
 
@@ -126,11 +157,11 @@
                     </ItemsControl>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                        <Button Classes="BtnGhost" Height="30" Padding="12,0" FontSize="12"
+                        <Button Classes="BtnGhost" Height="32" Padding="13,0" FontSize="12"
                                 Content="上一步"
                                 IsVisible="{Binding CanOnboardingPrev}"
                                 Command="{Binding PrevOnboardingStepCommand}" />
-                        <Button Classes="BtnPrimary" Height="30" Padding="14,0" FontSize="12"
+                        <Button Classes="BtnPrimary" Height="32" Padding="16,0" FontSize="12"
                                 Content="{Binding OnboardingPrimaryText}"
                                 Command="{Binding NextOnboardingStepCommand}" />
                     </StackPanel>
