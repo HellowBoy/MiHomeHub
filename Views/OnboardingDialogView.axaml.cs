@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -299,6 +300,10 @@ public partial class OnboardingDialogView : UserControl
     {
         if (string.IsNullOrEmpty(name)) return null;
         if (TopLevel.GetTopLevel(this) is not Window win) return null;
-        return win.FindControl<Control>(name);
+        // 主界面内容包在 MainWindowUiTemplate（DataTemplate）里，不在 Window 的根 NameScope，
+        // 所以必须退回视觉树按 Name 查找才能真正定位到 HomeChipBtn / XiaoAiBtn 等控件！
+        return win.FindControl<Control>(name)
+            ?? win.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.Ordinal));
     }
 }
