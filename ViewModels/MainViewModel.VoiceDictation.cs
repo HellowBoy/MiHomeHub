@@ -190,12 +190,8 @@ public partial class MainViewModel
         });
     }
 
-    /// <summary>悬浮圆环上滑取消：中止识别并给出简短提示。</summary>
-    public void CancelFloatingVoiceHold()
-    {
-        AbortVoiceDictation();
-        ShowVoiceToast("已取消语音指令", isError: false);
-    }
+    /// <summary>悬浮圆环上滑取消：静默中止识别，不弹右下角通知。</summary>
+    public void CancelFloatingVoiceHold() => AbortVoiceDictation();
 
     /// <summary>点麦克风：没在听就开始，在听就收尾。</summary>
     [RelayCommand]
