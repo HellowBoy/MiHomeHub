@@ -143,6 +143,7 @@ public static partial class AiHomeTools
             """
             {"type":"object","properties":{"name":{"type":"string","description":"摄像头设备名，如 书房摄像头"},"direction":{"type":"string","enum":["left","right","up","down"],"description":"往哪边转"},"amount":{"type":"string","enum":["small","medium","max"],"description":"转多少：small 挪一点（默认）、medium 转一段、max 转到该方向尽头"},"angle":{"type":"number","description":"可选：目标水平角度（度）"},"elevation":{"type":"number","description":"可选：目标仰角（度）"}},"required":["name"]}
             """),
+        ..AppToolSpecs,
     ];
 
     public static async Task<AiToolResult> ExecuteAsync(AiToolCall call, AiToolContext ctx, CancellationToken ct = default)
@@ -168,6 +169,11 @@ public static partial class AiHomeTools
                 "search_skill" => await SearchSkillToolAsync(call, ct).ConfigureAwait(false),
                 "load_skill" => LoadSkillTool(call),
                 "read_skill_file" => ReadSkillFileTool(call),
+                "app_switch_theme"
+                    or "app_open_settings"
+                    or "app_navigate_page"
+                    or "app_toggle_floating_xiaoai"
+                    or "app_show_main_window" => await ExecuteAppToolAsync(call).ConfigureAwait(false),
                 _ => AiToolResult.Fail(call, $"没有这个工具：{call.Name}"),
             };
         }
