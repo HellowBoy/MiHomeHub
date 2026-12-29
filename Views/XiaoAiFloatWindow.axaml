@@ -92,8 +92,7 @@
               Classes.listening="{Binding IsVoiceListening}"
               HorizontalAlignment="Center"
               VerticalAlignment="Center"
-              Width="52" Height="52"
-              ToolTip.Tip="按住说话（上滑 AI 管家 · 下滑小爱 · 原地取消） · 连点 2 次按住拖动">
+              Width="52" Height="52">
             <Border x:Name="Ring" Classes="OuterRing">
                 <Grid>
                     <Border Classes="InnerHalo" Margin="3" />
