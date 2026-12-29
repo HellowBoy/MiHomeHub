@@ -688,6 +688,81 @@
         <views:VoicePanelView x:Name="VoicePanelView" Grid.Row="1" ZIndex="120" />
         <!-- ================= 音乐：标题栏音乐胶囊唤出的播放控制浮层（仅检测到音箱时出现） ================= -->
         <views:MusicPanelView x:Name="MusicPanelView" Grid.Row="1" ZIndex="120" />
+        <!-- ================= 长按「小爱同学」时的居中实时聆听动画浮层 ================= -->
+        <Border Grid.Row="0" Grid.RowSpan="2" ZIndex="180"
+                IsVisible="{Binding IsVoiceHoldOverlayOpen}"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                MinWidth="220" MaxWidth="320" Padding="24,20" CornerRadius="22"
+                Background="{DynamicResource CardSolidBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                BoxShadow="0 16 40 0 #55000000">
+            <StackPanel Spacing="12" HorizontalAlignment="Center">
+                <Border Width="64" Height="64" CornerRadius="32"
+                        Background="{DynamicResource AccentSoftBrush}"
+                        BorderBrush="{DynamicResource XiaoAiCapsuleAccentBrush}"
+                        BorderThickness="1.5"
+                        HorizontalAlignment="Center">
+                    <ctl:VoiceWaveform Width="34" Height="24"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Active="{Binding IsVoiceHoldOverlayOpen}"
+                                       Level="{Binding VoiceLevel}"
+                                       BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
+                </Border>
+                <StackPanel Spacing="3" HorizontalAlignment="Center">
+                    <TextBlock Text="正在聆听…" FontSize="15" FontWeight="Medium"
+                               Foreground="{DynamicResource TextBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding VoiceHoldSubtitle}" FontSize="11.5"
+                               Foreground="{DynamicResource Text3Brush}"
+                               HorizontalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border IsVisible="{Binding VoiceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Padding="12,7" CornerRadius="10"
+                        Background="{DynamicResource AccentSoftBrush}"
+                        MaxWidth="272">
+                    <TextBlock Text="{Binding VoiceText}" FontSize="12.5"
+                               Foreground="{DynamicResource TextBrush}"
+                               TextWrapping="Wrap" TextAlignment="Center" />
+                </Border>
+            </StackPanel>
+        </Border>
+        <!-- ================= 语音发送短提示：固定在主界面右下角，跟随主窗口移动，2 秒自动消失 ================= -->
+        <Border Grid.Row="0" Grid.RowSpan="2" ZIndex="185"
+                IsVisible="{Binding IsVoiceToastVisible}"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,22,22" MaxWidth="320" Padding="14,10" CornerRadius="14"
+                Background="{DynamicResource CardSolidBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                BoxShadow="0 10 28 0 #44000000">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <Border Grid.Column="0" Width="28" Height="28" CornerRadius="9"
+                        Background="{DynamicResource AccentSoftBrush}"
+                        VerticalAlignment="Center">
+                    <Panel>
+                        <Path Width="14" Height="14" Stretch="Uniform"
+                              Stroke="{DynamicResource GreenBrush}" StrokeThickness="1.8"
+                              StrokeLineCap="Round" StrokeJoin="Round"
+                              Data="M5 12.5 L10 17.5 L19 7.5"
+                              IsVisible="{Binding !VoiceToastIsError}" />
+                        <Path Width="14" Height="14" Stretch="Uniform"
+                              Stroke="{DynamicResource AmberBrush}" StrokeThickness="1.8"
+                              StrokeLineCap="Round" StrokeJoin="Round"
+                              Data="M12 8 V13 M12 16.5 V16.6 M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z"
+                              IsVisible="{Binding VoiceToastIsError}" />
+                    </Panel>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="小爱同学" FontSize="11.5"
+                               Foreground="{DynamicResource Text3Brush}" />
+                    <TextBlock Text="{Binding VoiceToastText}" FontSize="13"
+                               Foreground="{DynamicResource TextBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
         <!-- ================= 下面的弹窗一律「开关一响才建」 =================
              它们平时全关着，开屏时却都要跟着整棵树实例化、挂上视觉树，十几个弹窗是首帧前最大的一笔固定开销。
              包成 DeferredView 之后开屏只建真正要显示的那一两个（未登录时的登录弹窗、强制更新弹窗），

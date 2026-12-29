@@ -186,6 +186,53 @@ public partial class MainViewModel : ObservableObject
     /// <summary>独立的小爱语音弹窗（快捷键唤出）是否开着；与标题栏浮层共用一套指令状态。</summary>
     [ObservableProperty] private bool _isVoicePopupOpen;
 
+    /// <summary>标题栏长按「小爱同学」说话时，在主窗口中心展示的实时聆听动画浮层。</summary>
+    [ObservableProperty] private bool _isVoiceHoldOverlayOpen;
+
+    /// <summary>主窗口右下角的语音短提示（跟随主窗口移动，2 秒自动消失）。</summary>
+    [ObservableProperty] private bool _isVoiceToastVisible;
+    [ObservableProperty] private string _voiceToastText = "";
+    [ObservableProperty] private bool _voiceToastIsError;
+    private CancellationTokenSource? _voiceToastCts;
+
+    private void ShowVoiceToast(string text, bool isError = false, int seconds = VoiceToastSeconds)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _voiceToastCts?.Cancel();
+            _voiceToastCts?.Dispose();
+            var cts = new CancellationTokenSource();
+            _voiceToastCts = cts;
+
+            VoiceToastText = text;
+            VoiceToastIsError = isError;
+            IsVoiceToastVisible = true;
+
+            _ = DismissVoiceToastLaterAsync(cts, seconds);
+        });
+    }
+
+    private async Task DismissVoiceToastLaterAsync(CancellationTokenSource cts, int seconds)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, seconds)), cts.Token);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (ReferenceEquals(_voiceToastCts, cts))
+                    IsVoiceToastVisible = false;
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // 被下一条语音提示顶替
+        }
+    }
+
+    /// <summary>标题栏长按聆听浮层的副标题：显示当前目标音箱名与松手提示。</summary>
+    public string VoiceHoldSubtitle => VoiceSpeaker is { } d ? $"{d.Name} · 松开发送" : "松开发送";
+
     /// <summary>由独立弹窗挂上：标题栏浮层打开时把弹窗收起，两种形态不叠在一起。</summary>
     public Action? CloseVoicePopupRequested { get; set; }
 
@@ -586,10 +633,13 @@ public partial class MainViewModel : ObservableObject
         ? $"唤醒 {d.Name}"
         : "当前设备不支持唤醒";
 
+    private bool _isWakingVoiceSpeaker;
+
     /// <summary>点击小爱面板左上角声纹图标：若当前设备支持 wake-up，下发唤醒动作。</summary>
     [RelayCommand]
     private async Task WakeUpVoiceSpeakerAsync()
     {
+        if (_isWakingVoiceSpeaker) return;
         if (_client is not { } client)
         {
             SetVoiceHint("正在连接米家，稍后再试", true);
@@ -603,13 +653,15 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        _isWakingVoiceSpeaker = true;
+        SetVoiceHint($"正在唤醒 {d.Name}…", false);
         try
         {
             await client.RunActionAsync(d.TargetDid, d.WakeUpSiid, d.WakeUpAiid);
+            Log($"唤醒音箱：{d.Name}（siid={d.WakeUpSiid}, aiid={d.WakeUpAiid}）");
             SetVoiceHint($"已唤醒 {d.Name}", false);
             _voiceWakeHintDid = d.Did;
             var token = _voiceWakeHintToken;
-            Log($"唤醒音箱：{d.Name}");
             // 唤醒提示停留 4 秒后自动收回，避免长期停留在「已唤醒」状态
             _ = Dispatcher.UIThread.InvokeAsync(async () =>
             {
@@ -621,7 +673,11 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             SetVoiceHint($"唤醒失败：{ex.Message}", true);
-            Log($"唤醒 {d.Name} 失败：{ex.Message}");
+            Log($"唤醒 {d.Name} 失败（siid={d.WakeUpSiid}, aiid={d.WakeUpAiid}）：{ex.Message}");
+        }
+        finally
+        {
+            _isWakingVoiceSpeaker = false;
         }
     }
 
@@ -752,31 +808,39 @@ public partial class MainViewModel : ObservableObject
     {
         if (!DeveloperEntriesVisible)
         {
-            HotkeyToast.Show("小爱同学", "请先开启开发模式并配置语音识别", HotkeyToastKind.Off);
+            ShowVoiceToast("请先开启开发模式并配置语音识别", isError: true);
             return false;
         }
         if (!SpeechConfigStore.IsConfigured)
         {
-            HotkeyToast.Show("小爱同学", "请先配置语音识别 Token", HotkeyToastKind.Off);
+            ShowVoiceToast("请先配置语音识别 Token", isError: true);
             return false;
         }
         if (VoiceSpeaker is not { } d)
         {
-            HotkeyToast.Show("小爱同学", "未选择支持小爱的音箱", HotkeyToastKind.Off);
+            ShowVoiceToast("未选择支持小爱的音箱", isError: true);
             return false;
         }
         if (!d.IsOnline)
         {
-            HotkeyToast.Show("小爱同学", $"{d.Name} 当前离线", HotkeyToastKind.Off);
+            ShowVoiceToast($"{d.Name} 当前离线", isError: true);
             return false;
         }
         if (!OperatingSystem.IsWindows())
         {
-            HotkeyToast.Show("小爱同学", "语音输入仅支持 Windows", HotkeyToastKind.Off);
+            ShowVoiceToast("语音输入仅支持 Windows", isError: true);
             return false;
         }
 
-        if (_voiceDictation is not null) return true;
+        if (_voiceDictation is not null)
+        {
+            IsVoiceHoldOverlayOpen = true;
+            OnPropertyChanged(nameof(VoiceHoldSubtitle));
+            return true;
+        }
+        VoiceText = "";
+        IsVoiceHoldOverlayOpen = true;
+        OnPropertyChanged(nameof(VoiceHoldSubtitle));
         _ = StartVoiceDictationCoreAsync(autoSend: true);
         return true;
     }
@@ -811,13 +875,40 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task StartVoiceDictationAsync() => StartVoiceDictationCoreAsync(autoSend: false);
 
+    /// <summary>语音发送提示框停留时长（秒）：短反馈固定 2 秒，不拖慢操作。</summary>
+    private const int VoiceToastSeconds = 2;
+
+    /// <summary>收集当前家庭的房间名、场景名与设备名作为云识别热词，提升专有名词识别率。</summary>
+    private List<string> CollectVoiceHotwords()
+    {
+        var words = new List<string>(VolcAsrProtocol.MaxHotwords);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string? raw)
+        {
+            var w = (raw ?? "").Trim();
+            if (w.Length is < 2 or > 16) return;
+            if (seen.Add(w) && words.Count < VolcAsrProtocol.MaxHotwords)
+                words.Add(w);
+        }
+
+        foreach (var r in Rooms) Add(r.Name);
+        foreach (var s in _scenes) Add(s.Name);
+        foreach (var d in _allDevices)
+        {
+            if (IsDeletedDevice(d)) continue;
+            Add(d.Name);
+            if (words.Count >= VolcAsrProtocol.MaxHotwords) break;
+        }
+        return words;
+    }
+
     private async Task StartVoiceDictationCoreAsync(bool autoSend)
     {
         // 语音识别配置在 AI 分栏里，开发模式关闭时不响应任何麦克风入口
         if (!DeveloperEntriesVisible || _voiceDictation is not null) return;
         _autoSendVoiceOnComplete = autoSend;
 
-        var session = new VolcAsrSession(SpeechConfigStore.Current);
+        var session = new VolcAsrSession(SpeechConfigStore.Current, CollectVoiceHotwords());
         session.PartialText += text => Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(_voiceDictation, session)) VoiceText = text;
@@ -842,6 +933,10 @@ public partial class MainViewModel : ObservableObject
         VoiceLevel = 0;
         SetVoiceHint("", false);
 
+        // 先开麦预缓冲并立刻播提示音，不等云端 WebSocket 握手（~300ms），
+        // 避免用户听到提示音前开口丢失前几个字。
+        if (autoSend) VoiceBeep.PlayStart();
+
         try
         {
             await session.StartAsync();
@@ -855,7 +950,7 @@ public partial class MainViewModel : ObservableObject
             session.Dispose();
             SetVoiceHint(ex is SpeechException ? ex.Message : $"语音输入起不来：{ex.Message}", true);
             if (_autoSendVoiceOnComplete)
-                HotkeyToast.Show("小爱同学", ex is SpeechException ? ex.Message : "语音输入启动失败", HotkeyToastKind.Off);
+                ShowVoiceToast(ex is SpeechException ? ex.Message : "语音输入启动失败", isError: true);
             _autoSendVoiceOnComplete = false;
             return;
         }
@@ -874,7 +969,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        VoiceBeep.PlayStart();
+        if (!autoSend) VoiceBeep.PlayStart();
     }
 
     [RelayCommand]
@@ -911,11 +1006,13 @@ public partial class MainViewModel : ObservableObject
 
         if (!string.IsNullOrWhiteSpace(text))
         {
-            VoiceText = text;
-            Log($"语音识别：{text}");
+            var clean = text.Trim().TrimEnd('。', '！', '？', '，', '.', '!', '?', ',');
+            if (clean.Length == 0) clean = text.Trim();
+            VoiceText = clean;
+            Log($"语音识别：{clean}");
             if (autoSend)
             {
-                HotkeyToast.Show("小爱同学", text, HotkeyToastKind.On);
+                ShowVoiceToast(clean, isError: false);
                 _ = SendVoiceAsync();
             }
             else
@@ -926,7 +1023,8 @@ public partial class MainViewModel : ObservableObject
         else
         {
             SetVoiceHint("没听清，再说一次", true);
-            if (autoSend) HotkeyToast.Show("小爱同学", "没听清，再说一次", HotkeyToastKind.Off);
+            if (autoSend)
+                ShowVoiceToast("没听清，再说一次", isError: true);
         }
     }
 
@@ -948,6 +1046,7 @@ public partial class MainViewModel : ObservableObject
     private void ClearListeningState()
     {
         IsVoiceListening = false;
+        IsVoiceHoldOverlayOpen = false;
         VoiceLevel = 0;
     }
 

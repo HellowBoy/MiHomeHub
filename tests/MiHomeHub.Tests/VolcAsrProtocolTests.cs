@@ -83,6 +83,25 @@ public class VolcAsrProtocolTests
         Assert.Equal("bad audio", parsed.ErrorMessage);
     }
 
+    [Fact]
+    public void BuildStartRequest_EnablesNonstreamAndInjectsHotwords()
+    {
+        var plainJson = VolcAsrProtocol.BuildStartRequest();
+        var plain = System.Text.Json.Nodes.JsonNode.Parse(plainJson)!;
+        Assert.True(plain["request"]!["enable_nonstream"]!.GetValue<bool>());
+        Assert.Null(plain["request"]!["corpus"]);
+
+        var withWordsJson = VolcAsrProtocol.BuildStartRequest(new[] { "客厅", "主卧筒灯", "客厅", "a", "" });
+        var withWords = System.Text.Json.Nodes.JsonNode.Parse(withWordsJson)!;
+        var contextStr = withWords["request"]!["corpus"]!["context"]!.GetValue<string>();
+        var context = System.Text.Json.Nodes.JsonNode.Parse(contextStr)!;
+        var hotwords = context["hotwords"]!.AsArray();
+
+        Assert.Equal(2, hotwords.Count);
+        Assert.Equal("客厅", hotwords[0]!["word"]!.GetValue<string>());
+        Assert.Equal("主卧筒灯", hotwords[1]!["word"]!.GetValue<string>());
+    }
+
     private static byte[] BuildServerFrame(int flags, byte[] json)
     {
         var frame = new byte[4 + 4 + json.Length];

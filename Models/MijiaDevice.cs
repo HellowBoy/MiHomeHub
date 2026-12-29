@@ -5965,7 +5965,11 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
 
         var volume = spec.SpeakerVolume;
         var text = spec.FindAction("execute-text-directive");
-        var wakeUp = spec.FindAction("wake-up");
+        // wake-up 优先取 intelligent-speaker 服务下的动作，避免误命中其它服务的同名动作
+        var wakeUp = spec.Actions.FirstOrDefault(a =>
+                         a.ServiceName.Equals("intelligent-speaker", StringComparison.OrdinalIgnoreCase) &&
+                         a.Name.Equals("wake-up", StringComparison.OrdinalIgnoreCase))
+                     ?? spec.FindAction("wake-up");
         var play = spec.FindAction("play");
         var pause = spec.FindAction("pause");
         var toggle = spec.FindAction("toggle-play");

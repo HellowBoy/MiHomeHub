@@ -1501,7 +1501,8 @@ public partial class MainWindow : SurfaceWindow
         _xiaoAiHoldTriggered = false;
         _xiaoAiHoldStartedListening = false;
 
-        _xiaoAiHoldTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+        // 160ms 长按即进入聆听（原 220ms 叠加音频驱动启动容易吞掉开头一两个字）
+        _xiaoAiHoldTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         _xiaoAiHoldTimer.Tick += (_, _) =>
         {
             CancelXiaoAiHoldTimer();

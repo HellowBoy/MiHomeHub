@@ -60,19 +60,13 @@ internal static class VolcAsrProtocol
         options.SetRequestHeader("X-Api-Key", config.Token);
     }
 
-    /// <summary>会话首包：声明 16k / 16bit / 单声道 PCM，要整句与标点。</summary>
-    public static string BuildStartRequest() => new JsonObject
+    /// <summary>单次请求最多下发的热词数量，避免首包过重。</summary>
+    public const int MaxHotwords = 60;
+
+    /// <summary>会话首包：声明 16k / 16bit / 单声道 PCM，开启二遍识别精修，并可选注入家庭热词上下文。</summary>
+    public static string BuildStartRequest(System.Collections.Generic.IReadOnlyList<string>? hotwords = null)
     {
-        ["user"] = new JsonObject { ["uid"] = FreshUid() },
-        ["audio"] = new JsonObject
-        {
-            ["format"] = "pcm",
-            ["codec"] = "raw",
-            ["rate"] = 16000,
-            ["bits"] = 16,
-            ["channel"] = 1,
-        },
-        ["request"] = new JsonObject
+        var request = new JsonObject
         {
             ["model_name"] = "bigmodel",
             ["enable_itn"] = true,
@@ -80,9 +74,42 @@ internal static class VolcAsrProtocol
             ["enable_ddc"] = true,
             ["show_utterances"] = true,
             ["result_type"] = "full",
-            ["enable_nonstream"] = false,
-        },
-    }.ToJsonString();
+            ["enable_nonstream"] = true,
+        };
+
+        if (hotwords is { Count: > 0 })
+        {
+            var words = new JsonArray();
+            var seen = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (var raw in hotwords)
+            {
+                var word = (raw ?? "").Trim();
+                if (word.Length is < 2 or > 16) continue;
+                if (!seen.Add(word)) continue;
+                words.Add(new JsonObject { ["word"] = word });
+                if (words.Count >= MaxHotwords) break;
+            }
+            if (words.Count > 0)
+            {
+                var contextJson = new JsonObject { ["hotwords"] = words }.ToJsonString();
+                request["corpus"] = new JsonObject { ["context"] = contextJson };
+            }
+        }
+
+        return new JsonObject
+        {
+            ["user"] = new JsonObject { ["uid"] = FreshUid() },
+            ["audio"] = new JsonObject
+            {
+                ["format"] = "pcm",
+                ["codec"] = "raw",
+                ["rate"] = 16000,
+                ["bits"] = 16,
+                ["channel"] = 1,
+            },
+            ["request"] = request,
+        }.ToJsonString();
+    }
 
     /// <summary>错误码翻译成用户看得懂的一句话。</summary>
     public static string FriendlyError(int code, string message) => code switch

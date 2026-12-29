@@ -39,6 +39,7 @@ public sealed class VolcAsrSession : IDisposable
     private static int _active;
 
     private readonly SpeechConfig _config;
+    private readonly System.Collections.Generic.IReadOnlyList<string>? _hotwords;
     private readonly ClientWebSocket _ws = new();
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly TaskCompletionSource<string?> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -59,7 +60,11 @@ public sealed class VolcAsrSession : IDisposable
     private bool _disposed;
     private int _completionRaised;
 
-    public VolcAsrSession(SpeechConfig config) => _config = config;
+    public VolcAsrSession(SpeechConfig config, System.Collections.Generic.IReadOnlyList<string>? hotwords = null)
+    {
+        _config = config;
+        _hotwords = hotwords;
+    }
 
     /// <summary>实时结果（已定句 + 未定句拼好的整句），界面用它替换输入框内容。</summary>
     public event Action<string>? PartialText;
@@ -167,7 +172,7 @@ public sealed class VolcAsrSession : IDisposable
 
     private void ApplyHeaders() => VolcAsrProtocol.ApplyHeaders(_ws, _config);
 
-    private string BuildStartRequest() => VolcAsrProtocol.BuildStartRequest();
+    private string BuildStartRequest() => VolcAsrProtocol.BuildStartRequest(_hotwords);
 
     private void StartMicrophone()
     {
@@ -176,8 +181,9 @@ public sealed class VolcAsrSession : IDisposable
             _mic = new WaveInEvent
             {
                 WaveFormat = new WaveFormat(SampleRate, 16, 1),
-                BufferMilliseconds = 100,
-                NumberOfBuffers = 4,
+                // 降低首包采集延迟（100ms → 50ms），保持 300ms 总缓冲避免丢帧
+                BufferMilliseconds = 50,
+                NumberOfBuffers = 6,
             };
             _mic.DataAvailable += OnMicData;
             _mic.StartRecording();

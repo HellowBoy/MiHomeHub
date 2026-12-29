@@ -91,6 +91,8 @@ public static class HotkeyToast
         public int HoldMs;
         /// <summary>鼠标正停在卡上：倒计时和进度条一起冻住，移开接着走。</summary>
         public bool Hovered;
+        /// <summary>独立固定在屏幕右下角（不跟随告警窗拖拽锚点，如小爱语音发送提示）。</summary>
+        public bool PinBottomRight;
         public bool Closing;
     }
 
@@ -102,14 +104,16 @@ public static class HotkeyToast
     /// 0 = 常驻到点 ×，&gt;0 = 几秒后自动消失。</paramref>
     /// <paramref name="thumbnail"/> 可选缩略图（摄像头告警的事件截图）。</paramref>
     /// <paramref name="bypassFullscreenPause"/> 摄像头告警照常投递，全屏拦不拦由告警自己的「全屏时不提醒」判断，不套普通的「全屏游戏时不提示」。</paramref>
+    /// <paramref name="pinBottomRight"/> 为 true 时忽略告警窗拖拽记忆锚点，固定贴主屏工作区右下角显示（适合语音发送等短反馈）。</paramref>
     public static void Show(string head, string body, HotkeyToastKind kind = HotkeyToastKind.Done,
         HotkeyToastGlyph glyph = HotkeyToastGlyph.Bolt, Action? onClick = null, int? dismissSecondsOverride = null,
-        Bitmap? thumbnail = null, bool bypassFullscreenPause = false, bool developerOnly = false)
+        Bitmap? thumbnail = null, bool bypassFullscreenPause = false, bool developerOnly = false,
+        bool pinBottomRight = false)
     {
         if (developerOnly && !DeveloperFeatures.Visible) return;
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => Show(head, body, kind, glyph, onClick, dismissSecondsOverride, thumbnail, bypassFullscreenPause, developerOnly));
+            Dispatcher.UIThread.Post(() => Show(head, body, kind, glyph, onClick, dismissSecondsOverride, thumbnail, bypassFullscreenPause, developerOnly, pinBottomRight));
             return;
         }
 
@@ -125,11 +129,12 @@ public static class HotkeyToast
             return;
         }
 
-        _ = ShowAsync(head, body, kind, glyph, onClick, dismissSecondsOverride, thumbnail);
+        _ = ShowAsync(head, body, kind, glyph, onClick, dismissSecondsOverride, thumbnail, pinBottomRight);
     }
 
     private static async Task ShowAsync(string head, string body, HotkeyToastKind kind,
-        HotkeyToastGlyph glyph, Action? onClick, int? dismissSecondsOverride, Bitmap? thumbnail)
+        HotkeyToastGlyph glyph, Action? onClick, int? dismissSecondsOverride, Bitmap? thumbnail,
+        bool pinBottomRight)
     {
         try
         {
@@ -138,7 +143,8 @@ public static class HotkeyToast
             {
                 Window = new HotkeyToastWindow(),
                 Persistent = seconds == 0,
-                HoldMs = seconds * 1000
+                HoldMs = seconds * 1000,
+                PinBottomRight = pinBottomRight
             };
 
             entry.Window.SetContent(head, body, kind, glyph, onClick, () => _ = CloseAsync(entry),
@@ -319,6 +325,13 @@ public static class HotkeyToast
     {
         if (entry.Closing) return;
 
+        // 固定右下角的短提示不改写告警窗共享的拖拽锚点
+        if (entry.PinBottomRight)
+        {
+            Layout(animate: true);
+            return;
+        }
+
         // 拖到任务栏上的先挪回工作区上方，再记落点：否则下次弹出还会压在任务栏上
         PopupPlacement.EnsureOffTaskbar(entry.Window);
 
@@ -414,8 +427,10 @@ public static class HotkeyToast
         var w0 = Stack[0].WidthDip > 1 ? Stack[0].WidthDip : 356;
         var h0dip = Stack[0].HeightDip > 1 ? Stack[0].HeightDip : 96;
 
-        // 第一张锚点：用户拖过（或视频小窗拖过）就回到那份自定义落点（不夹回屏内）；否则按设置的角落 / 边距摆。
-        var saved = PopupPlacement.PlaceSavedPosition(first, w0, h0dip);
+        // 第一张锚点：若当前队首是「固定右下角」短提示，直接贴工作区右下角，不受告警窗拖拽锚点影响；
+        // 否则按原规则回到用户拖过的位置或设置的角落 / 边距。
+        var pinned = Stack[0].PinBottomRight;
+        var saved = !pinned && PopupPlacement.PlaceSavedPosition(first, w0, h0dip);
         if (saved)
         {
             // 以前拖到任务栏上的落点先挪开，否则下次弹出还是压着任务栏、点不到任务栏按钮
@@ -427,12 +442,25 @@ public static class HotkeyToast
         var h0 = Math.Max(1, h0dip * scale);
         var gap = CardGapDip * scale;
         var inset = (CardTopInsetDip + CardBottomInsetDip) * scale;
-        var marginY = (int)Math.Round(Math.Max(0, AppSettingsStore.CameraAlertOffsetY) * scale);
+        var marginY = (int)Math.Round((pinned ? 18 : Math.Max(0, AppSettingsStore.CameraAlertOffsetY)) * scale);
         var topInset = (int)Math.Round(CardTopInsetDip * scale);
         var bottomInset = (int)Math.Round(CardBottomInsetDip * scale);
 
         double firstTop;
-        if (saved)
+        if (pinned)
+        {
+            var marginX = (int)Math.Round(18 * scale);
+            var wPx = (int)Math.Ceiling(Math.Max(1, w0) * scale);
+            var hPx = (int)Math.Ceiling(Math.Max(1, h0dip) * scale);
+            var rightInset = (int)Math.Round(CardInsetXDip * scale);
+            _anchorX = wa.Right - marginX + rightInset - wPx;
+            firstTop = wa.Bottom - marginY + bottomInset - h0;
+            var origin = PopupPlacement.ClearOfTaskbar(first,
+                new PixelPoint(_anchorX, (int)Math.Round(firstTop)), wPx, hPx);
+            _anchorX = origin.X;
+            firstTop = origin.Y;
+        }
+        else if (saved)
         {
             _anchorX = first.Position.X;
             firstTop = first.Position.Y;
