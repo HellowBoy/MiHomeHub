@@ -234,11 +234,11 @@ public sealed class VirtualizingAdaptiveGridPanel : VirtualizingPanel
         RecycleOutside(gen, range);
 
         bool needsHeight = _rowHeight <= 0 || Math.Abs(layout.ItemWidth - _heightMeasureWidth) > 0.5;
-        // KeepAlive 面板滚动时不回收容器；但单次测量仍按帧限制创建数量（每帧约 1 行），
-        // 避免首屏或新增分组时一口气创建十余张卡阻塞主线程 200–300ms。
-        var createBudget = KeepAlive && _hasViewport
-            ? Math.Max(MaxNewContainersPerPass, Math.Max(1, layout.Columns))
-            : Math.Max(MaxNewContainersPerPass, Math.Max(1, layout.Columns) * 2);
+        // 小型 KeepAlive 面板（如普通房间组 ≤18 张卡）一次建完避免逐行闪出；
+        // 大面板按每帧 3 行分批，既防主线程长时间卡顿，也避免过碎的多帧重测。
+        var createBudget = KeepAlive && items.Count <= 18
+            ? int.MaxValue
+            : Math.Max(MaxNewContainersPerPass, Math.Max(1, layout.Columns) * 3);
         var createdThisPass = 0;
         var deferred = false;
         if (needsHeight && (_rowHeight <= 0 || range.Start < range.End || !_hasViewport))
@@ -254,6 +254,15 @@ public sealed class VirtualizingAdaptiveGridPanel : VirtualizingPanel
             range = GetVisibleRange(layout.Columns, rows, items.Count);
             SetPoolLimit(range.End - range.Start);
             RecycleOutside(gen, range);
+        }
+
+        // 尚未获知真实视口（viewport=0x0）时，只用探针行高返回估算总尺寸，
+        // 避免在不可见/未落位状态下把几十张卡片拆成多轮 250–562ms 的连续重测。
+        if (!_hasViewport)
+        {
+            _columns = layout.Columns;
+            _itemWidth = layout.ItemWidth;
+            return new Size(width, GetTotalHeight(rows));
         }
 
         double maxHeight = _rowHeight;

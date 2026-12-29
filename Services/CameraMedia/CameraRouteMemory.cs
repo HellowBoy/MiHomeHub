@@ -20,8 +20,8 @@ internal static class CameraRouteMemory
     private static readonly object Gate = new();
     private static Dictionary<(string Net, string Did), Entry>? _entries;
     private static readonly long RouteTtlMs = (long)TimeSpan.FromDays(7).TotalMilliseconds;
-    // 同网段直连未出画（如 AP 隔离 / 防火墙拦截）的记忆由 12h 延长到 3 天，避免每天反复等待 2–6s 超时。
-    private static readonly long SkipLanTtlMs = (long)TimeSpan.FromDays(3).TotalMilliseconds;
+    // 同网段直连未出画（如 AP 隔离 / 防火墙拦截）的记忆保持 24 小时，兼顾免重复超时与配置修复后自动重探。
+    private static readonly long SkipLanTtlMs = (long)TimeSpan.FromHours(24).TotalMilliseconds;
 
     private static string FilePath => Path.Combine(Path.Combine(AppPaths.Dir, "camera"), "routes.json");
 

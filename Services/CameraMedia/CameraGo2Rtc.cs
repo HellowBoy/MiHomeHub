@@ -81,7 +81,7 @@ public static class CameraGo2Rtc
     private static readonly Dictionary<string, CameraQualitySample> Quality = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, CameraQualitySample> QualityByModel = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, CameraQualitySession> LiveQuality = new(StringComparer.Ordinal);
-    private static readonly TimeSpan KeepAliveDuration = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan KeepAliveDuration = TimeSpan.FromSeconds(30);
     private static string _keepAliveStream = "";
     private static CancellationTokenSource? _keepAliveCts;
     private static bool _keepAliveConnected;
