@@ -4774,9 +4774,32 @@ HomeWatchTick();
     [RelayCommand]
     private void ToggleAllRoomSort() => RoomSortByType = !RoomSortByType;
 
-    private static IEnumerable<MijiaDevice> OrderAllByType(IEnumerable<MijiaDevice> devices)
+    private static int DeviceTypeRank(MijiaDevice d)
+    {
+        if (d.IsNetworkGateway) return 0; // 1. 网关 / 路由器
+        if (d.IsSpeaker) return 1;        // 2. 音箱
+        if (d.IsCamera || string.Equals(d.IconKey, "camera", StringComparison.Ordinal)) return 2; // 3. 摄像头
+        if (d.IconKey is "ac" or "fan") return 3;         // 4. 空调 / 风扇
+        if (d.IconKey is "washer" or "dryer" or "oven") return 4; // 5. 大家电
+        if (d.IconKey is "curtain" or "window") return 5; // 6. 窗帘 / 开窗器
+        var m = d.Model;
+        if (!string.IsNullOrEmpty(m) && (
+                m.Contains("sensor", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("magnet", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("motion", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("smoke", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("natgas", StringComparison.OrdinalIgnoreCase)
+                || m.Contains("water", StringComparison.OrdinalIgnoreCase)))
+            return 6;                     // 7. 传感器
+        if (d.IsLightLike || string.Equals(d.IconKey, "light", StringComparison.Ordinal)) return 7; // 8. 灯光
+        if (d.IconKey is "switch" or "socket") return 8;  // 9. 开关、插座 / 电源
+        return 9;                                         // 10. 其他设备
+    }
+
+    private IEnumerable<MijiaDevice> OrderAllByType(IEnumerable<MijiaDevice> devices)
         => devices
-            .OrderBy(d => string.IsNullOrEmpty(d.IconKey) ? "zzz" : d.IconKey, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(DeviceTypeRank)
+            .ThenBy(d => RoomRank(d.RoomName))
             .ThenBy(d => d.RoomName ?? "", DeviceNameComparer)
             .ThenBy(d => d.Name ?? "", DeviceNameComparer);
 
