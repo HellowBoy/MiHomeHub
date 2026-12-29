@@ -124,7 +124,7 @@ public partial class MainViewModel
         StopMcpServer();
         try
         {
-            var server = new McpServer(BuildMcpOptions(), BuildMcpToolContext, Log);
+            var server = new McpServer(BuildMcpOptions(), BuildMcpToolContextAsync, Log);
             server.Start();
             _mcpServer = server;
             McpIsRunning = true;
@@ -159,9 +159,18 @@ public partial class MainViewModel
         McpAllowAppControl,
         typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.0.0");
 
-    private AiToolContext BuildMcpToolContext() => new()
+    private async System.Threading.Tasks.Task<AiToolContext> BuildMcpToolContextAsync()
     {
-        Snapshot = BuildAiSnapshot(),
+        // 在 UI 线程拍家庭快照，防止后台 HttpListener 线程并发遍历 ObservableCollection 抛 CollectionModified
+        var snapshot = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(BuildAiSnapshot);
+        return BuildMcpToolContextCore(snapshot);
+    }
+
+    private AiToolContext BuildMcpToolContext() => BuildMcpToolContextCore(BuildAiSnapshot());
+
+    private AiToolContext BuildMcpToolContextCore(AiHomeSnapshot snapshot) => new()
+    {
+        Snapshot = snapshot,
         Client = () => _client,
         Log = Log,
         Refresh = () => LoadScenesAsync(),

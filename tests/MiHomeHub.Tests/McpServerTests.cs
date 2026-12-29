@@ -124,4 +124,43 @@ public class McpServerTests
         Assert.Equal(48, t1.Length);
         Assert.NotEqual(t1, t2);
     }
+
+    [Fact]
+    public async Task LiveHttpLoopback_AuthAndJsonRpcWorkEndToEnd()
+    {
+        // 动态找一个空闲端口，避免与本机运行中的实例冲突
+        var tcp = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        tcp.Start();
+        var port = ((System.Net.IPEndPoint)tcp.LocalEndpoint).Port;
+        tcp.Stop();
+
+        var snapshot = new AiHomeSnapshot(
+            "测试家",
+            [new MijiaDevice { Did = "1", Name = "客厅主灯", RoomName = "客厅", Model = "yeelink.light.ceiling", IsOnline = true }],
+            []);
+        var options = new McpServerOptions(port, "secret-token-123", false, true, "1.1.8");
+        using var server = new McpServer(options, () => new AiToolContext { Snapshot = snapshot, Client = () => null });
+        server.Start();
+
+        using var http = new System.Net.Http.HttpClient();
+        var url = $"http://127.0.0.1:{port}/mcp";
+
+        // 未带 Token 应返回 401
+        using var unauth = await http.PostAsync(url, new System.Net.Http.StringContent("""{"jsonrpc":"2.0","id":1,"method":"ping"}""", System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, unauth.StatusCode);
+
+        // 带 Bearer Token 的 GET 健康检查 + POST tools/call
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "secret-token-123");
+        using var getResp = await http.GetAsync(url);
+        Assert.Equal(System.Net.HttpStatusCode.OK, getResp.StatusCode);
+        Assert.Equal(McpServer.ProtocolVersion, string.Join("", getResp.Headers.GetValues("MCP-Protocol-Version")));
+
+        using var callResp = await http.PostAsync(
+            url,
+            new System.Net.Http.StringContent("""{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_rooms","arguments":{}}}""", System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(System.Net.HttpStatusCode.OK, callResp.StatusCode);
+        var body = await callResp.Content.ReadAsStringAsync();
+        Assert.Contains("客厅", body);
+        Assert.False(JsonNode.Parse(body)!["result"]!["isError"]!.GetValue<bool>());
+    }
 }

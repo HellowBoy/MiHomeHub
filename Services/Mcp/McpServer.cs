@@ -35,7 +35,7 @@ public sealed class McpServer : IDisposable
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    private readonly Func<AiToolContext> _contextFactory;
+    private readonly Func<Task<AiToolContext>> _contextFactory;
     private readonly Action<string>? _log;
     private McpServerOptions _options;
     private HttpListener? _listener;
@@ -46,6 +46,11 @@ public sealed class McpServer : IDisposable
     public string EndpointUrl => $"http://127.0.0.1:{_options.Port}/mcp";
 
     public McpServer(McpServerOptions options, Func<AiToolContext> contextFactory, Action<string>? log = null)
+        : this(options, () => Task.FromResult(contextFactory()), log)
+    {
+    }
+
+    public McpServer(McpServerOptions options, Func<Task<AiToolContext>> contextFactory, Action<string>? log = null)
     {
         _options = options;
         _contextFactory = contextFactory;
@@ -128,6 +133,7 @@ public sealed class McpServer : IDisposable
             resp.Headers["Access-Control-Allow-Origin"] = "http://127.0.0.1";
             resp.Headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-API-Key, MCP-Protocol-Version";
             resp.Headers["Access-Control-Allow-Methods"] = "POST, GET, OPTIONS";
+            resp.Headers["MCP-Protocol-Version"] = ProtocolVersion;
 
             if (req.HttpMethod.Equals("OPTIONS", StringComparison.OrdinalIgnoreCase))
             {
@@ -223,6 +229,27 @@ public sealed class McpServer : IDisposable
             return (400, BuildError(null, -32700, "Parse error"));
         }
 
+        if (root is JsonArray batch)
+        {
+            if (batch.Count == 0)
+                return (400, BuildError(null, -32600, "Invalid Request"));
+
+            var responses = new JsonArray();
+            foreach (var item in batch)
+            {
+                if (item is null) continue;
+                var (_, itemBody) = await HandleSingleJsonRpcAsync(item, ct).ConfigureAwait(false);
+                if (itemBody is not null)
+                    responses.Add(JsonNode.Parse(itemBody));
+            }
+            return responses.Count == 0 ? (202, null) : (200, responses.ToJsonString(JsonOptions));
+        }
+
+        return await HandleSingleJsonRpcAsync(root, ct).ConfigureAwait(false);
+    }
+
+    private async Task<(int StatusCode, string? Body)> HandleSingleJsonRpcAsync(JsonNode root, CancellationToken ct)
+    {
         if (root is not JsonObject obj)
             return (400, BuildError(null, -32600, "Invalid Request"));
 
@@ -267,15 +294,30 @@ public sealed class McpServer : IDisposable
                 var toolName = paramsObj?["name"]?.GetValue<string>() ?? "";
                 var toolArgs = paramsObj?["arguments"] as JsonObject;
                 _log?.Invoke($"【MCP】调用工具：{toolName}");
-                var ctx = _contextFactory();
-                var result = await McpToolAdapter.ExecuteToolAsync(
-                    toolName,
-                    toolArgs,
-                    ctx,
-                    _options.AllowWrite,
-                    _options.AllowAppControl,
-                    ct).ConfigureAwait(false);
-                return (200, BuildResult(idNode, result));
+                try
+                {
+                    var ctx = await _contextFactory().ConfigureAwait(false);
+                    var result = await McpToolAdapter.ExecuteToolAsync(
+                        toolName,
+                        toolArgs,
+                        ctx,
+                        _options.AllowWrite,
+                        _options.AllowAppControl,
+                        ct).ConfigureAwait(false);
+                    return (200, BuildResult(idNode, result));
+                }
+                catch (Exception ex)
+                {
+                    _log?.Invoke($"【MCP】工具 {toolName} 异常：{ex.Message}");
+                    return (200, BuildResult(idNode, new JsonObject
+                    {
+                        ["content"] = new JsonArray
+                        {
+                            new JsonObject { ["type"] = "text", ["text"] = $"工具执行异常：{ex.Message}" },
+                        },
+                        ["isError"] = true,
+                    }));
+                }
             }
 
             default:
