@@ -40,6 +40,18 @@ internal sealed class GlassDialogWindow : SurfaceWindow
         return fallback;
     }
 
+    /// <summary>主窗口切换毛玻璃宿主或重排 Z 序后，把最上层打开中的玻璃弹窗重新拉到前台，避免模态窗被主窗压住。</summary>
+    public static void ActivateTop()
+    {
+        for (var i = OpenWindows.Count - 1; i >= 0; i--)
+        {
+            var window = OpenWindows[i];
+            if (!window.IsVisible) continue;
+            try { window.Activate(); } catch { /* 窗口正在关闭 */ }
+            return;
+        }
+    }
+
     public GlassDialogWindow()
     {
         UseGlassBackdrop = ThemeStore.Glass;
@@ -84,6 +96,8 @@ internal sealed class GlassDialogWindow : SurfaceWindow
         _opened = true;
         _centerAttempts = 0;
         ScheduleCenter();
+        // 显式置前：避免 Win32 切换毛玻璃宿主或重建阴影层时把模态弹窗压在主窗口下面
+        try { Activate(); } catch { /* 窗口刚关闭 */ }
     }
 
     /// <summary>

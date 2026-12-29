@@ -913,6 +913,8 @@ public partial class MainWindow : SurfaceWindow
     {
         SetGlassBackdrop(ThemeStore.Glass);
         ApplyWindowChrome();
+        // 主窗重建原生毛玻璃宿主后可能改变 Win32 Z 序：把当前打开的模态玻璃弹窗重新拉回前台
+        Dispatcher.UIThread.Post(GlassDialogWindow.ActivateTop, DispatcherPriority.Render);
     }
 
     /// <summary>

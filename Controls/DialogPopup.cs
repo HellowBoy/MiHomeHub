@@ -462,9 +462,10 @@ public object? TitleAccessory
         _floatFailed = false;
         if (!ThemeStore.Glass)
         {
-            // 切回深色 / 浅色：独立小窗立刻卸掉磨砂回实色，下一拍把弹窗视图搬回主窗继续显示
+            // 切回深色 / 浅色：立刻注销浮窗避免新弹窗误挂到它上面，卸掉磨砂并在下一拍搬回主窗
             if (_floatWindow is { } win)
             {
+                GlassDialogWindow.Unregister(win);
                 try { win.SetGlassBackdrop(false); } catch { /* 窗口正在关闭时忽略 */ }
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -683,10 +684,10 @@ public object? TitleAccessory
                     e.Handled = true;
                 }
             };
+            // 先选定父窗口再登记自己，避免新窗在注册瞬间影响 PickOwner 的栈序判断
+            var owner = GlassDialogWindow.PickOwner(main);
             _floatWindow = win;
             GlassDialogWindow.Register(win);
-
-            var owner = GlassDialogWindow.PickOwner(main);
             try
             {
                 var showing = win.ShowDialog(owner);
