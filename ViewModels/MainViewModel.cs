@@ -380,6 +380,26 @@ public partial class MainViewModel : ObservableObject
         new() { Label = "自定义", Value = AppSettingsStore.DismissCustom }
     ];
 
+    /// <summary>小爱控制消息通知显示时长（单独设置，默认跟随通用）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVoiceToastDismissCustom))]
+    private int _voiceToastDismissSeconds = AppSettingsStore.VoiceToastDismissSeconds;
+
+    [ObservableProperty] private int _voiceToastDismissCustomSeconds = AppSettingsStore.VoiceToastDismissCustomSeconds;
+
+    public bool IsVoiceToastDismissCustom => VoiceToastDismissSeconds == AppSettingsStore.DismissCustom;
+
+    public IReadOnlyList<OptionItem> VoiceToastDismissOptions { get; } =
+    [
+        new() { Label = "跟随全局", Value = AppSettingsStore.VoiceToastDismissFollow },
+        new() { Label = "2 秒", Value = 2 },
+        new() { Label = "3 秒", Value = 3 },
+        new() { Label = "5 秒", Value = 5 },
+        new() { Label = "10 秒", Value = 10 },
+        new() { Label = "手动关闭", Value = 0 },
+        new() { Label = "自定义", Value = AppSettingsStore.DismissCustom }
+    ];
+
     /// <summary>右下角提示最多同时叠几张，默认 5。</summary>
     [ObservableProperty] private int _toastStackLimit = AppSettingsStore.ToastStackLimit;
 
@@ -545,6 +565,8 @@ public partial class MainViewModel : ObservableObject
     }
     partial void OnToastDismissSecondsChanged(int value) => AppSettingsStore.SetToastDismissSeconds(value);
     partial void OnToastDismissCustomSecondsChanged(int value) => AppSettingsStore.SetToastDismissCustomSeconds(value);
+    partial void OnVoiceToastDismissSecondsChanged(int value) => AppSettingsStore.SetVoiceToastDismissSeconds(value);
+    partial void OnVoiceToastDismissCustomSecondsChanged(int value) => AppSettingsStore.SetVoiceToastDismissCustomSeconds(value);
     partial void OnToastStackLimitChanged(int value)
     {
         AppSettingsStore.SetToastStackLimit(value);

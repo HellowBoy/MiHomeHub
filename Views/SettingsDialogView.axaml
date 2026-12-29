@@ -1646,7 +1646,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                         </Border>
 
                         <!-- 桌面数据卡的详细信息：鼠标移入才浮出，或一直铺在卡上 -->
-                        <Border Classes="CompTile" Grid.Row="2" Grid.ColumnSpan="2">
+                        <Border Classes="CompTile" Grid.Row="2" Grid.Column="0">
                             <Grid ColumnDefinitions="Auto,*,Auto">
                                 <Border Classes="SetIc" Background="{DynamicResource BlueSoftBrush}">
                                     <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1656,19 +1656,19 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                     </Viewbox>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="11,0,10,0" VerticalAlignment="Center" Spacing="1">
-                                    <TextBlock Text="详细信息展示情况" FontSize="13.5" FontWeight="Normal"
+                                    <TextBlock Text="详细信息展示" FontSize="13.5" FontWeight="Normal"
                                                Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock Text="桌面数据卡的时间、来源与详细读数" Classes="Hint Sub" />
+                                    <TextBlock Text="数据卡时间、来源与读数" Classes="Hint Sub" />
                                 </StackPanel>
-                                <ctl:OptionPicker Grid.Column="2" Compact="True" Pill="True" MaxWidth="118"
+                                <ctl:OptionPicker Grid.Column="2" Compact="True" Pill="True" MaxWidth="110"
                                                   VerticalAlignment="Center"
                                                   Options="{Binding DesktopAppearance.DesktopDetailOptions}"
                                                   SelectedValue="{Binding DesktopAppearance.DesktopDetailMode, Mode=TwoWay}" />
                             </Grid>
                         </Border>
 
-                        <!-- 小爱同学悬浮按钮：长按说话发送语音指令，可拖动位置 -->
-                        <Border Classes="CompTile" Grid.Row="4" Grid.ColumnSpan="2">
+                        <!-- 小爱同学悬浮按钮：置顶圆环，长按说话发送语音指令 -->
+                        <Border Classes="CompTile" Grid.Row="2" Grid.Column="2">
                             <Grid ColumnDefinitions="Auto,*,Auto">
                                 <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
                                     <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1678,12 +1678,38 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                     </Viewbox>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="11,0,10,0" VerticalAlignment="Center" Spacing="1">
-                                    <TextBlock Text="小爱同学悬浮按钮" FontSize="13.5" FontWeight="Normal"
+                                    <TextBlock Text="小爱悬浮按钮" FontSize="13.5" FontWeight="Normal"
                                                Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock Text="桌面置顶胶囊，长按说话发送语音指令，可拖动位置" Classes="Hint Sub" />
+                                    <TextBlock Text="置顶圆环，长按说话发送" Classes="Hint Sub" />
                                 </StackPanel>
                                 <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                               IsChecked="{Binding ShowFloatingXiaoAi}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- 小爱消息显示时间：独立于全局通知时长，满宽对称排布 -->
+                        <Border Classes="CompTile" Grid.Row="4" Grid.ColumnSpan="3">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
+                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Panel Width="24" Height="24">
+                                            <Path Stroke="{DynamicResource PurpleBrush}" Data="{StaticResource GeoBolt}" />
+                                        </Panel>
+                                    </Viewbox>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="11,0,12,0" VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Text="小爱消息显示时间" FontSize="13.5" FontWeight="Normal"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="单独控制小爱语音指令结果的通知停留时长" Classes="Hint Sub" />
+                                </StackPanel>
+                                <ctl:OptionPicker Grid.Column="2" Compact="True" Pill="True" MaxWidth="118"
+                                                  VerticalAlignment="Center"
+                                                  Options="{Binding VoiceToastDismissOptions}"
+                                                  SelectedValue="{Binding VoiceToastDismissSeconds, Mode=TwoWay}" />
+                                <ctl:NumberStepper Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                   IsVisible="{Binding IsVoiceToastDismissCustom}"
+                                                   Minimum="1" Maximum="3600" Step="1" Unit="秒" ValueWidth="44"
+                                                   Value="{Binding VoiceToastDismissCustomSeconds, Mode=TwoWay}" />
                             </Grid>
                         </Border>
                     </Grid>

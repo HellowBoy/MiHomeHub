@@ -199,7 +199,7 @@ public partial class MainViewModel : ObservableObject
             text,
             isError ? HotkeyToastKind.Failed : HotkeyToastKind.Done,
             HotkeyToastGlyph.Bolt,
-            dismissSecondsOverride: seconds);
+            dismissSecondsOverride: seconds ?? AppSettingsStore.EffectiveVoiceToastDismissSeconds);
     }
 
     /// <summary>标题栏长按聆听浮层的副标题：显示当前目标音箱名与松手提示。</summary>

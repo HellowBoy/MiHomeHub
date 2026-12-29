@@ -332,6 +332,23 @@ public static class AppSettingsStore
     /// <summary>当前真正生效的自动消失秒数：0 = 不自动消失。</summary>
     public static int EffectiveToastDismissSeconds =>
         ToastDismissSeconds == DismissCustom ? ToastDismissCustomSeconds : Math.Max(0, ToastDismissSeconds);
+
+    /// <summary>小爱消息通知的消失方式：<see cref="VoiceToastDismissFollow"/> = 跟随通用设置。</summary>
+    public const int VoiceToastDismissFollow = -2;
+
+    /// <summary>小爱消息通知显示时长设置；默认跟随通用设置。</summary>
+    public static int VoiceToastDismissSeconds { get; private set; } = VoiceToastDismissFollow;
+
+    /// <summary>小爱消息通知「自定义」档秒数，1～3600，默认 5 秒。</summary>
+    public static int VoiceToastDismissCustomSeconds { get; private set; } = 5;
+
+    /// <summary>小爱消息通知当前真正生效的消失秒数（0 = 手动关闭）。</summary>
+    public static int EffectiveVoiceToastDismissSeconds => VoiceToastDismissSeconds switch
+    {
+        VoiceToastDismissFollow => EffectiveToastDismissSeconds,
+        DismissCustom => VoiceToastDismissCustomSeconds,
+        _ => Math.Max(0, VoiceToastDismissSeconds)
+    };
     /// <summary>右下角提示最多同时叠几张，默认 5；超过上限先挤掉最上面那张。</summary>
     public static int ToastStackLimit { get; private set; } = 5;
     /// <summary>消息通知默认固定在主界面右下角；取消后可自由拖动或使用屏幕角落。</summary>
@@ -930,6 +947,10 @@ public static class AppSettingsStore
                 ToastDismissSeconds = oldToastDismiss.ValueKind == JsonValueKind.False ? 0 : 5;
             if (root.TryGetProperty("toastDismissCustomSeconds", out var toastCustomSeconds) && toastCustomSeconds.ValueKind == JsonValueKind.Number)
                 ToastDismissCustomSeconds = Math.Clamp(toastCustomSeconds.GetInt32(), 1, 3600);
+            if (root.TryGetProperty("voiceToastDismissSeconds", out var vtDismiss) && vtDismiss.ValueKind == JsonValueKind.Number)
+                VoiceToastDismissSeconds = NormalizeVoiceDismissSeconds(vtDismiss.GetInt32());
+            if (root.TryGetProperty("voiceToastDismissCustomSeconds", out var vtCustom) && vtCustom.ValueKind == JsonValueKind.Number)
+                VoiceToastDismissCustomSeconds = Math.Clamp(vtCustom.GetInt32(), 1, 3600);
             if (root.TryGetProperty("toastStackLimit", out var toastStack) && toastStack.ValueKind == JsonValueKind.Number)
                 ToastStackLimit = Math.Clamp(toastStack.GetInt32(), 1, 10);
             if (root.TryGetProperty("toastPinToAppCorner", out var toastPinApp))
@@ -1505,6 +1526,29 @@ public static class AppSettingsStore
         ToastDismissCustomSeconds = value;
         Save();
     }
+
+    public static void SetVoiceToastDismissSeconds(int seconds)
+    {
+        var value = NormalizeVoiceDismissSeconds(seconds);
+        if (VoiceToastDismissSeconds == value) return;
+        VoiceToastDismissSeconds = value;
+        Save();
+    }
+
+    public static void SetVoiceToastDismissCustomSeconds(int seconds)
+    {
+        var value = Math.Clamp(seconds, 1, 3600);
+        if (VoiceToastDismissCustomSeconds == value) return;
+        VoiceToastDismissCustomSeconds = value;
+        Save();
+    }
+
+    private static int NormalizeVoiceDismissSeconds(int seconds) => seconds switch
+    {
+        VoiceToastDismissFollow => VoiceToastDismissFollow,
+        DismissCustom => DismissCustom,
+        _ => Math.Clamp(seconds, 0, 3600)
+    };
 
     /// <summary>规范消失秒数：负数只认「自定义」这一档，正数夹进 1～3600。</summary>
     private static int NormalizeDismissSeconds(int seconds) =>
@@ -2668,6 +2712,8 @@ public static class AppSettingsStore
             sensorAlertSound = SensorAlertSound,
             toastDismissSeconds = ToastDismissSeconds,
             toastDismissCustomSeconds = ToastDismissCustomSeconds,
+            voiceToastDismissSeconds = VoiceToastDismissSeconds,
+            voiceToastDismissCustomSeconds = VoiceToastDismissCustomSeconds,
             toastStackLimit = ToastStackLimit,
             toastPinToAppCorner = ToastPinToAppCorner,
             toastPauseFullscreen = ToastPauseFullscreen,

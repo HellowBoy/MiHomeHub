@@ -96,8 +96,8 @@ public sealed class VolcAsrSession : IDisposable
         _carryLength = 0;
         _audio = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
 
-        // 先开麦克风预缓冲：避免 WebSocket 建连（~300ms）期间把用户刚开口的前几个字丢掉
-        StartMicrophone();
+        // 麦克风驱动打开（waveInOpen）在 Windows 上可能阻塞 150~400ms，放到后台线程避免按下悬浮按钮时卡顿
+        await Task.Run(StartMicrophone).ConfigureAwait(false);
 
         try
         {
@@ -128,7 +128,8 @@ public sealed class VolcAsrSession : IDisposable
     {
         if (!IsRunning || _stopping) return;
         _stopping = true;
-        StopMicrophone();
+        // 停止并释放 Windows 麦克风驱动（waveInStop/Close）放到后台线程，避免松手瞬间卡住 UI 线程
+        await Task.Run(StopMicrophone).ConfigureAwait(false);
         FlushCarry();
         _audio?.Writer.TryComplete();
 
@@ -417,7 +418,18 @@ public sealed class VolcAsrSession : IDisposable
     {
         IsRunning = false;
         try { _cts?.Cancel(); } catch { /* 已释放 */ }
-        StopMicrophone();
+        // 若仍有活跃麦克风，放到后台线程异步停止释放，绝不阻塞 UI 线程
+        var mic = _mic;
+        _mic = null;
+        if (mic is not null)
+        {
+            mic.DataAvailable -= OnMicData;
+            _ = Task.Run(() =>
+            {
+                try { mic.StopRecording(); } catch { /* 已经停了 */ }
+                try { mic.Dispose(); } catch { /* 释放失败不影响收尾 */ }
+            });
+        }
         _audio?.Writer.TryComplete();
         // 不等关闭握手：界面可能就在 UI 线程上收尾，握手会卡住整窗
         try { _ws.Abort(); } catch { /* 已经断了 */ }
