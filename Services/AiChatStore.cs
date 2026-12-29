@@ -130,13 +130,18 @@ public sealed class AiStoredSession
 /// 一段会话一行 chat_sessions，会话里的图片按 BLOB 存 chat_images。
 /// 单条 upsert / 事务删除，写到一半断电由 SQLite 事务保证不会留下半截记录。
 /// </summary>
-public static class AiChatStore
+public static partial class AiChatStore
 {
+    [JsonSerializable(typeof(AiStoredSession))]
+    [JsonSerializable(typeof(List<AiStoredMessage>))]
+    private sealed partial class AiChatJsonContext : JsonSerializerContext;
+
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = false,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = AiChatJsonContext.Default,
     };
 
     /// <summary>存档 JSON 的读写：与回归测试共用同一套序列化选项。</summary>

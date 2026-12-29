@@ -38,7 +38,7 @@ namespace MiHomeHub.Services;
 /// 再决定是否重新下载，产品图更新时能自动换新。
 /// 磁盘保留接口原图；内存按 UI 所需尺寸解码，不做裁切或抠图，最长边不超过 192px。
 /// </summary>
-public static class MijiaIconService
+public static partial class MijiaIconService
 {
     private const string ProductApi = "https://home.mi.com/cgi-op/api/v1/baike/v2/product?model=";
 
@@ -454,6 +454,9 @@ public static class MijiaIconService
         return Convert.ToHexString(sha)[..16] + "_" + safe + ".bin";
     }
 
+    [System.Text.Json.Serialization.JsonSerializable(typeof(IndexRoot))]
+    private sealed partial class MijiaIconJsonContext : System.Text.Json.Serialization.JsonSerializerContext;
+
     private static IndexRoot LoadIndex()
     {
         lock (IndexLock)
@@ -462,7 +465,7 @@ public static class MijiaIconService
             try
             {
                 if (File.Exists(IndexPath))
-                    _index = JsonSerializer.Deserialize<IndexRoot>(File.ReadAllText(IndexPath)) ?? new IndexRoot();
+                    _index = JsonSerializer.Deserialize(File.ReadAllText(IndexPath), MijiaIconJsonContext.Default.IndexRoot) ?? new IndexRoot();
                 else
                     _index = new IndexRoot();
             }
@@ -480,7 +483,7 @@ public static class MijiaIconService
         {
             try
             {
-                JsonFile.WriteAllText(IndexPath, JsonSerializer.Serialize(_index ?? new IndexRoot()));
+                JsonFile.WriteAllText(IndexPath, JsonSerializer.Serialize(_index ?? new IndexRoot(), MijiaIconJsonContext.Default.IndexRoot));
             }
             catch
             {

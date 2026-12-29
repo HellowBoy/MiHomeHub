@@ -73,7 +73,7 @@ internal sealed record MinaSongInfo(
 /// - 设备映射用 Mina device_list 的 miotDID，和米家 did 对齐；
 /// - 轮询节流交给调用方，这里只做单次请求与容错。
 /// </summary>
-public sealed class MinaClient : IDisposable
+public sealed partial class MinaClient : IDisposable
 {
     private const string BaseUrl = "https://api2.mina.mi.com";
     private const string ServiceLoginUrl =
@@ -1201,6 +1201,10 @@ public sealed class MinaClient : IDisposable
 
     // ===== 令牌缓存 =====
 
+    [System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented = true)]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(MinaToken))]
+    private sealed partial class MinaTokenJsonContext : System.Text.Json.Serialization.JsonSerializerContext;
+
     private MinaToken? LoadToken()
     {
         try
@@ -1210,7 +1214,7 @@ public sealed class MinaClient : IDisposable
             var json = DpapiStore.IsProtected(text) ? DpapiStore.Unprotect(text) : text;
             if (json is null) return null;
 
-            var token = JsonSerializer.Deserialize<MinaToken>(json);
+            var token = JsonSerializer.Deserialize(json, MinaTokenJsonContext.Default.MinaToken);
             if (token is null || string.IsNullOrEmpty(token.ServiceToken)) return null;
             if (!string.Equals(token.UserId, _auth.Auth.UserId, StringComparison.Ordinal)) return null;
             if (token.ExpireTime > 0 &&
@@ -1229,7 +1233,7 @@ public sealed class MinaClient : IDisposable
         if (!MijiaAuth.PersistToDisk) return;
         try
         {
-            var json = JsonSerializer.Serialize(token, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(token, MinaTokenJsonContext.Default.MinaToken);
             var protectedText = DpapiStore.Protect(json);
             if (string.IsNullOrEmpty(protectedText)) return;
             JsonFile.WriteAllText(TokenPath, protectedText);

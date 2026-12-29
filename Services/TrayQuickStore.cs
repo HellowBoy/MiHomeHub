@@ -23,16 +23,15 @@ public sealed class TrayQuickGroup
 /// 只存标识的顺序（设备是卡片标识 did / did#siid，场景是 scene_id）与分组归属，实例每次按标识从主列表里认，
 /// 切家庭 / 刷新后不会把已经不在的设备或场景留在卡上。
 /// </summary>
-public static class TrayQuickStore
+public static partial class TrayQuickStore
 {
     private static readonly string Dir = AppPaths.ConfigDir;
     private static readonly string FilePath = Path.Combine(Dir, "tray-quick.json");
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        PropertyNameCaseInsensitive = true,
-    };
+    [JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(Payload))]
+    [JsonSerializable(typeof(List<string>))]
+    private sealed partial class TrayQuickJsonContext : JsonSerializerContext;
 
     /// <summary>落盘形状：设备 / 场景各一条有序标识清单，另带分组清单与各自的归属表。</summary>
     public sealed class Payload
@@ -61,11 +60,11 @@ public static class TrayQuickStore
             // 老版本只存设备、而且是裸数组：按设备清单读回来，场景与分组从空开始
             if (text.TrimStart().StartsWith("["))
             {
-                var legacy = JsonSerializer.Deserialize<List<string>>(text, Options) ?? new List<string>();
+                var legacy = JsonSerializer.Deserialize(text, TrayQuickJsonContext.Default.ListString) ?? new List<string>();
                 return new Payload { Devices = legacy };
             }
 
-            var payload = JsonSerializer.Deserialize<Payload>(text, Options) ?? new Payload();
+            var payload = JsonSerializer.Deserialize(text, TrayQuickJsonContext.Default.Payload) ?? new Payload();
             payload.Devices ??= new List<string>();
             payload.Scenes ??= new List<string>();
             payload.Groups ??= new List<TrayQuickGroup>();
@@ -95,7 +94,7 @@ public static class TrayQuickStore
                 DeviceGroups = new Dictionary<string, string>(deviceGroups),
                 SceneGroups = new Dictionary<string, string>(sceneGroups),
             };
-            var json = JsonSerializer.Serialize(payload, Options);
+            var json = JsonSerializer.Serialize(payload, TrayQuickJsonContext.Default.Payload);
             // 写盘出 UI 线程：勾选只改内存，落盘不卡界面
             _ = Task.Run(() =>
             {
