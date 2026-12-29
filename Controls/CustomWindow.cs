@@ -1577,6 +1577,13 @@ public class CustomWindow : Window
     /// WM_WINDOWPOSCHANGING：在放行主窗之前，按「即将生效」的外框把影子窗搬到同位。
     /// 这样两者在同一条消息里完成几何更新，DWM 同一帧合成，不会出现肉眼可见的一帧错位。
     /// </summary>
+    private bool _cachedNcValid;
+    private int _cachedNcLeft;
+    private int _cachedNcTop;
+    private int _cachedNcWDelta;
+    private int _cachedNcHDelta;
+    private int _cachedShadowMarginPx;
+
     private void FollowShadow(nint lParam)
     {
         if (!UseShadowHost || _shadowHwnd == nint.Zero || _shadowWindow is null
@@ -1605,18 +1612,28 @@ public class CustomWindow : Window
         }
         if (cx <= 0 || cy <= 0) return;
 
-        // 从当前主窗实测四边非客户区，避免按系统 DPI 估算跨屏后的缩放边。
-        var origin = new DesktopNative.POINT();
-        if (!DesktopNative.GetWindowRect(_hwnd, out var outer)
-            || !DesktopNative.GetClientRect(_hwnd, out var client)
-            || !DesktopNative.ClientToScreen(_hwnd, ref origin)) return;
-        var cardX = x + (origin.X - outer.Left);
-        var cardY = y + (origin.Y - outer.Top);
-        var cardW = cx - (outer.Right - outer.Left) + (client.Right - client.Left);
-        var cardH = cy - (outer.Bottom - outer.Top) + (client.Bottom - client.Top);
+        // 纯拖动（未缩放）时非客户区边宽与阴影留白不变，直接复用缓存，跳过每像素多次 GetWindowRect/ClientToScreen。
+        if (!_inSizeMove || _sizeMoveIsResize || !_cachedNcValid)
+        {
+            var origin = new DesktopNative.POINT();
+            if (!DesktopNative.GetWindowRect(_hwnd, out var outer)
+                || !DesktopNative.GetClientRect(_hwnd, out var client)
+                || !DesktopNative.ClientToScreen(_hwnd, ref origin)) return;
+            _cachedNcLeft = origin.X - outer.Left;
+            _cachedNcTop = origin.Y - outer.Top;
+            _cachedNcWDelta = (client.Right - client.Left) - (outer.Right - outer.Left);
+            _cachedNcHDelta = (client.Bottom - client.Top) - (outer.Bottom - outer.Top);
+            _cachedShadowMarginPx = (int)Math.Round(ShadowMargin * DpiScale(_hwnd));
+            _cachedNcValid = true;
+        }
+
+        var cardX = x + _cachedNcLeft;
+        var cardY = y + _cachedNcTop;
+        var cardW = cx + _cachedNcWDelta;
+        var cardH = cy + _cachedNcHDelta;
         if (cardW <= 0 || cardH <= 0) return;
 
-        var m = (int)Math.Round(ShadowMargin * DpiScale(_hwnd));
+        var m = _cachedShadowMarginPx;
         var sx = cardX - m;
         var sy = cardY - m;
         var sw = cardW + m * 2;

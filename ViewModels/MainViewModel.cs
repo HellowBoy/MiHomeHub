@@ -4960,6 +4960,57 @@ HomeWatchTick();
             return;
         }
 
+        // 若已有分组，优先按房间名原位差量同步（避免 10→11 组或新增 2 台设备时整批 Clear 重建所有卡片）
+        if (HomeGroups.Count > 0)
+        {
+            _homeGroupQueue.Clear();
+            StopHomeGroupPump();
+
+            var byName = new Dictionary<string, DeviceGroup>(HomeGroups.Count, StringComparer.Ordinal);
+            foreach (var existing in HomeGroups) byName[existing.Name] = existing;
+
+            var desiredNames = new HashSet<string>(groups.Count, StringComparer.Ordinal);
+            foreach (var g in groups) desiredNames.Add(g.Name);
+
+            for (var i = HomeGroups.Count - 1; i >= 0; i--)
+            {
+                if (!desiredNames.Contains(HomeGroups[i].Name))
+                    HomeGroups.RemoveAt(i);
+            }
+
+            for (var i = 0; i < groups.Count; i++)
+            {
+                var desired = groups[i];
+                if (byName.TryGetValue(desired.Name, out var existing)
+                    && existing.Total == desired.Total
+                    && existing.IsExpanded == desired.IsExpanded
+                    && existing.LightOnCount == desired.LightOnCount
+                    && existing.LightTotalCount == desired.LightTotalCount
+                    && Equals(existing.CustomIcon, desired.CustomIcon))
+                {
+                    var oldCount = existing.Items.Count;
+                    SyncDeviceCollection(existing.Items, desired.Items);
+                    if (existing.Items.Count != oldCount)
+                        existing.NotifyDeviceCountChanged();
+
+                    var curIdx = HomeGroups.IndexOf(existing);
+                    if (curIdx >= 0 && curIdx != i)
+                        HomeGroups.Move(curIdx, i);
+                }
+                else
+                {
+                    if (byName.TryGetValue(desired.Name, out var stale))
+                    {
+                        var staleIdx = HomeGroups.IndexOf(stale);
+                        if (staleIdx >= 0) HomeGroups.RemoveAt(staleIdx);
+                    }
+                    if (i <= HomeGroups.Count) HomeGroups.Insert(i, desired);
+                    else HomeGroups.Add(desired);
+                }
+            }
+            return;
+        }
+
         _homeGroupQueue.Clear();
         HomeGroups.Clear();
         foreach (var g in groups) _homeGroupQueue.Enqueue(g);
