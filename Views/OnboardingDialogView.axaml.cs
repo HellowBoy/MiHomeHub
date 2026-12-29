@@ -225,9 +225,10 @@ public partial class OnboardingDialogView : UserControl
             Canvas.SetTop(OuterPulseRing, ry - 4);
 
             // 自动选择说明卡与手指指针方向
-            const double fingerSize = 38;
+            const double fingerW = 44;
+            const double fingerH = 48;
             const double fingerGap = 8;
-            const double cardGap = 58;
+            const double cardGap = 64;
             const double margin = 16;
             double cx, cy;
 
@@ -237,7 +238,7 @@ public partial class OnboardingDialogView : UserControl
                 // 手指放在按钮右侧，朝左指（旋转 -90°）
                 _fingerHorizontal = true;
                 _fingerBaseLeft = rx + rw + fingerGap;
-                _fingerBaseTop = ry + (rh - fingerSize) / 2;
+                _fingerBaseTop = ry + (rh - fingerH) / 2;
                 FingerPointer.RenderTransform = new RotateTransform(-90);
                 FingerPointer.IsVisible = true;
 
@@ -248,7 +249,7 @@ public partial class OnboardingDialogView : UserControl
             {
                 // 手指放在按钮正下方，朝上指（0°）
                 _fingerHorizontal = false;
-                _fingerBaseLeft = Math.Clamp(rx + (rw - fingerSize) / 2, margin, Math.Max(margin, w - fingerSize - margin));
+                _fingerBaseLeft = Math.Clamp(rx + (rw - fingerW) / 2, margin, Math.Max(margin, w - fingerW - margin));
                 _fingerBaseTop = ry + rh + fingerGap;
                 FingerPointer.RenderTransform = null;
                 FingerPointer.IsVisible = true;
@@ -260,8 +261,8 @@ public partial class OnboardingDialogView : UserControl
             {
                 // 手指放在按钮正上方，朝下指（180°）
                 _fingerHorizontal = false;
-                _fingerBaseLeft = Math.Clamp(rx + (rw - fingerSize) / 2, margin, Math.Max(margin, w - fingerSize - margin));
-                _fingerBaseTop = ry - fingerSize - fingerGap;
+                _fingerBaseLeft = Math.Clamp(rx + (rw - fingerW) / 2, margin, Math.Max(margin, w - fingerW - margin));
+                _fingerBaseTop = ry - fingerH - fingerGap;
                 FingerPointer.RenderTransform = new RotateTransform(180);
                 FingerPointer.IsVisible = true;
 
