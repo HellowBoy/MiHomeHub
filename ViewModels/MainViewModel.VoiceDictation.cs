@@ -87,62 +87,6 @@ public partial class MainViewModel
     private bool _voiceStopPending;
     private bool _autoSendVoiceOnComplete;
 
-    /// <summary>标题栏「小爱同学」长按：校验语音与设备是否就绪，就绪则开始监听并在松开识别完成后自动发送。</summary>
-    public bool BeginTitleBarVoiceHold()
-    {
-        if (!DeveloperEntriesVisible)
-        {
-            ShowVoiceToast("请先开启开发模式并配置语音识别", isError: true);
-            return false;
-        }
-        if (!SpeechConfigStore.IsConfigured)
-        {
-            ShowVoiceToast("请先配置语音识别 Token", isError: true);
-            return false;
-        }
-        if (VoiceSpeaker is not { } d)
-        {
-            ShowVoiceToast("未选择支持小爱的音箱", isError: true);
-            return false;
-        }
-        if (!d.IsOnline)
-        {
-            ShowVoiceToast($"{d.Name} 当前离线", isError: true);
-            return false;
-        }
-        if (!OperatingSystem.IsWindows())
-        {
-            ShowVoiceToast("语音输入仅支持 Windows", isError: true);
-            return false;
-        }
-
-        if (_voiceDictation is not null)
-        {
-            OnPropertyChanged(nameof(VoiceHoldSubtitle));
-            return true;
-        }
-        VoiceText = "";
-        OnPropertyChanged(nameof(VoiceHoldSubtitle));
-        _ = StartVoiceDictationCoreAsync(autoSend: true);
-        return true;
-    }
-
-    /// <summary>标题栏 / 悬浮圆环长按松开：保留 280ms 尾音缓冲后结束监听，识别完自动发送给当前选中音箱。</summary>
-    public void EndTitleBarVoiceHold()
-    {
-        var session = _voiceDictation;
-        if (session is null) return;
-        _ = Dispatcher.UIThread.InvokeAsync(async () =>
-        {
-            await Task.Delay(280);
-            if (ReferenceEquals(_voiceDictation, session))
-                await StopVoiceDictationAsync();
-        });
-    }
-
-    /// <summary>拖动悬浮圆环时取消误触发的语音监听，不发送任何指令。</summary>
-    public void CancelTitleBarVoiceHold() => AbortVoiceDictation();
-
     /// <summary>悬浮圆环长按开始收音：不自动发送，由松手时的斜十字滑动区域决定（上滑 AI / 下滑小爱 / 左右或原地取消）。</summary>
     public bool BeginFloatingVoiceHold()
     {
@@ -173,13 +117,9 @@ public partial class MainViewModel
         }
 
         if (_voiceDictation is not null)
-        {
-            OnPropertyChanged(nameof(VoiceHoldSubtitle));
             return true;
-        }
         VoiceText = "";
         _voiceFromFloatingRing = true;
-        OnPropertyChanged(nameof(VoiceHoldSubtitle));
         _ = StartVoiceDictationCoreAsync(autoSend: false, playBeep: false);
         return true;
     }

@@ -13,6 +13,12 @@
 | Avalonia.Svg.Skia | 11.3.0 | SVG 图标渲染 | MIT |
 | CommunityToolkit.Mvvm | 8.4.0 | MVVM / RelayCommand | MIT |
 | QRCoder | 1.6.0 | 登录二维码生成 | MIT |
+| BouncyCastle.Cryptography | 2.7.0 | 加密与签名 | MIT |
+| Microsoft.Data.Sqlite | 10.0.16 | AI 本地数据库（`ai.db`） | MIT |
+| NAudio | 2.2.1 | Windows 音频采集与播放 | MIT |
+| Vortice.Direct3D11 / Vortice.MediaFoundation | 3.8.3 | Windows 硬件视频解码（仅 Windows） | MIT |
+| Microsoft.Web.WebView2 | 1.0.3179.45 | 3D Home 网页宿主（仅 Windows） | BSD-3-Clause |
+| org.k2fsa.sherpa.onnx | 2.0.4 | 本地离线语音识别运行时（可选模型按需下载） | Apache-2.0 |
 
 参考链接：
 
@@ -20,6 +26,7 @@
 - Avalonia.Svg.Skia：https://github.com/wieslawsoltes/Svg.Skia
 - CommunityToolkit.Mvvm：https://github.com/CommunityToolkit/dotnet
 - QRCoder：https://github.com/codebude/QRCoder
+- Sherpa-ONNX：https://github.com/k2-fsa/sherpa-onnx（Apache-2.0，可选下载的 Paraformer / SenseVoice 模型版权与许可归各自上游仓库）
 
 ## 传递依赖（随上述组件引入）
 

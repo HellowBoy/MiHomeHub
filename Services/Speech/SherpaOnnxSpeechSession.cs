@@ -24,6 +24,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
     private static int _active;
 
     private static readonly object CacheLock = new();
+    private static readonly object OfflineDecodeLock = new();
     private static OnlineRecognizer? _cachedOnline;
     private static string _cachedOnlineDir = "";
     private static OfflineRecognizer? _cachedOffline;
@@ -239,11 +240,31 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
 
     private static string DecodeOffline(string modelDir, float[] samples)
     {
-        var recognizer = EnsureOfflineRecognizer(modelDir);
-        using var stream = recognizer.CreateStream();
-        stream.AcceptWaveform(SampleRate, samples);
-        recognizer.Decode(stream);
-        return (stream.Result?.Text ?? "").Trim();
+        lock (OfflineDecodeLock)
+        {
+            var recognizer = EnsureOfflineRecognizer(modelDir);
+            using var stream = recognizer.CreateStream();
+            stream.AcceptWaveform(SampleRate, samples);
+            recognizer.Decode(stream);
+            return (stream.Result?.Text ?? "").Trim();
+        }
+    }
+
+    private static string? TryDecodeOfflinePreview(string modelDir, float[] samples)
+    {
+        if (!Monitor.TryEnter(OfflineDecodeLock)) return null;
+        try
+        {
+            var recognizer = EnsureOfflineRecognizer(modelDir);
+            using var stream = recognizer.CreateStream();
+            stream.AcceptWaveform(SampleRate, samples);
+            recognizer.Decode(stream);
+            return (stream.Result?.Text ?? "").Trim();
+        }
+        finally
+        {
+            Monitor.Exit(OfflineDecodeLock);
+        }
     }
 
     private async Task OfflinePreviewLoopAsync(string modelDir, CancellationToken ct)
@@ -274,7 +295,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             if (ct.IsCancellationRequested || _stopping || _aborted) break;
             try
             {
-                var text = DecodeOffline(modelDir, snapshot);
+                var text = TryDecodeOfflinePreview(modelDir, snapshot);
+                if (text is null) continue;
                 if (!ct.IsCancellationRequested && !_stopping && !_aborted
                     && text.Length > 0 && !string.Equals(text, _lastPartial, StringComparison.Ordinal))
                 {

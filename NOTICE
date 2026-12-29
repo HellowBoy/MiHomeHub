@@ -47,3 +47,13 @@ Copyright (C) 2026 Feiyu
   为非电池摄像头增加观看期挂接、关闭后 `45s` 倒计时的本地 P2P 保活消费者。
 - 稳定性修复：修复 `OptionPicker`、`CardDragSort`、`DesktopAcVm`、`MainViewModel.Drawer`
   中确认存在的 4 处空引用风险，并同步更新 `CustomerAccountTests`。
+
+2026-12-30：继续补充以下本地修改（均保留原作者版权声明并依 **GPL-3.0-only** 提供）：
+
+- 桌面小爱悬浮圆环与多状态语音气泡：支持斜十字四象限滑动（上滑 AI 管家 / 下滑小爱 /
+  左右取消）、双击按住拖动、贴边缩小与置顶保持、三点等待动画及多状态配色反馈。
+- 本软件界面控制工具集与本地 HTTP MCP 服务：新增 `AiHomeTools.App.cs`、`FloatingAiCommandRouter.cs`
+  与 `Services/Mcp/*`（默认关闭，仅监听 `127.0.0.1` 并强制 Bearer Token 鉴权）。
+- 本地离线语音识别运行时：引入 `org.k2fsa.sherpa.onnx`（Apache-2.0，见 `THIRD-PARTY-NOTICES.md`），
+  提供 Paraformer 流式与 SenseVoice 模型按需下载，并保留原有豆包流式 2.0。
+- 稳定性修复：修复 AI 会话中断后残留 `tool_calls` 导致的 HTTP 400 错误，并补充离线预览解码互斥锁。
