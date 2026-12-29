@@ -115,9 +115,7 @@ public partial class MainWindow : SurfaceWindow
 
         // 点击搜索胶囊以外的任意位置 → 收起搜索
         AddHandler(PointerPressedEvent, OnGlobalPointerPressed, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, OnXiaoAiHoldPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(PointerReleasedEvent, OnXiaoAiHoldPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(PointerCaptureLostEvent, OnXiaoAiHoldCaptureLost, RoutingStrategies.Tunnel, handledEventsToo: true);
+        // 标题栏「小爱同学」仅保留点击打开面板；按住说话已统一由桌面悬浮圆环承担。
 
         // 点击小爱/音乐浮层与唤出胶囊以外的空白区域 → 收起浮层
         AddHandler(PointerPressedEvent, OnOverlayOutsidePressed, RoutingStrategies.Tunnel);
@@ -1534,79 +1532,6 @@ public partial class MainWindow : SurfaceWindow
     private bool _searchOpen;
 
     // 事件从窗口往下隧穿，子控件把点击标为已处理也照样收到
-    private DispatcherTimer? _xiaoAiHoldTimer;
-    private bool _xiaoAiHoldPending;
-    private bool _xiaoAiHoldTriggered;
-    private bool _xiaoAiHoldStartedListening;
-
-    private void OnXiaoAiHoldPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        if (!IsWithin(e.Source as Visual, XiaoAiBtn)) return;
-
-        CancelXiaoAiHoldTimer();
-        _xiaoAiHoldPending = true;
-        _xiaoAiHoldTriggered = false;
-        _xiaoAiHoldStartedListening = false;
-
-        // 160ms 长按即进入聆听（原 220ms 叠加音频驱动启动容易吞掉开头一两个字）
-        _xiaoAiHoldTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
-        _xiaoAiHoldTimer.Tick += (_, _) =>
-        {
-            CancelXiaoAiHoldTimer();
-            if (!_xiaoAiHoldPending) return;
-            _xiaoAiHoldTriggered = true;
-            if (DataContext is MainViewModel vm)
-            {
-                vm.SuppressNextVoiceToggle();
-                _xiaoAiHoldStartedListening = vm.BeginTitleBarVoiceHold();
-            }
-        };
-        _xiaoAiHoldTimer.Start();
-    }
-
-    private void OnXiaoAiHoldPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (!_xiaoAiHoldPending && !_xiaoAiHoldTriggered) return;
-
-        CancelXiaoAiHoldTimer();
-        var triggered = _xiaoAiHoldTriggered;
-        var started = _xiaoAiHoldStartedListening;
-        _xiaoAiHoldPending = false;
-        _xiaoAiHoldTriggered = false;
-        _xiaoAiHoldStartedListening = false;
-
-        if (!triggered) return;
-
-        e.Handled = true;
-        if (DataContext is MainViewModel vm)
-        {
-            vm.SuppressNextVoiceToggle();
-            if (started) vm.EndTitleBarVoiceHold();
-        }
-    }
-
-    private void OnXiaoAiHoldCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        if (!_xiaoAiHoldPending && !_xiaoAiHoldTriggered) return;
-
-        CancelXiaoAiHoldTimer();
-        var started = _xiaoAiHoldStartedListening;
-        _xiaoAiHoldPending = false;
-        _xiaoAiHoldTriggered = false;
-        _xiaoAiHoldStartedListening = false;
-
-        if (started && DataContext is MainViewModel vm)
-            vm.EndTitleBarVoiceHold();
-    }
-
-    private void CancelXiaoAiHoldTimer()
-    {
-        if (_xiaoAiHoldTimer is null) return;
-        _xiaoAiHoldTimer.Stop();
-        _xiaoAiHoldTimer = null;
-    }
-
     private void OnGlobalPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!_searchOpen || SearchBox.IsPointerOver) return;
