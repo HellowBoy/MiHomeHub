@@ -94,7 +94,8 @@ public sealed class AiMessageText : StackPanel
         if (_foregroundKey != foregroundKey)
         {
             _foregroundKey = foregroundKey;
-            _block.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(ForegroundResourceKey));
+            if (!string.IsNullOrEmpty(foregroundKey))
+                _block.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable(foregroundKey));
         }
 
         var raw = Text ?? "";

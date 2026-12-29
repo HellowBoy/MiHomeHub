@@ -63,7 +63,7 @@ public sealed class CameraTalkSession : IDisposable
     private MacAudioInput? _macIn;
     private Task? _upload;
     private uint _wireCodec = CodecPCMA;
-    private OpusEncoder _opusEncoder;
+    private OpusEncoder? _opusEncoder;
     private int _stopped;
     private int _failed;
     private int _gotAudio;
@@ -479,7 +479,8 @@ public sealed class CameraTalkSession : IDisposable
                 var pcm = new short[OpusFrameBytes / 2];
                 Buffer.BlockCopy(chunk, 0, pcm, 0, chunk.Length);
                 var packet = new byte[4000];
-                var n = _opusEncoder.Encode(pcm, 0, OpusSamples, packet, 0, packet.Length);
+                if (_opusEncoder is null) return;
+        var n = _opusEncoder.Encode(pcm, 0, OpusSamples, packet, 0, packet.Length);
                 if (n <= 0) continue;
 
                 // 帧格式：[uint16 小端长度][Opus 包]

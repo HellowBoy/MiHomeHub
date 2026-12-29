@@ -178,9 +178,11 @@ public partial class DesktopAppearanceVm : ObservableObject
     /// <summary>别处（设置页 / 桌面组件外观窗）改了卡片阴影，本 VM 的开关跟着回填。</summary>
     private void OnCardShadowScopeChanged(bool on)
     {
-        if (_cardShadow == on) return;
-        _cardShadow = on;
-        OnPropertyChanged(nameof(CardShadow));
+        if (CardShadow == on) return;
+        var prev = _loading;
+        _loading = true;
+        try { CardShadow = on; }
+        finally { _loading = prev; }
     }
 
     partial void OnCardShadowChanged(bool value)
@@ -203,10 +205,8 @@ public partial class DesktopAppearanceVm : ObservableObject
             ColorHex = look.BgColor;
             FollowTextTheme = string.IsNullOrWhiteSpace(look.TextColor);
             TextColorHex = look.TextColor;
-            _cardShadow = AppSettingsStore.CardShadow;
-            OnPropertyChanged(nameof(CardShadow));
-            _desktopDetailMode = AppSettingsStore.DesktopCardDetailsAlways ? "always" : "hover";
-            OnPropertyChanged(nameof(DesktopDetailMode));
+            CardShadow = AppSettingsStore.CardShadow;
+            DesktopDetailMode = AppSettingsStore.DesktopCardDetailsAlways ? "always" : "hover";
             OnPropertyChanged(nameof(OpacityText));
             OnPropertyChanged(nameof(IsCustom));
             OnPropertyChanged(nameof(IsCustomText));

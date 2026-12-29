@@ -460,7 +460,7 @@ public partial class MainViewModel
             {
                 var sourceKey = HaierAppSourceIndex switch { 1 => "app", 2 => "oauth", _ => "wxapp" };
                 result = await ThirdPartyHub.Instance.AuthorizeHaierTokenAsync(
-                    HaierTokenClientId, HaierRefreshToken, sourceKey, CancellationToken.None);
+                    HaierTokenClientId ?? "", HaierRefreshToken ?? "", sourceKey, CancellationToken.None);
             }
             else
             {

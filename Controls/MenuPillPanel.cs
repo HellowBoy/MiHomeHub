@@ -95,7 +95,8 @@ public class MenuPillPanel : Panel
     public void Reset()
     {
         _placed = false;
-        if ((_pill ??= FindPill()) is not null) _pill.Opacity = 0;
+        var pill = _pill ??= FindPill();
+        if (pill is not null) pill.Opacity = 0;
     }
 
     private void Track(Visual? source)
