@@ -74,19 +74,23 @@ public partial class XiaoAiFloatWindow : Window
             y = work.Bottom - h - margin;
         }
 
-        Position = ClampToWorkArea(x, y, w, h);
+        Position = ClampCenterToWorkArea(x, y, w, h, scale);
     }
 
-    private PixelPoint ClampToWorkArea(int x, int y, int w, int h)
+    private PixelPoint ClampCenterToWorkArea(int x, int y, int w, int h, double scale)
     {
-        var screen = Screens.ScreenFromPoint(new PixelPoint(x + w / 2, y + h / 2))
+        var cx = x + w / 2;
+        var cy = y + h / 2;
+        var screen = Screens.ScreenFromPoint(new PixelPoint(cx, cy))
                      ?? Screens.ScreenFromWindow(this)
                      ?? Screens.Primary;
         if (screen is null) return new PixelPoint(x, y);
         var wa = screen.WorkingArea;
-        var clampedX = Math.Clamp(x, wa.X, Math.Max(wa.X, wa.Right - w));
-        var clampedY = Math.Clamp(y, wa.Y, Math.Max(wa.Y, wa.Bottom - h));
-        return new PixelPoint(clampedX, clampedY);
+        // 只钳制圆环中心不跑出屏幕（保留至少 16dp 可抓取），允许透明边距贴到/略越过屏幕边缘，绝不回弹
+        var pad = (int)Math.Round(16 * scale);
+        var clampedCx = Math.Clamp(cx, wa.X + pad, Math.Max(wa.X + pad, wa.Right - pad));
+        var clampedCy = Math.Clamp(cy, wa.Y + pad, Math.Max(wa.Y + pad, wa.Bottom - pad));
+        return new PixelPoint(clampedCx - w / 2, clampedCy - h / 2);
     }
 
     private void UpdateDockedState()
@@ -204,7 +208,7 @@ public partial class XiaoAiFloatWindow : Window
             var scale = screen is null || screen.Scaling <= 0 ? 1.0 : screen.Scaling;
             var w = Math.Max(80, (int)Math.Ceiling(win.Width * scale));
             var h = Math.Max(80, (int)Math.Ceiling(win.Height * scale));
-            var clamped = ClampToWorkArea(win.Position.X, win.Position.Y, w, h);
+            var clamped = ClampCenterToWorkArea(win.Position.X, win.Position.Y, w, h, scale);
             if (clamped != win.Position) win.Position = clamped;
 
             AppSettingsStore.SetFloatingXiaoAiPosition(win.Position.X, win.Position.Y);
