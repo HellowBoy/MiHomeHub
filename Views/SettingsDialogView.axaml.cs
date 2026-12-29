@@ -481,6 +481,39 @@ public partial class SettingsDialogView : UserControl
     }
 
     /// <summary>快捷目录的 Tag 对应的实际路径。</summary>
+    private async void OnCopyMcpEndpoint(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null) return;
+        try
+        {
+            await clipboard.SetTextAsync(vm.McpEndpointUrl);
+            if (sender is Button btn) FlashCopyLabel(btn, "已复制");
+        }
+        catch { }
+    }
+
+    private async void OnCopyMcpConfig(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null) return;
+        try
+        {
+            await clipboard.SetTextAsync(vm.BuildMcpClientConfigJson());
+            if (sender is Button btn) FlashCopyLabel(btn, "已复制配置");
+        }
+        catch { }
+    }
+
+    private static void FlashCopyLabel(Button btn, string tempText)
+    {
+        var old = btn.Content;
+        btn.Content = tempText;
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => btn.Content = old, TimeSpan.FromSeconds(1.6));
+    }
+
     private static string ResolveAppDir(string key) => key switch
     {
         "data" => AppPaths.DataDir,

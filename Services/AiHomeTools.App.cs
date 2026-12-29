@@ -34,7 +34,7 @@ public static partial class AiHomeTools
         "app_set_voice_toast_duration",
     };
 
-    private static bool IsAppTool(string name) => AppToolNames.Contains(name);
+    internal static bool IsAppTool(string name) => AppToolNames.Contains(name);
 
     /// <summary>直接操作 MiHomeHub 本软件界面的低风险工具集：状态查询、切主题、开设置、切页面/房间、开关悬浮球与桌面组件、面板/设备详情、刷新、通知时长。</summary>
     private static readonly AiToolSpec[] AppToolSpecs =

@@ -2269,6 +2269,63 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             </Grid>
                         </StackPanel>
                     </Border>
+
+                    <!-- 本地 HTTP MCP 服务：默认关闭，供 Cursor / Cherry Studio / Antigravity 等外部 AI 接入 -->
+                    <Border Classes="Card">
+                        <StackPanel Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="本地 MCP 服务" FontSize="14.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="仅监听 127.0.0.1 并校验 Bearer Token，不影响内置 AI 小爱管家" FontSize="12"
+                                               Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
+                                              OnContent="" OffContent=""
+                                              IsChecked="{Binding McpEnabled, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="监听端口" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                    <NumericUpDown Width="132" Minimum="1024" Maximum="65535" Increment="1"
+                                                   FormatString="0" Value="{Binding McpPort, Mode=TwoWay}" />
+                                    <TextBlock Text="{Binding McpEndpointUrl}" FontSize="12"
+                                               Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="访问令牌" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBox Text="{Binding McpToken}" IsReadOnly="True" PasswordChar="•" FontSize="12.5" />
+                                    <Button Grid.Column="1" Classes="BtnGhost" Height="32" Padding="12,0"
+                                            Content="重置密钥" Command="{Binding RegenerateMcpTokenCommand}" />
+                                </Grid>
+                            </Grid>
+
+                            <StackPanel Spacing="8">
+                                <CheckBox Content="允许外部 AI 操作本软件界面（主题、设置、监控大屏等）"
+                                          IsChecked="{Binding McpAllowAppControl, Mode=TwoWay}" FontSize="12.5" />
+                                <CheckBox Content="允许外部 AI 控制设备与场景（开启后直接执行，不弹确认卡）"
+                                          IsChecked="{Binding McpAllowWrite, Mode=TwoWay}" FontSize="12.5" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                             Fill="{DynamicResource GreenBrush}"
+                                             IsVisible="{Binding McpIsRunning}" />
+                                    <TextBlock Text="{Binding McpStatusText}" FontSize="12"
+                                               Foreground="{DynamicResource Text3Brush}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="BtnGhost" Height="32" Padding="12,0"
+                                        Content="复制地址" Click="OnCopyMcpEndpoint" />
+                                <Button Grid.Column="2" Classes="BtnPrimary" Height="32" Padding="14,0"
+                                        Content="复制客户端配置" Click="OnCopyMcpConfig" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </StackPanel>
 

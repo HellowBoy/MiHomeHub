@@ -160,6 +160,7 @@ public partial class MainWindow : SurfaceWindow
                 vm.FloatingXiaoAiChanged -= SyncFloatingXiaoAiWindow;
                 vm.FloatingXiaoAiChanged += SyncFloatingXiaoAiWindow;
                 SyncFloatingXiaoAiWindow(vm.ShowFloatingXiaoAi);
+                vm.SyncMcpServerState();
             }
             // 上次 AI 生成户型中途退出 / 结果还没打开：等窗口站稳后回到编辑器把结果恢复出来
             Dispatcher.UIThread.Post(TryRecoverFloorPlanAiAfterStartup, DispatcherPriority.Background);
@@ -253,6 +254,7 @@ public partial class MainWindow : SurfaceWindow
         StopAutomaticMemoryTrimmers();
         _gpuReleaseTimer?.Stop();
         CloseFloatingXiaoAiWindow();
+        Vm?.StopMcpServer();
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)

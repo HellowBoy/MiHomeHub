@@ -109,6 +109,21 @@ public static class AppSettingsStore
     /// <summary>是否在桌面显示「小爱同学」悬浮按钮（长按说话发送语音指令）。</summary>
     public static bool ShowFloatingXiaoAi { get; private set; } = true;
 
+    /// <summary>本地 HTTP MCP 服务开关（默认关闭，仅监听 127.0.0.1）。</summary>
+    public static bool McpEnabled { get; private set; }
+
+    /// <summary>本地 HTTP MCP 服务端口（1024–65535，默认 18765）。</summary>
+    public static int McpPort { get; private set; } = 18765;
+
+    /// <summary>本地 HTTP MCP 服务 Bearer Token。</summary>
+    public static string McpToken { get; private set; } = "";
+
+    /// <summary>外部 MCP 是否允许调用设备控制与场景写入工具（默认关闭，开启后直接执行）。</summary>
+    public static bool McpAllowWrite { get; private set; }
+
+    /// <summary>外部 MCP 是否允许调用本软件界面控制工具（默认开启）。</summary>
+    public static bool McpAllowAppControl { get; private set; } = true;
+
     /// <summary>桌面「小爱同学」悬浮按钮上次保存的屏幕像素位置（NaN = 使用右下角默认位置）。</summary>
     public static double FloatingXiaoAiLeft { get; private set; } = double.NaN;
     public static double FloatingXiaoAiTop { get; private set; } = double.NaN;
@@ -911,6 +926,16 @@ public static class AppSettingsStore
                 HoverExpandEnabled = he.ValueKind != JsonValueKind.False;
             if (root.TryGetProperty("showFloatingXiaoAi", out var sfx))
                 ShowFloatingXiaoAi = sfx.ValueKind != JsonValueKind.False;
+            if (root.TryGetProperty("mcpEnabled", out var mcpe))
+                McpEnabled = mcpe.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("mcpPort", out var mcpp) && mcpp.ValueKind == JsonValueKind.Number && mcpp.TryGetInt32(out var mcpPortVal))
+                McpPort = Math.Clamp(mcpPortVal, 1024, 65535);
+            if (root.TryGetProperty("mcpToken", out var mcpt) && mcpt.ValueKind == JsonValueKind.String)
+                McpToken = mcpt.GetString()?.Trim() ?? "";
+            if (root.TryGetProperty("mcpAllowWrite", out var mcpw))
+                McpAllowWrite = mcpw.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("mcpAllowAppControl", out var mcpa))
+                McpAllowAppControl = mcpa.ValueKind != JsonValueKind.False;
             if (root.TryGetProperty("floatingXiaoAiLeft", out var fxl) && fxl.ValueKind == JsonValueKind.Number && fxl.TryGetDouble(out var fxlVal))
                 FloatingXiaoAiLeft = fxlVal;
             if (root.TryGetProperty("floatingXiaoAiTop", out var fxt) && fxt.ValueKind == JsonValueKind.Number && fxt.TryGetDouble(out var fxtVal))
@@ -1810,6 +1835,43 @@ public static class AppSettingsStore
         Save();
     }
 
+    public static void SetMcpEnabled(bool on)
+    {
+        if (McpEnabled == on) return;
+        McpEnabled = on;
+        Save();
+    }
+
+    public static void SetMcpPort(int port)
+    {
+        var clamped = Math.Clamp(port, 1024, 65535);
+        if (McpPort == clamped) return;
+        McpPort = clamped;
+        Save();
+    }
+
+    public static void SetMcpToken(string token)
+    {
+        var clean = (token ?? "").Trim();
+        if (string.Equals(McpToken, clean, StringComparison.Ordinal)) return;
+        McpToken = clean;
+        Save();
+    }
+
+    public static void SetMcpAllowWrite(bool on)
+    {
+        if (McpAllowWrite == on) return;
+        McpAllowWrite = on;
+        Save();
+    }
+
+    public static void SetMcpAllowAppControl(bool on)
+    {
+        if (McpAllowAppControl == on) return;
+        McpAllowAppControl = on;
+        Save();
+    }
+
     public static void SetFloatingXiaoAiPosition(double left, double top)
     {
         FloatingXiaoAiLeft = left;
@@ -2666,6 +2728,11 @@ public static class AppSettingsStore
             desktopToggleHotkey = DesktopToggleHotkey,
             hoverExpand = HoverExpandEnabled,
             showFloatingXiaoAi = ShowFloatingXiaoAi,
+            mcpEnabled = McpEnabled,
+            mcpPort = McpPort,
+            mcpToken = McpToken,
+            mcpAllowWrite = McpAllowWrite,
+            mcpAllowAppControl = McpAllowAppControl,
             floatingXiaoAiLeft = double.IsNaN(FloatingXiaoAiLeft) ? (double?)null : FloatingXiaoAiLeft,
             floatingXiaoAiTop = double.IsNaN(FloatingXiaoAiTop) ? (double?)null : FloatingXiaoAiTop,
             desktopCardDetailsAlways = DesktopCardDetailsAlways,
