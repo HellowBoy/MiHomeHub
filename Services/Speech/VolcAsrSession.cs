@@ -418,18 +418,8 @@ public sealed class VolcAsrSession : IDisposable
     {
         IsRunning = false;
         try { _cts?.Cancel(); } catch { /* 已释放 */ }
-        // 若仍有活跃麦克风，放到后台线程异步停止释放，绝不阻塞 UI 线程
         var mic = _mic;
         _mic = null;
-        if (mic is not null)
-        {
-            mic.DataAvailable -= OnMicData;
-            _ = Task.Run(() =>
-            {
-                try { mic.StopRecording(); } catch { /* 已经停了 */ }
-                try { mic.Dispose(); } catch { /* 释放失败不影响收尾 */ }
-            });
-        }
         _audio?.Writer.TryComplete();
         // 不等关闭握手：界面可能就在 UI 线程上收尾，握手会卡住整窗
         try { _ws.Abort(); } catch { /* 已经断了 */ }
@@ -437,6 +427,27 @@ public sealed class VolcAsrSession : IDisposable
         _cts?.Dispose();
         _cts = null;
         _token = CancellationToken.None;
-        Interlocked.Exchange(ref _active, 0);
+
+        if (mic is not null)
+        {
+            mic.DataAvailable -= OnMicData;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    try { mic.StopRecording(); } catch { /* 已经停了 */ }
+                    try { mic.Dispose(); } catch { /* 释放失败不影响收尾 */ }
+                }
+                finally
+                {
+                    // 等旧麦克风完全释放后再归还全局锁，避免快速重按抢设备
+                    Interlocked.Exchange(ref _active, 0);
+                }
+            });
+        }
+        else
+        {
+            Interlocked.Exchange(ref _active, 0);
+        }
     }
 }

@@ -172,7 +172,7 @@ public partial class MainViewModel
         VoiceText = "";
         IsVoiceHoldOverlayOpen = true;
         OnPropertyChanged(nameof(VoiceHoldSubtitle));
-        _ = StartVoiceDictationCoreAsync(autoSend: false);
+        _ = StartVoiceDictationCoreAsync(autoSend: false, playBeep: false);
         return true;
     }
 
@@ -238,11 +238,14 @@ public partial class MainViewModel
         return words;
     }
 
-    private async Task StartVoiceDictationCoreAsync(bool autoSend)
+    private bool _voicePlayBeep = true;
+
+    private async Task StartVoiceDictationCoreAsync(bool autoSend, bool playBeep = true)
     {
         // 语音识别配置在 AI 分栏里，开发模式关闭时不响应任何麦克风入口
         if (!DeveloperEntriesVisible || _voiceDictation is not null) return;
         _autoSendVoiceOnComplete = autoSend;
+        _voicePlayBeep = playBeep;
 
         var session = new VolcAsrSession(SpeechConfigStore.Current, CollectVoiceHotwords());
         session.PartialText += text => Dispatcher.UIThread.Post(() =>
@@ -299,12 +302,12 @@ public partial class MainViewModel
             _voiceStopPending = false;
             ClearListeningState();
             SetVoiceHint("正在收尾…", false);
-            VoiceBeep.PlayStop();
+            if (_voicePlayBeep) VoiceBeep.PlayStop();
             await session.StopAsync();
             return;
         }
 
-        if (!autoSend) VoiceBeep.PlayStart();
+        if (!autoSend && _voicePlayBeep) VoiceBeep.PlayStart();
     }
 
     [RelayCommand]
@@ -323,7 +326,7 @@ public partial class MainViewModel
 
         ClearListeningState();
         SetVoiceHint("正在收尾…", false);
-        VoiceBeep.PlayStop();
+        if (_voicePlayBeep) VoiceBeep.PlayStop();
         await session.StopAsync();
     }
 
