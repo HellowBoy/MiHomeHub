@@ -82,12 +82,18 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// 房间宫格的排序：先按在线状态分组（离线的默认沉到最后），在线的一组里拖过的按记下的卡片顺序排，
-    /// 没记录的（含新加的设备）接在末尾按名称排。顺序只影响显示，不动米家的房间与设备归属。
+    /// 没记录的（含新加的设备）接在末尾按设备类型排（同「按类型排序」），同类型再按名称排。
+    /// 顺序只影响显示，不动米家的房间与设备归属。
     /// </summary>
     private static IEnumerable<MijiaDevice> OrderRoomDevices(IEnumerable<MijiaDevice> src, string room)
     {
         var saved = AppSettingsStore.GetRoomDeviceOrder(room);
-        if (saved.Count == 0) return OrderDevices(src);
+        if (saved.Count == 0)
+            return src
+                .OrderBy(d => d.IsOnline ? 0 : 1)
+                .ThenBy(DeviceTypeRank)
+                .ThenBy(d => StartsLatin(d.CardSortName) ? 0 : 1)
+                .ThenBy(d => d.CardSortName, DeviceNameComparer);
 
         var rank = new Dictionary<string, int>(saved.Count, StringComparer.Ordinal);
         for (var i = 0; i < saved.Count; i++) rank[saved[i]] = i;
@@ -95,6 +101,7 @@ public partial class MainViewModel : ObservableObject
         return src
             .OrderBy(d => d.IsOnline ? 0 : 1)
             .ThenBy(d => rank.TryGetValue(d.CardKey, out var r) ? r : int.MaxValue)
+            .ThenBy(DeviceTypeRank)
             .ThenBy(d => StartsLatin(d.CardSortName) ? 0 : 1)
             .ThenBy(d => d.CardSortName, DeviceNameComparer);
     }
@@ -4792,7 +4799,7 @@ HomeWatchTick();
                 || m.Contains("natgas", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("water", StringComparison.OrdinalIgnoreCase)))
             return 7;                     // 8. 传感器
-        if (d.IsLightLike || string.Equals(d.IconKey, "light", StringComparison.Ordinal)) return 8; // 9. 灯光
+        if (d.IsLightLike || d.IsBoundLightKey || string.Equals(d.IconKey, "light", StringComparison.Ordinal)) return 8; // 9. 灯光（含手动标灯的多键开关）
         if (d.IconKey is "switch" or "socket") return 9;  // 10. 开关、插座 / 电源
         return 5;                                         // 6. 其他设备
     }
