@@ -87,9 +87,21 @@ public partial class MainViewModel
     private bool _voiceStopPending;
     private bool _autoSendVoiceOnComplete;
 
-    /// <summary>悬浮圆环长按开始收音：不自动发送，由松手时的斜十字滑动区域决定（上滑 AI / 下滑小爱 / 左右或原地取消）。</summary>
+    private System.Threading.CancellationTokenSource? _floatTailStopCts;
+
+    private void CancelPendingFloatTailStop()
+    {
+        var cts = _floatTailStopCts;
+        _floatTailStopCts = null;
+        if (cts is null) return;
+        try { cts.Cancel(); } catch { }
+        try { cts.Dispose(); } catch { }
+    }
+
+    /// <summary>悬浮圆环长按开始收音：按下阶段仅校验语音引擎就绪（不因音箱离线阻断 AI/界面指令）。</summary>
     public bool BeginFloatingVoiceHold()
     {
+        CancelPendingFloatTailStop();
         if (!DeveloperEntriesVisible)
         {
             FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "请先开启开发模式并配置语音识别"));
@@ -100,16 +112,6 @@ public partial class MainViewModel
             FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "请先配置语音识别模型或 Token"));
             return false;
         }
-        if (VoiceSpeaker is not { } d)
-        {
-            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "未选择支持小爱的音箱"));
-            return false;
-        }
-        if (!d.IsOnline)
-        {
-            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", $"{d.Name} 当前离线"));
-            return false;
-        }
         if (!OperatingSystem.IsWindows())
         {
             FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "语音输入仅支持 Windows"));
@@ -117,7 +119,10 @@ public partial class MainViewModel
         }
 
         if (_voiceDictation is not null)
+        {
+            _voiceFromFloatingRing = true;
             return true;
+        }
         VoiceText = "";
         _voiceFromFloatingRing = true;
         _ = StartVoiceDictationCoreAsync(autoSend: false, playBeep: false);
@@ -136,39 +141,61 @@ public partial class MainViewModel
         }
         var session = _voiceDictation;
         if (session is null) return;
-        _autoSendVoiceOnComplete = true;
-        _routeVoiceToAi = false;
-        _ = Dispatcher.UIThread.InvokeAsync(async () =>
-        {
-            await Task.Delay(280);
-            if (ReferenceEquals(_voiceDictation, session))
-                await StopVoiceDictationAsync();
-        });
-    }
-
-    /// <summary>悬浮圆环上滑松手：识别完成后打开 AI 小爱管家并自动提交指令。</summary>
-    public void EndFloatingVoiceToAi()
-    {
-        if (!DeveloperEntriesVisible || !AiConfigStore.IsConfigured)
+        if (VoiceSpeaker is not { IsOnline: true } spk)
         {
             AbortVoiceDictation();
-            ShowVoiceToast("请先在设置 → AI 中配置对话模型", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(
+                FloatingCaptionKind.Error,
+                "",
+                VoiceSpeaker is null ? "未选择支持小爱的音箱" : $"{VoiceSpeaker.Name} 当前离线"));
             return;
         }
+        _ = spk;
+        ScheduleFloatTailStop(session, autoSend: true, routeToAi: false);
+    }
+
+    /// <summary>悬浮圆环上滑松手：识别完成后交由分流器执行本地界面指令或 AI 管家回复（结果直接显示在圆环旁气泡内）。</summary>
+    public void EndFloatingVoiceToAi()
+    {
         var session = _voiceDictation;
         if (session is null) return;
-        _autoSendVoiceOnComplete = false;
-        _routeVoiceToAi = true;
+        ScheduleFloatTailStop(session, autoSend: false, routeToAi: true);
+    }
+
+    private void ScheduleFloatTailStop(ISpeechSession session, bool autoSend, bool routeToAi)
+    {
+        CancelPendingFloatTailStop();
+        _autoSendVoiceOnComplete = autoSend;
+        _routeVoiceToAi = routeToAi;
+        var cts = new System.Threading.CancellationTokenSource();
+        _floatTailStopCts = cts;
+        var token = cts.Token;
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            await Task.Delay(280);
-            if (ReferenceEquals(_voiceDictation, session))
-                await StopVoiceDictationAsync();
+            try
+            {
+                await Task.Delay(280, token);
+                if (!token.IsCancellationRequested && ReferenceEquals(_voiceDictation, session))
+                    await StopVoiceDictationAsync();
+            }
+            catch (OperationCanceledException)
+            {
+                // 280ms 内用户再次按下说话，已取消本次收尾
+            }
+            finally
+            {
+                if (ReferenceEquals(_floatTailStopCts, cts)) _floatTailStopCts = null;
+                cts.Dispose();
+            }
         });
     }
 
     /// <summary>悬浮圆环取消：静默中止识别，不弹右下角通知。</summary>
-    public void CancelFloatingVoiceHold() => AbortVoiceDictation();
+    public void CancelFloatingVoiceHold()
+    {
+        CancelPendingFloatTailStop();
+        AbortVoiceDictation();
+    }
 
     /// <summary>点麦克风：没在听就开始，在听就收尾。</summary>
     [RelayCommand]

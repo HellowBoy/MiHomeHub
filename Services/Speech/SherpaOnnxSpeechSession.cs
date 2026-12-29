@@ -37,6 +37,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
     private Task? _worker;
     private readonly List<float> _offlineSamples = new();
     private readonly object _offlineLock = new();
+    private readonly object _onlineStreamLock = new();
     private CancellationTokenSource? _offlinePreviewCts;
     private Task? _offlinePreviewTask;
     private OnlineStream? _onlineStream;
@@ -137,6 +138,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
                 _audio?.Writer.TryComplete();
                 if (_worker is not null) await _worker.ConfigureAwait(false);
                 var text = _lastPartial.Trim();
+                // 麦克风已停止且流式工作线程已退出，先释放 _active 再触发 Completed，防止连续按住误报占麦
+                Release();
                 Complete(text);
             }
             else
@@ -151,12 +154,14 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
 
                 if (samples.Length < SampleRate / 10)
                 {
+                    Release();
                     Complete(null);
                     return;
                 }
 
                 var modelDir = LocalAsrModelManager.GetModelDir(_spec);
                 var text = await Task.Run(() => DecodeOffline(modelDir, samples)).ConfigureAwait(false);
+                Release();
                 Complete(text);
             }
         }
@@ -331,11 +336,16 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             await foreach (var chunk in _audio.Reader.ReadAllAsync().ConfigureAwait(false))
             {
                 if (_aborted) return;
-                stream.AcceptWaveform(SampleRate, chunk);
-                while (recognizer.IsReady(stream))
-                    recognizer.Decode(stream);
+                string text;
+                lock (_onlineStreamLock)
+                {
+                    if (_aborted || !ReferenceEquals(_onlineStream, stream)) return;
+                    stream.AcceptWaveform(SampleRate, chunk);
+                    while (recognizer.IsReady(stream))
+                        recognizer.Decode(stream);
+                    text = recognizer.GetResult(stream).Text?.Trim() ?? "";
+                }
 
-                var text = recognizer.GetResult(stream).Text?.Trim() ?? "";
                 if (text.Length > 0 && !string.Equals(text, _lastPartial, StringComparison.Ordinal))
                 {
                     _lastPartial = text;
@@ -344,11 +354,16 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             }
 
             if (_aborted) return;
-            stream.InputFinished();
-            while (recognizer.IsReady(stream))
-                recognizer.Decode(stream);
+            string finalText;
+            lock (_onlineStreamLock)
+            {
+                if (_aborted || !ReferenceEquals(_onlineStream, stream)) return;
+                stream.InputFinished();
+                while (recognizer.IsReady(stream))
+                    recognizer.Decode(stream);
+                finalText = recognizer.GetResult(stream).Text?.Trim() ?? "";
+            }
 
-            var finalText = recognizer.GetResult(stream).Text?.Trim() ?? "";
             if (finalText.Length > 0)
             {
                 _lastPartial = finalText;
@@ -429,11 +444,14 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
     {
         IsRunning = false;
         StopOfflinePreview();
-        var stream = _onlineStream;
-        _onlineStream = null;
-        if (stream is not null)
+        lock (_onlineStreamLock)
         {
-            try { stream.Dispose(); } catch { }
+            var stream = _onlineStream;
+            _onlineStream = null;
+            if (stream is not null)
+            {
+                try { stream.Dispose(); } catch { }
+            }
         }
 
         var mic = _mic;

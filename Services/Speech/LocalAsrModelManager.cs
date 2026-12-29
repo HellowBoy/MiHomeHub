@@ -199,10 +199,14 @@ public static class LocalAsrModelManager
         psi.ArgumentList.Add(destDir);
 
         using var proc = Process.Start(psi) ?? throw new InvalidOperationException("无法启动系统 tar 解压工具");
+        // 并行排空 stdout/stderr，防止输出超过管道缓冲导致子进程死锁
+        var outTask = proc.StandardOutput.ReadToEndAsync(ct);
+        var errTask = proc.StandardError.ReadToEndAsync(ct);
         await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+        await outTask.ConfigureAwait(false);
+        var err = await errTask.ConfigureAwait(false);
         if (proc.ExitCode != 0)
         {
-            var err = await proc.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
             throw new InvalidOperationException($"模型解压失败（exit {proc.ExitCode}）：{err.Trim()}");
         }
     }
