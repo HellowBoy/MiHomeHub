@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MiHomeHub.Views.XiaoAiFloatCaptionWindow"
+        Title="小爱语音字幕"
+        SizeToContent="WidthAndHeight"
+        SystemDecorations="None" CanResize="False"
+        ShowInTaskbar="False" ShowActivated="False"
+        Topmost="True"
+        IsHitTestVisible="False"
+        WindowStartupLocation="Manual"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        RenderOptions.TextRenderingMode="Antialias">
+
+    <Window.Styles>
+        <Style Selector="Border.CaptionPill">
+            <Setter Property="Background" Value="#EA171D2C" />
+            <Setter Property="BorderBrush" Value="{DynamicResource WindowLineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="11,6" />
+            <Setter Property="MaxWidth" Value="240" />
+            <Setter Property="MinWidth" Value="84" />
+            <Setter Property="BoxShadow" Value="{DynamicResource WindowMenuShadow}" />
+        </Style>
+        <Style Selector="Border.CaptionPill.send">
+            <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
+        </Style>
+        <Style Selector="Border.CaptionPill.cancel">
+            <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <!-- 四周留 10px 透明边距用于投影，不裁切圆角与阴影 -->
+    <Border Padding="10" Background="Transparent">
+        <Border x:Name="Pill" Classes="CaptionPill">
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="CaptionText"
+                           FontSize="12.5"
+                           FontWeight="Normal"
+                           LineHeight="18"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource XiaoAiCapsuleTextBrush}"
+                           MaxLines="3"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="HintText"
+                           FontSize="10.5"
+                           TextAlignment="Center"
+                           Foreground="{DynamicResource DskText3Brush}"
+                           Text="↓ 下滑发送 · ↑ 上滑取消" />
+            </StackPanel>
+        </Border>
+    </Border>
+</Window>

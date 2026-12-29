@@ -35,6 +35,8 @@ public partial class XiaoAiFloatWindow : Window
     private bool _holdTriggered;
     private bool _holdStartedListening;
     private FloatVoiceGesture _gesture;
+    private XiaoAiFloatCaptionWindow? _captionWindow;
+    private MainViewModel? _observedVm;
 
     public XiaoAiFloatWindow()
     {
@@ -49,7 +51,61 @@ public partial class XiaoAiFloatWindow : Window
         {
             RestorePositionOrDefault();
             UpdateDockedState();
+            AttachViewModel();
         };
+        DataContextChanged += (_, _) => AttachViewModel();
+        Closed += (_, _) =>
+        {
+            DetachViewModel();
+            CloseCaption();
+        };
+    }
+
+    private void AttachViewModel()
+    {
+        if (ReferenceEquals(_observedVm, DataContext)) return;
+        DetachViewModel();
+        if (DataContext is MainViewModel vm)
+        {
+            _observedVm = vm;
+            vm.PropertyChanged += OnVmPropertyChanged;
+        }
+    }
+
+    private void DetachViewModel()
+    {
+        if (_observedVm is null) return;
+        _observedVm.PropertyChanged -= OnVmPropertyChanged;
+        _observedVm = null;
+    }
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(MainViewModel.IsVoiceListening) or nameof(MainViewModel.VoiceText))) return;
+        Dispatcher.UIThread.Post(SyncCaption);
+    }
+
+    private void SyncCaption()
+    {
+        if (_observedVm is not { IsVoiceListening: true } vm || !IsVisible)
+        {
+            _captionWindow?.Hide();
+            return;
+        }
+        _captionWindow ??= new XiaoAiFloatCaptionWindow();
+        _captionWindow.UpdateCaption(
+            this,
+            vm.VoiceText,
+            isSend: _gesture == FloatVoiceGesture.Send,
+            isCancel: _gesture == FloatVoiceGesture.Cancel);
+    }
+
+    private void CloseCaption()
+    {
+        if (_captionWindow is null) return;
+        var win = _captionWindow;
+        _captionWindow = null;
+        try { win.Close(); } catch { }
     }
 
     private void RestorePositionOrDefault()
@@ -271,6 +327,7 @@ public partial class XiaoAiFloatWindow : Window
         _gesture = gesture;
         RingHost.Classes.Set("gesture-send", gesture == FloatVoiceGesture.Send);
         RingHost.Classes.Set("gesture-cancel", gesture == FloatVoiceGesture.Cancel);
+        if (_observedVm is { IsVoiceListening: true }) SyncCaption();
     }
 
     private void ResetPointerState()
