@@ -189,12 +189,6 @@ public partial class MainViewModel : ObservableObject
     /// <summary>标题栏长按「小爱同学」说话时，在主窗口中心展示的实时聆听动画浮层。</summary>
     [ObservableProperty] private bool _isVoiceHoldOverlayOpen;
 
-    /// <summary>主窗口右下角的语音短提示（跟随主窗口移动，2 秒自动消失）。</summary>
-    [ObservableProperty] private bool _isVoiceToastVisible;
-    [ObservableProperty] private string _voiceToastText = "";
-    [ObservableProperty] private bool _voiceToastIsError;
-    private CancellationTokenSource? _voiceToastCts;
-
     private void ShowVoiceToast(string text, bool isError = false, int? seconds = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
@@ -206,23 +200,6 @@ public partial class MainViewModel : ObservableObject
             isError ? HotkeyToastKind.Failed : HotkeyToastKind.Done,
             HotkeyToastGlyph.Bolt,
             dismissSecondsOverride: seconds);
-    }
-
-    private async Task DismissVoiceToastLaterAsync(CancellationTokenSource cts, int seconds)
-    {
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(Math.Max(1, seconds)), cts.Token);
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                if (ReferenceEquals(_voiceToastCts, cts))
-                    IsVoiceToastVisible = false;
-            });
-        }
-        catch (OperationCanceledException)
-        {
-            // 被下一条语音提示顶替
-        }
     }
 
     /// <summary>标题栏长按聆听浮层的副标题：显示当前目标音箱名与松手提示。</summary>
@@ -968,9 +945,6 @@ public partial class MainViewModel : ObservableObject
     /// <summary>开始语音输入（轻点与按住共用）。连接期间就进入听的状态，界面立刻给反馈。</summary>
     [RelayCommand]
     private Task StartVoiceDictationAsync() => StartVoiceDictationCoreAsync(autoSend: false);
-
-    /// <summary>语音发送提示框停留时长（秒）：短反馈固定 2 秒，不拖慢操作。</summary>
-    private const int VoiceToastSeconds = 2;
 
     /// <summary>收集当前家庭的房间名、场景名与设备名作为云识别热词，提升专有名词识别率。</summary>
     private List<string> CollectVoiceHotwords()

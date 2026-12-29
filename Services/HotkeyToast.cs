@@ -162,7 +162,10 @@ public static class HotkeyToast
 
             entry.Window.SizeChanged += (_, _) => OnWindowResized(entry);
             entry.Window.Show();
-            entry.Window.Topmost = true;
+            var initialAppCorner = !pinBottomRight && AppSettingsStore.ToastPinToAppCorner
+                ? GetVisibleMainWindow()
+                : null;
+            entry.Window.Topmost = initialAppCorner == null || initialAppCorner.IsActive;
 
             // SizeToContent 的真实高度是平台在 Show 之后异步回填的（WM_SIZE 才落到 ClientSize），
             // 只等一帧经常还是中间值：等客户区追平内容实测高度、并且这一帧不再变化，才算落定。
@@ -334,6 +337,9 @@ public static class HotkeyToast
 
         // 拖到任务栏上的先挪回工作区上方，再记落点：否则下次弹出还会压在任务栏上
         PopupPlacement.EnsureOffTaskbar(entry.Window);
+
+        foreach (var item in Stack)
+            item.Window.UpdatePinVisual();
 
         var scale = entry.Window.RenderScaling > 0 ? entry.Window.RenderScaling : 1;
         var heightPx = (int)Math.Ceiling(Math.Max(1, entry.HeightDip) * scale);

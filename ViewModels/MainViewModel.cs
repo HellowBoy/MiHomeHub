@@ -4782,15 +4782,18 @@ HomeWatchTick();
     [RelayCommand]
     private void ToggleAllRoomSort() => RoomSortByType = !RoomSortByType;
 
-    private static int DeviceTypeRank(MijiaDevice d)
+    internal static int DeviceTypeRank(MijiaDevice d)
     {
+        var m = d.Model;
         if (d.IsNetworkGateway) return 0; // 1. 网关 / 路由器
-        if (d.IsSpeaker) return 1;        // 2. 音箱
+        if (d.IsSpeaker || (!string.IsNullOrEmpty(m) && (
+                m.Contains("wifispeaker", StringComparison.OrdinalIgnoreCase)
+                || m.Contains(".speaker.", StringComparison.OrdinalIgnoreCase))))
+            return 1;                     // 2. 音箱
         if (d.IsCamera || string.Equals(d.IconKey, "camera", StringComparison.Ordinal)) return 2; // 3. 摄像头
         if (d.IconKey is "ac" or "fan") return 3;         // 4. 空调 / 风扇
         if (d.IconKey is "washer" or "dryer" or "oven") return 4; // 5. 大家电
         if (d.IconKey is "curtain" or "window") return 6; // 7. 窗帘 / 开窗器
-        var m = d.Model;
         if (!string.IsNullOrEmpty(m) && (
                 m.Contains("sensor", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("magnet", StringComparison.OrdinalIgnoreCase)
