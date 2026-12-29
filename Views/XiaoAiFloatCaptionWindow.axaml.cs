@@ -4,17 +4,44 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace MiHomeHub.Views;
 
+public enum CaptionBubbleMode
+{
+    Listening,
+    PreviewAi,
+    PreviewSpeaker,
+    PreviewCancel,
+    AiWaiting,
+    AiResult,
+    SpeakerSent,
+    Error,
+}
+
 /// <summary>
-/// 悬浮圆环下方的实时语音识别字幕气泡：独立无焦点窗口，
-/// 不改动圆环自身的 80×80 尺寸、拖动与贴边逻辑；靠近屏幕底部时自动翻到圆环上方。
+/// 悬浮圆环旁的多状态语音气泡：
+/// 统一承载「实时识别字幕 + 斜十字手势提示 + 等待 AI 动画 + AI 回复 + 小爱发送状态 + 错误提示」。
+/// 聆听期间保持不拦截点击（IsHitTestVisible=false）；进入结果态后允许悬停暂停自动关闭、滚动与点击关闭。
 /// </summary>
 public partial class XiaoAiFloatCaptionWindow : Window
 {
     private const int GapDip = 4;
+
+    private Window? _anchor;
+    private DispatcherTimer? _dismissTimer;
+    private DispatcherTimer? _waitAnimTimer;
+    private int _waitStep;
+    private bool _isHovered;
+    private TimeSpan? _pendingDismiss;
+    private Action? _actionCallback;
+    private CaptionBubbleMode _mode = CaptionBubbleMode.Listening;
+
+    public CaptionBubbleMode CurrentMode => _mode;
 
     public XiaoAiFloatCaptionWindow()
     {
@@ -24,26 +51,255 @@ public partial class XiaoAiFloatCaptionWindow : Window
             if (_anchor is { } anchor && IsVisible)
                 PositionNear(anchor);
         };
+        Closed += (_, _) =>
+        {
+            StopDismissTimer();
+            StopWaitAnimation();
+        };
     }
 
-    private Window? _anchor;
-
-    public void UpdateCaption(Window anchor, string? text, bool isSend, bool isAi)
+    public void ShowListening(Window anchor, string? text, CaptionBubbleMode mode)
     {
-        _anchor = anchor;
+        StopDismissTimer();
+        StopWaitAnimation();
+        _actionCallback = null;
+        _mode = mode;
+
+        IsHitTestVisible = false;
+        CloseBtn.IsVisible = false;
+        QuoteText.IsVisible = false;
+        WaitingRow.IsVisible = false;
+        ActionBtn.IsVisible = false;
+        HintText.IsVisible = true;
+        BodyScroll.IsVisible = true;
+
         var body = string.IsNullOrWhiteSpace(text) ? "正在聆听…" : text.Trim();
         CaptionText.Text = body;
-        HintText.Text = isSend
-            ? "松开发给小爱同学"
-            : isAi
-                ? "松开发给 AI 小爱管家"
-                : "↑ AI 管家 · ↓ 小爱同学 · 松手取消";
+        CaptionText.TextAlignment = TextAlignment.Center;
 
-        Pill.Classes.Set("send", isSend);
-        Pill.Classes.Set("ai", isAi);
+        switch (mode)
+        {
+            case CaptionBubbleMode.PreviewAi:
+                BadgeText.Text = "AI 小爱管家";
+                HintText.Text = "松开发给 AI 小爱管家";
+                ApplyTheme("ai");
+                break;
+            case CaptionBubbleMode.PreviewSpeaker:
+                BadgeText.Text = "小爱同学";
+                HintText.Text = "松开发给小爱同学";
+                ApplyTheme("send");
+                break;
+            case CaptionBubbleMode.PreviewCancel:
+                BadgeText.Text = "取消发送";
+                HintText.Text = "松手取消本次语音";
+                ApplyTheme("cancel");
+                break;
+            default:
+                BadgeText.Text = "正在聆听";
+                HintText.Text = "↑ AI 管家 · ↓ 小爱同学 · 左右/松手取消";
+                ApplyTheme(null);
+                break;
+        }
 
+        ShowAt(anchor);
+    }
+
+    public void ShowAiWaiting(Window anchor, string userQuery)
+    {
+        StopDismissTimer();
+        _actionCallback = null;
+        _mode = CaptionBubbleMode.AiWaiting;
+
+        IsHitTestVisible = true;
+        CloseBtn.IsVisible = true;
+        HintText.IsVisible = false;
+        ActionBtn.IsVisible = false;
+        BodyScroll.IsVisible = false;
+        QuoteText.IsVisible = !string.IsNullOrWhiteSpace(userQuery);
+        QuoteText.Text = userQuery;
+        WaitingRow.IsVisible = true;
+        BadgeText.Text = "AI 小爱管家";
+        ApplyTheme("ai");
+
+        StartWaitAnimation();
+        ShowAt(anchor);
+    }
+
+    public void ShowAiResult(
+        Window anchor,
+        string userQuery,
+        string replyText,
+        TimeSpan autoDismiss,
+        string? actionLabel = null,
+        Action? onAction = null)
+    {
+        StopWaitAnimation();
+        _mode = CaptionBubbleMode.AiResult;
+        _actionCallback = onAction;
+
+        IsHitTestVisible = true;
+        CloseBtn.IsVisible = true;
+        HintText.IsVisible = false;
+        WaitingRow.IsVisible = false;
+        QuoteText.IsVisible = !string.IsNullOrWhiteSpace(userQuery);
+        QuoteText.Text = userQuery;
+        BodyScroll.IsVisible = true;
+        CaptionText.Text = string.IsNullOrWhiteSpace(replyText) ? "已完成" : replyText.Trim();
+        CaptionText.TextAlignment = TextAlignment.Left;
+        BadgeText.Text = "AI 小爱管家";
+        ActionBtn.IsVisible = onAction is not null;
+        if (!string.IsNullOrWhiteSpace(actionLabel)) ActionBtn.Content = actionLabel;
+        ApplyTheme("ai");
+
+        ShowAt(anchor);
+        ScheduleDismiss(autoDismiss);
+    }
+
+    public void ShowSpeakerSent(Window anchor, string message, TimeSpan autoDismiss)
+    {
+        StopWaitAnimation();
+        _actionCallback = null;
+        _mode = CaptionBubbleMode.SpeakerSent;
+
+        IsHitTestVisible = true;
+        CloseBtn.IsVisible = true;
+        HintText.IsVisible = false;
+        WaitingRow.IsVisible = false;
+        QuoteText.IsVisible = false;
+        ActionBtn.IsVisible = false;
+        BodyScroll.IsVisible = true;
+        CaptionText.Text = message;
+        CaptionText.TextAlignment = TextAlignment.Left;
+        BadgeText.Text = "小爱同学";
+        ApplyTheme("send");
+
+        ShowAt(anchor);
+        ScheduleDismiss(autoDismiss);
+    }
+
+    public void ShowError(Window anchor, string message, TimeSpan autoDismiss)
+    {
+        StopWaitAnimation();
+        _actionCallback = null;
+        _mode = CaptionBubbleMode.Error;
+
+        IsHitTestVisible = true;
+        CloseBtn.IsVisible = true;
+        HintText.IsVisible = false;
+        WaitingRow.IsVisible = false;
+        QuoteText.IsVisible = false;
+        ActionBtn.IsVisible = false;
+        BodyScroll.IsVisible = true;
+        CaptionText.Text = message;
+        CaptionText.TextAlignment = TextAlignment.Left;
+        BadgeText.Text = "语音识别";
+        ApplyTheme("error");
+
+        ShowAt(anchor);
+        ScheduleDismiss(autoDismiss);
+    }
+
+    public void Dismiss()
+    {
+        StopDismissTimer();
+        StopWaitAnimation();
+        _pendingDismiss = null;
+        _actionCallback = null;
+        _mode = CaptionBubbleMode.Listening;
+        if (IsVisible) Hide();
+    }
+
+    private void ShowAt(Window anchor)
+    {
+        _anchor = anchor;
         if (!IsVisible) Show();
         Dispatcher.UIThread.Post(() => PositionNear(anchor), DispatcherPriority.Render);
+    }
+
+    private void ApplyTheme(string? stateClass)
+    {
+        foreach (var c in new[] { "ai", "send", "cancel", "error" })
+        {
+            Pill.Classes.Set(c, c == stateClass);
+            StatusDot.Classes.Set(c, c == stateClass);
+        }
+    }
+
+    private void ScheduleDismiss(TimeSpan delay)
+    {
+        StopDismissTimer();
+        if (delay <= TimeSpan.Zero)
+        {
+            _pendingDismiss = null;
+            return;
+        }
+        _pendingDismiss = delay;
+        if (_isHovered) return;
+
+        _dismissTimer = new DispatcherTimer { Interval = delay };
+        _dismissTimer.Tick += (_, _) =>
+        {
+            StopDismissTimer();
+            Dismiss();
+        };
+        _dismissTimer.Start();
+    }
+
+    private void StopDismissTimer()
+    {
+        if (_dismissTimer is null) return;
+        _dismissTimer.Stop();
+        _dismissTimer = null;
+    }
+
+    private void StartWaitAnimation()
+    {
+        StopWaitAnimation();
+        _waitStep = 0;
+        _waitAnimTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+        _waitAnimTimer.Tick += (_, _) =>
+        {
+            _waitStep = (_waitStep + 1) % 3;
+            Dot1.Opacity = _waitStep == 0 ? 1.0 : 0.30;
+            Dot2.Opacity = _waitStep == 1 ? 1.0 : 0.30;
+            Dot3.Opacity = _waitStep == 2 ? 1.0 : 0.30;
+        };
+        Dot1.Opacity = 1.0;
+        Dot2.Opacity = 0.30;
+        Dot3.Opacity = 0.30;
+        _waitAnimTimer.Start();
+    }
+
+    private void StopWaitAnimation()
+    {
+        if (_waitAnimTimer is null) return;
+        _waitAnimTimer.Stop();
+        _waitAnimTimer = null;
+    }
+
+    private void OnPillPointerEntered(object? sender, PointerEventArgs e)
+    {
+        _isHovered = true;
+        StopDismissTimer();
+    }
+
+    private void OnPillPointerExited(object? sender, PointerEventArgs e)
+    {
+        _isHovered = false;
+        if (_pendingDismiss is { } delay && IsVisible
+            && _mode is CaptionBubbleMode.AiResult or CaptionBubbleMode.SpeakerSent or CaptionBubbleMode.Error)
+        {
+            ScheduleDismiss(delay);
+        }
+    }
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => Dismiss();
+
+    private void OnActionClick(object? sender, RoutedEventArgs e)
+    {
+        var cb = _actionCallback;
+        Dismiss();
+        cb?.Invoke();
     }
 
     private void PositionNear(Window anchor)
@@ -60,7 +316,6 @@ public partial class XiaoAiFloatCaptionWindow : Window
         var ch = (int)Math.Ceiling(Bounds.Height * scale);
         if (cw < 4 || ch < 4) return;
 
-        // 视觉内缩补偿：圆环窗口 80dp 里圆环占 52dp（每边留白 14dp），字幕窗口每边投影留白 10dp
         var gap = (int)Math.Round(GapDip * scale);
         var ringPad = (int)Math.Round(14 * scale);
         var capPad = (int)Math.Round(10 * scale);
@@ -72,7 +327,6 @@ public partial class XiaoAiFloatCaptionWindow : Window
         var ringCenterX = anchor.Position.X + aw / 2;
         var ringCenterY = anchor.Position.Y + ah / 2;
 
-        // 居中放在上下时是否会碰到左右屏幕边缘
         var idealCenteredLeft = ringCenterX - cw / 2 + capPad;
         var idealCenteredRight = ringCenterX + cw / 2 - capPad;
         var nearLeftEdge = idealCenteredLeft < wa.X;
@@ -88,25 +342,21 @@ public partial class XiaoAiFloatCaptionWindow : Window
         int x, y;
         if (nearRightEdge && spaceLeft >= visibleCw + gap)
         {
-            // 靠近右侧边缘：放到圆环左侧，垂直居中
             x = ringLeft - gap - cw + capPad;
             y = ringCenterY - ch / 2;
         }
         else if (nearLeftEdge && spaceRight >= visibleCw + gap)
         {
-            // 靠近左侧边缘：放到圆环右侧，垂直居中
             x = ringRight + gap - capPad;
             y = ringCenterY - ch / 2;
         }
         else if (spaceBelow >= visibleCh + gap || spaceBelow >= spaceAbove)
         {
-            // 水平居中无遮挡且下方空间充足：默认放下方
             x = ringCenterX - cw / 2;
             y = ringBottom + gap - capPad;
         }
         else
         {
-            // 下方空间不足（靠近底部）：自动翻到圆环上方
             x = ringCenterX - cw / 2;
             y = ringTop - gap - ch + capPad;
         }

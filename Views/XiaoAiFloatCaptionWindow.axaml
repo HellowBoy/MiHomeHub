@@ -1,13 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="MiHomeHub.Views.XiaoAiFloatCaptionWindow"
-        Title="小爱语音字幕"
+        Title="小爱语音气泡"
         SizeToContent="WidthAndHeight"
         SystemDecorations="None" CanResize="False"
         ShowInTaskbar="False" ShowActivated="False"
         Focusable="False"
         Topmost="True"
-        IsHitTestVisible="False"
         WindowStartupLocation="Manual"
         TransparencyLevelHint="Transparent"
         Background="Transparent"
@@ -15,41 +14,142 @@
 
     <Window.Styles>
         <Style Selector="Border.CaptionPill">
-            <Setter Property="Background" Value="#EA171D2C" />
+            <Setter Property="Background" Value="#EE171D2C" />
             <Setter Property="BorderBrush" Value="{DynamicResource WindowLineBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Padding" Value="11,6" />
-            <Setter Property="MaxWidth" Value="240" />
-            <Setter Property="MinWidth" Value="84" />
+            <Setter Property="BorderThickness" Value="1.2" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="MinWidth" Value="148" />
+            <Setter Property="MaxWidth" Value="296" />
             <Setter Property="BoxShadow" Value="{DynamicResource WindowMenuShadow}" />
         </Style>
+        <Style Selector="Border.CaptionPill.ai">
+            <Setter Property="Background" Value="#F01A1730" />
+            <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
+        </Style>
         <Style Selector="Border.CaptionPill.send">
+            <Setter Property="Background" Value="#F0132520" />
             <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
         </Style>
-        <Style Selector="Border.CaptionPill.ai">
+        <Style Selector="Border.CaptionPill.cancel">
+            <Setter Property="Background" Value="#EE1F222B" />
+            <Setter Property="BorderBrush" Value="#6694A3B8" />
+        </Style>
+        <Style Selector="Border.CaptionPill.error">
+            <Setter Property="Background" Value="#F02A171B" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+        </Style>
+        <Style Selector="Ellipse.StatusDot">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="Fill" Value="{DynamicResource XiaoAiCapsuleTextBrush}" />
+        </Style>
+        <Style Selector="Ellipse.StatusDot.ai">
+            <Setter Property="Fill" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
+        </Style>
+        <Style Selector="Ellipse.StatusDot.send">
+            <Setter Property="Fill" Value="{DynamicResource GreenBrush}" />
+        </Style>
+        <Style Selector="Ellipse.StatusDot.cancel">
+            <Setter Property="Fill" Value="#FF94A3B8" />
+        </Style>
+        <Style Selector="Ellipse.StatusDot.error">
+            <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+        </Style>
+        <Style Selector="Button.CapClose">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#99CBD5E1" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.CapClose:pointerover">
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="Foreground" Value="#FFFFFFFF" />
+        </Style>
+        <Style Selector="Button.CapAction">
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Background" Value="#268B7AFF" />
             <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource XiaoAiCapsuleTextBrush}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.CapAction:pointerover">
+            <Setter Property="Background" Value="#448B7AFF" />
         </Style>
     </Window.Styles>
 
     <!-- 四周留 10px 透明边距用于投影，不裁切圆角与阴影 -->
     <Border Padding="10" Background="Transparent">
-        <Border x:Name="Pill" Classes="CaptionPill">
-            <StackPanel Spacing="2">
-                <TextBlock x:Name="CaptionText"
-                           FontSize="12.5"
-                           FontWeight="Normal"
-                           LineHeight="18"
+        <Border x:Name="Pill" Classes="CaptionPill"
+                PointerEntered="OnPillPointerEntered"
+                PointerExited="OnPillPointerExited">
+            <StackPanel Spacing="6">
+                <!-- 顶部状态栏 -->
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                    <Ellipse x:Name="StatusDot" Classes="StatusDot" VerticalAlignment="Center" />
+                    <TextBlock x:Name="BadgeText" Grid.Column="1"
+                               FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource DskText2Brush}"
+                               Text="正在聆听" VerticalAlignment="Center" />
+                    <Button x:Name="CloseBtn" Grid.Column="2" Classes="CapClose"
+                            Content="×" IsVisible="False"
+                            Click="OnCloseClick"
+                            ToolTip.Tip="关闭" />
+                </Grid>
+
+                <!-- 用户识别文字（结果/等待态下作为弱化引用行；聆听态直接显示主文字） -->
+                <TextBlock x:Name="QuoteText"
+                           FontSize="11.5"
+                           LineHeight="16"
                            TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Foreground="{DynamicResource XiaoAiCapsuleTextBrush}"
-                           MaxLines="3"
-                           TextTrimming="CharacterEllipsis" />
+                           Foreground="#B0CBD5E1"
+                           MaxLines="2"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="False" />
+
+                <!-- 主体内容区（可滚动承载长回复） -->
+                <ScrollViewer x:Name="BodyScroll"
+                              MaxHeight="180"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="CaptionText"
+                               FontSize="12.5"
+                               LineHeight="18.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource XiaoAiCapsuleTextBrush}" />
+                </ScrollViewer>
+
+                <!-- AI 思考中：三点跳动等待动画 -->
+                <StackPanel x:Name="WaitingRow" Orientation="Horizontal" Spacing="5"
+                            IsVisible="False" VerticalAlignment="Center">
+                    <Ellipse x:Name="Dot1" Width="6" Height="6" Fill="{DynamicResource XiaoAiCapsuleAccentBrush}" Opacity="0.35" />
+                    <Ellipse x:Name="Dot2" Width="6" Height="6" Fill="{DynamicResource XiaoAiCapsuleAccentBrush}" Opacity="0.35" />
+                    <Ellipse x:Name="Dot3" Width="6" Height="6" Fill="{DynamicResource XiaoAiCapsuleAccentBrush}" Opacity="0.35" />
+                    <TextBlock Text="正在思考…" FontSize="11.5" Margin="3,0,0,0"
+                               Foreground="#CCBFB8FF" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- 可选动作按钮（如需要打开管家确认卡时） -->
+                <Button x:Name="ActionBtn" Classes="CapAction"
+                        HorizontalAlignment="Left"
+                        IsVisible="False"
+                        Content="在管家窗口中继续"
+                        Click="OnActionClick" />
+
+                <!-- 底部手势提示条（仅按住聆听时显示） -->
                 <TextBlock x:Name="HintText"
                            FontSize="10.5"
                            TextAlignment="Center"
                            Foreground="{DynamicResource DskText3Brush}"
-                           Text="↑ AI 管家 · ↓ 小爱同学 · 松手取消" />
+                           Text="↑ AI 管家 · ↓ 小爱同学 · 左右/松手取消" />
             </StackPanel>
         </Border>
     </Border>

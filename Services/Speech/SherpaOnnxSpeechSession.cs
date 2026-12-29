@@ -36,6 +36,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
     private Task? _worker;
     private readonly List<float> _offlineSamples = new();
     private readonly object _offlineLock = new();
+    private CancellationTokenSource? _offlinePreviewCts;
+    private Task? _offlinePreviewTask;
     private OnlineStream? _onlineStream;
     private string _lastPartial = "";
     private bool _stopping;
@@ -107,6 +109,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             {
                 await Task.Run(() => EnsureOfflineRecognizer(modelDir)).ConfigureAwait(false);
                 lock (_offlineLock) _offlineSamples.Clear();
+                _offlinePreviewCts = new CancellationTokenSource();
+                _offlinePreviewTask = Task.Run(() => OfflinePreviewLoopAsync(modelDir, _offlinePreviewCts.Token));
             }
 
             await Task.Run(StartMicrophone).ConfigureAwait(false);
@@ -136,6 +140,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             }
             else
             {
+                StopOfflinePreview();
                 float[] samples;
                 lock (_offlineLock)
                 {
@@ -239,6 +244,61 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
         stream.AcceptWaveform(SampleRate, samples);
         recognizer.Decode(stream);
         return (stream.Result?.Text ?? "").Trim();
+    }
+
+    private async Task OfflinePreviewLoopAsync(string modelDir, CancellationToken ct)
+    {
+        // 每 550ms 尝试用当前已录音频做一次快速离线预览解码，让 SenseVoice 也能在说话期间实时显示字幕
+        var lastCount = 0;
+        while (!ct.IsCancellationRequested && !_stopping && !_aborted)
+        {
+            try
+            {
+                await Task.Delay(550, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            float[] snapshot;
+            lock (_offlineLock)
+            {
+                // 至少有 0.35s 音频且有新数据才解码
+                if (_offlineSamples.Count < SampleRate * 35 / 100 || _offlineSamples.Count == lastCount)
+                    continue;
+                lastCount = _offlineSamples.Count;
+                snapshot = _offlineSamples.ToArray();
+            }
+
+            if (ct.IsCancellationRequested || _stopping || _aborted) break;
+            try
+            {
+                var text = DecodeOffline(modelDir, snapshot);
+                if (!ct.IsCancellationRequested && !_stopping && !_aborted
+                    && text.Length > 0 && !string.Equals(text, _lastPartial, StringComparison.Ordinal))
+                {
+                    _lastPartial = text;
+                    PartialText?.Invoke(text);
+                }
+            }
+            catch
+            {
+                // 预览解码失败不中断录音，等松手后正式解码
+            }
+        }
+    }
+
+    private void StopOfflinePreview()
+    {
+        var cts = _offlinePreviewCts;
+        _offlinePreviewCts = null;
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch { }
+            try { cts.Dispose(); } catch { }
+        }
+        _offlinePreviewTask = null;
     }
 
     private async Task StreamingDecodeLoopAsync(OnlineRecognizer recognizer, OnlineStream stream)
@@ -346,6 +406,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
     private void Release()
     {
         IsRunning = false;
+        StopOfflinePreview();
         var stream = _onlineStream;
         _onlineStream = null;
         if (stream is not null)

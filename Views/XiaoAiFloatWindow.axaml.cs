@@ -20,12 +20,9 @@ namespace MiHomeHub.Views;
 /// </summary>
 public partial class XiaoAiFloatWindow : Window
 {
-    private const double SwipeGestureDip = 22.0;
     private const double EdgeDockThresholdDip = 48.0;
     private const int HoldDelayMs = 100;
     private const long MultiClickWindowMs = 400;
-
-    private enum FloatVoiceGesture { None, SendToSpeaker, SendToAi }
 
     private DispatcherTimer? _holdTimer;
     private PointerPressedEventArgs? _pressArgs;
@@ -72,6 +69,7 @@ public partial class XiaoAiFloatWindow : Window
         {
             _observedVm = vm;
             vm.PropertyChanged += OnVmPropertyChanged;
+            vm.FloatingCaptionUpdated += OnFloatingCaptionUpdated;
         }
     }
 
@@ -79,6 +77,7 @@ public partial class XiaoAiFloatWindow : Window
     {
         if (_observedVm is null) return;
         _observedVm.PropertyChanged -= OnVmPropertyChanged;
+        _observedVm.FloatingCaptionUpdated -= OnFloatingCaptionUpdated;
         _observedVm = null;
     }
 
@@ -86,6 +85,42 @@ public partial class XiaoAiFloatWindow : Window
     {
         if (e.PropertyName is not (nameof(MainViewModel.IsVoiceListening) or nameof(MainViewModel.VoiceText))) return;
         Dispatcher.UIThread.Post(SyncCaption);
+    }
+
+    private void OnFloatingCaptionUpdated(FloatingCaptionEvent ev)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsVisible) return;
+            _captionWindow ??= new XiaoAiFloatCaptionWindow();
+            switch (ev.Kind)
+            {
+                case FloatingCaptionKind.AiWaiting:
+                    _captionWindow.ShowAiWaiting(this, ev.TitleOrQuery);
+                    break;
+                case FloatingCaptionKind.AiResult:
+                    var aiDismiss = TimeSpan.FromSeconds(Math.Max(6, AppSettingsStore.EffectiveVoiceToastDismissSeconds));
+                    _captionWindow.ShowAiResult(
+                        this,
+                        ev.TitleOrQuery,
+                        ev.Message,
+                        aiDismiss,
+                        ev.HasOpenAiAction ? "在管家窗口中继续" : null,
+                        ev.HasOpenAiAction ? () => (_observedVm?.OpenAiChatCommand)?.Execute(null) : null);
+                    break;
+                case FloatingCaptionKind.SpeakerSent:
+                    var spkSec = AppSettingsStore.EffectiveVoiceToastDismissSeconds;
+                    var spkDismiss = spkSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(spkSec);
+                    _captionWindow.ShowSpeakerSent(this, ev.Message, spkDismiss);
+                    break;
+                case FloatingCaptionKind.Error:
+                    _captionWindow.ShowError(this, ev.Message, TimeSpan.FromSeconds(3.0));
+                    break;
+                case FloatingCaptionKind.Dismiss:
+                    _captionWindow.Dismiss();
+                    break;
+            }
+        });
     }
 
     /// <summary>重新向 Windows 声明 HWND_TOPMOST（不抢焦点、不闪烁），防止主窗激活或切换主题后被压到下面。</summary>
@@ -110,15 +145,25 @@ public partial class XiaoAiFloatWindow : Window
     {
         if (_observedVm is not { IsVoiceListening: true } vm || !IsVisible)
         {
-            _captionWindow?.Hide();
+            // 只在聆听/手势预览态下随 IsVoiceListening=false 收起；AI 等待/结果/小爱已发送/错误卡片需保留展示
+            if (_captionWindow is { CurrentMode: CaptionBubbleMode.Listening
+                    or CaptionBubbleMode.PreviewAi
+                    or CaptionBubbleMode.PreviewSpeaker
+                    or CaptionBubbleMode.PreviewCancel })
+            {
+                _captionWindow.Dismiss();
+            }
             return;
         }
         _captionWindow ??= new XiaoAiFloatCaptionWindow();
-        _captionWindow.UpdateCaption(
-            this,
-            vm.VoiceText,
-            isSend: _gesture == FloatVoiceGesture.SendToSpeaker,
-            isAi: _gesture == FloatVoiceGesture.SendToAi);
+        var mode = _gesture switch
+        {
+            FloatVoiceGesture.SendToAi => CaptionBubbleMode.PreviewAi,
+            FloatVoiceGesture.SendToSpeaker => CaptionBubbleMode.PreviewSpeaker,
+            FloatVoiceGesture.Cancel => CaptionBubbleMode.PreviewCancel,
+            _ => CaptionBubbleMode.Listening,
+        };
+        _captionWindow.ShowListening(this, vm.VoiceText, mode);
     }
 
     private void CloseCaption()
@@ -296,15 +341,12 @@ public partial class XiaoAiFloatWindow : Window
             return;
         }
 
-        // 单次按住只处理「下滑发送 / 上滑取消」手势；拖动位置已改为双击按住触发
+        // 单次按住：以按下点为圆心，用斜十字（|dx| = |dy|）分为上下左右四区，上下区分别对应上滑 AI / 下滑小爱，左右区取消
         if (!_holdTriggered) return;
 
-        var rawDy = point.Position.Y - _pressPoint.Y;
-        var next = rawDy >= SwipeGestureDip
-            ? FloatVoiceGesture.SendToSpeaker
-            : rawDy <= -SwipeGestureDip
-                ? FloatVoiceGesture.SendToAi
-                : FloatVoiceGesture.None;
+        var dx = point.Position.X - _pressPoint.X;
+        var dy = point.Position.Y - _pressPoint.Y;
+        var next = FloatingVoiceGestureClassifier.Classify(dx, dy);
         SetGesture(next);
     }
 

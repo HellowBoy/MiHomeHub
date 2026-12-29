@@ -27,8 +27,19 @@ using QRCoder;
 
 namespace MiHomeHub.ViewModels;
 
+public enum FloatingCaptionKind { AiWaiting, AiResult, SpeakerSent, Error, Dismiss }
+
+public sealed record FloatingCaptionEvent(
+    FloatingCaptionKind Kind,
+    string TitleOrQuery,
+    string Message,
+    bool HasOpenAiAction = false);
+
 public partial class MainViewModel
 {
+    public event Action<FloatingCaptionEvent>? FloatingCaptionUpdated;
+
+    private bool _voiceFromFloatingRing;
     // ===== 语音输入：豆包流式识别，识别完只把文字填进输入框，发不发由用户决定 =====
 
     /// <summary>小爱同学浮层的语音输入按钮：语音识别在 AI 分栏里配置，开发入口不展示时一并隐藏。</summary>
@@ -132,32 +143,32 @@ public partial class MainViewModel
     /// <summary>拖动悬浮圆环时取消误触发的语音监听，不发送任何指令。</summary>
     public void CancelTitleBarVoiceHold() => AbortVoiceDictation();
 
-    /// <summary>悬浮圆环长按开始收音：不自动发送，由松手时的滑动方向决定（下滑发送 / 上滑取消 / 原地保留）。</summary>
+    /// <summary>悬浮圆环长按开始收音：不自动发送，由松手时的斜十字滑动区域决定（上滑 AI / 下滑小爱 / 左右或原地取消）。</summary>
     public bool BeginFloatingVoiceHold()
     {
         if (!DeveloperEntriesVisible)
         {
-            ShowVoiceToast("请先开启开发模式并配置语音识别", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "请先开启开发模式并配置语音识别"));
             return false;
         }
         if (!SpeechConfigStore.IsConfigured)
         {
-            ShowVoiceToast("请先配置语音识别 Token", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "请先配置语音识别模型或 Token"));
             return false;
         }
         if (VoiceSpeaker is not { } d)
         {
-            ShowVoiceToast("未选择支持小爱的音箱", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "未选择支持小爱的音箱"));
             return false;
         }
         if (!d.IsOnline)
         {
-            ShowVoiceToast($"{d.Name} 当前离线", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", $"{d.Name} 当前离线"));
             return false;
         }
         if (!OperatingSystem.IsWindows())
         {
-            ShowVoiceToast("语音输入仅支持 Windows", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "语音输入仅支持 Windows"));
             return false;
         }
 
@@ -167,6 +178,7 @@ public partial class MainViewModel
             return true;
         }
         VoiceText = "";
+        _voiceFromFloatingRing = true;
         OnPropertyChanged(nameof(VoiceHoldSubtitle));
         _ = StartVoiceDictationCoreAsync(autoSend: false, playBeep: false);
         return true;
@@ -285,8 +297,11 @@ public partial class MainViewModel
         session.Failed += message => Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(_voiceDictation, session)) return;
+            var fromFloat = _voiceFromFloatingRing;
             FinishVoiceDictation(session, null);
             SetVoiceHint(message, true);
+            if (fromFloat)
+                FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", message));
             Log($"语音输入失败：{message}");
         });
 
@@ -361,8 +376,11 @@ public partial class MainViewModel
 
         var autoSend = _autoSendVoiceOnComplete;
         var routeToAi = _routeVoiceToAi;
+        var fromFloat = _voiceFromFloatingRing;
         _autoSendVoiceOnComplete = false;
         _routeVoiceToAi = false;
+        _voiceFromFloatingRing = false;
+        _voiceFromFloatingRing = false;
         _voiceDictation = null;
         _voiceConnecting = false;
         _voiceStopPending = false;
@@ -381,7 +399,11 @@ public partial class MainViewModel
             }
             else if (autoSend)
             {
-                ShowVoiceToast(clean, isError: false);
+                // 悬浮窗下滑发送不再弹右下角消息框，统一在圆环旁语音识别框内以绿色卡片显示
+                if (fromFloat)
+                    FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.SpeakerSent, "", $"已发送：{clean}"));
+                else
+                    ShowVoiceToast(clean, isError: false);
                 _ = SendVoiceAsync();
             }
             else
@@ -395,14 +417,20 @@ public partial class MainViewModel
                 Log($"语音识别仅含标点或无效内容（已忽略）：{text}");
             SetVoiceHint("没听清，再说一次", true);
             if (autoSend || routeToAi)
-                ShowVoiceToast("没听清，再说一次", isError: true);
+            {
+                if (fromFloat)
+                    FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "没听清，再说一次"));
+                else
+                    ShowVoiceToast("没听清，再说一次", isError: true);
+            }
         }
     }
 
     /// <summary>
-    /// 悬浮窗上滑语音分流：
-    /// 1. 明确的本软件界面/MCP 控制指令（开关监控大屏、切主题、设置、页面、刷新、最小化）直接静默执行，不主动弹出 AI 管家；
-    /// 2. 其余需要模型理解/回复的指令，若 AI 管家未打开才打开；若已打开则不关闭也不重复打开，直接续发。
+    /// 悬浮窗上滑语音分流（不再主动弹出 AI 小爱管家窗口）：
+    /// 1. 明确的本软件界面/MCP 控制指令直接静默执行，结果展示在圆环旁紫蓝气泡内；
+    /// 2. 其余需要模型理解/回复的指令，立即在气泡内显示等待动画，并在完成后把回复就地显示出来；
+    ///    若需要点击确认卡/多选卡，气泡提供「在管家窗口中继续」按钮。
     /// </summary>
     private async Task RouteFloatingVoiceToAiAsync(string clean)
     {
@@ -411,23 +439,70 @@ public partial class MainViewModel
         {
             var call = new AiToolCall($"float-{Guid.NewGuid():N}", direct.ToolName, direct.ArgumentsJson);
             var result = await AiHomeTools.ExecuteAsync(call, BuildMcpToolContext());
-            var toastText = ExtractToolMessage(result.Content, clean);
-            ShowVoiceToast(toastText, isError: !result.Ok);
+            var msg = ExtractToolMessage(result.Content, clean);
+            FloatingCaptionUpdated?.Invoke(result.Ok
+                ? new(FloatingCaptionKind.AiResult, clean, msg)
+                : new(FloatingCaptionKind.Error, clean, msg));
             return;
         }
 
         if (!DeveloperEntriesVisible || !AiConfigStore.IsConfigured)
         {
-            ShowVoiceToast("请先在设置 → AI 中配置对话模型", isError: true);
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, clean, "请先在设置 → AI 中配置对话模型"));
             return;
         }
 
-        if (AiChatHost.IsOpen)
-            AttachAiChatOnly();
-        else
-            OpenAiChat();
+        FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.AiWaiting, clean, ""));
+        AttachAiChatOnly();
+        var startIndex = AiChat.Messages.Count;
 
-        _ = AiChat.AskTextAsync(clean, interruptIfBusy: true);
+        try
+        {
+            await AiChat.AskTextAsync(clean, interruptIfBusy: true);
+        }
+        catch (Exception ex)
+        {
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, clean, $"AI 回复失败：{ex.Message}"));
+            return;
+        }
+
+        // 从本轮新增消息里提取最终助手回复、错误或交互卡片提示
+        string? reply = null;
+        var needsWindow = false;
+        var isError = false;
+        for (var i = AiChat.Messages.Count - 1; i >= startIndex; i--)
+        {
+            var entry = AiChat.Messages[i];
+            if (entry.Kind is "confirm" or "pick" or "imgpick")
+            {
+                needsWindow = true;
+                if (string.IsNullOrWhiteSpace(reply) && !string.IsNullOrWhiteSpace(entry.Text))
+                    reply = entry.Text;
+            }
+            else if (entry.Kind == "assistant" && !string.IsNullOrWhiteSpace(entry.Text))
+            {
+                reply = entry.Text;
+                break;
+            }
+            else if (entry.Kind == "error" && !string.IsNullOrWhiteSpace(entry.Text))
+            {
+                reply = entry.Text;
+                isError = true;
+                break;
+            }
+        }
+
+        if (isError)
+        {
+            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, clean, reply!));
+            return;
+        }
+
+        FloatingCaptionUpdated?.Invoke(new(
+            FloatingCaptionKind.AiResult,
+            clean,
+            string.IsNullOrWhiteSpace(reply) ? (needsWindow ? "需要你确认后继续操作" : "已完成") : reply,
+            HasOpenAiAction: needsWindow));
     }
 
     private static string ExtractToolMessage(string? content, string fallback)
@@ -452,6 +527,7 @@ public partial class MainViewModel
 
         _autoSendVoiceOnComplete = false;
         _routeVoiceToAi = false;
+        _voiceFromFloatingRing = false;
 
         _voiceDictation = null;
         _voiceConnecting = false;
