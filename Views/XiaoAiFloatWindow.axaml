@@ -93,7 +93,7 @@
               HorizontalAlignment="Center"
               VerticalAlignment="Center"
               Width="52" Height="52"
-              ToolTip.Tip="长按说话发送语音指令 · 拖动调整位置">
+              ToolTip.Tip="按住说话（下滑发送 · 上滑取消） · 双击按住拖动位置">
             <Border x:Name="Ring" Classes="OuterRing">
                 <Grid>
                     <Border Classes="InnerHalo" Margin="3" />

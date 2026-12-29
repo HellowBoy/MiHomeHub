@@ -20,16 +20,17 @@ namespace MiHomeHub.Views;
 /// </summary>
 public partial class XiaoAiFloatWindow : Window
 {
-    private const double DragThresholdDip = 6.0;
     private const double SwipeGestureDip = 22.0;
     private const double EdgeDockThresholdDip = 48.0;
-    private const int HoldDelayMs = 120;
+    private const int HoldDelayMs = 100;
+    private const long DoubleClickWindowMs = 360;
 
     private enum FloatVoiceGesture { None, Send, Cancel }
 
     private DispatcherTimer? _holdTimer;
     private PointerPressedEventArgs? _pressArgs;
     private Point _pressPoint;
+    private long _lastPressTickMs;
     private bool _pointerDown;
     private bool _dragging;
     private bool _holdTriggered;
@@ -203,8 +204,49 @@ public partial class XiaoAiFloatWindow : Window
         _holdStartedListening = false;
         SetGesture(FloatVoiceGesture.None);
 
+        var now = Environment.TickCount64;
+        var isDoublePress = now - _lastPressTickMs <= DoubleClickWindowMs;
+        _lastPressTickMs = now;
+
         // 按下即展开到正常尺寸，方便操作与看清声波
         RingHost.Classes.Set("docked", false);
+
+        // 双击并按住：直接进入位置拖动模式（与单次按住说话彻底分离，零冲突）
+        if (isDoublePress)
+        {
+            _lastPressTickMs = 0;
+            _pointerDown = false;
+            _pressArgs = null;
+            _dragging = true;
+            var start = Position;
+            try
+            {
+                BeginMoveDrag(e);
+            }
+            catch (Exception ex)
+            {
+                DesktopLog.Write($"悬浮按钮拖动失败：{ex.Message}");
+                _dragging = false;
+                UpdateDockedState();
+                return;
+            }
+            WindowDragSurface.NotifyIfMoved(this, start, win =>
+            {
+                var screen = win.Screens.ScreenFromWindow(win) ?? win.Screens.Primary;
+                var scale = screen is null || screen.Scaling <= 0 ? 1.0 : screen.Scaling;
+                var w = Math.Max(80, (int)Math.Ceiling(win.Width * scale));
+                var h = Math.Max(80, (int)Math.Ceiling(win.Height * scale));
+                var clamped = ClampCenterToWorkArea(win.Position.X, win.Position.Y, w, h, scale);
+                if (clamped != win.Position) win.Position = clamped;
+
+                AppSettingsStore.SetFloatingXiaoAiPosition(win.Position.X, win.Position.Y);
+                _dragging = false;
+                UpdateDockedState();
+            });
+            e.Handled = true;
+            return;
+        }
+
         e.Pointer.Capture(this);
 
         _holdTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(HoldDelayMs) };
@@ -231,57 +273,16 @@ public partial class XiaoAiFloatWindow : Window
             return;
         }
 
-        // 已经进入语音聆听态：不再拖动窗口，改为「下滑发送 / 上滑取消」手势
-        if (_holdTriggered)
-        {
-            var rawDy = point.Position.Y - _pressPoint.Y;
-            var next = rawDy >= SwipeGestureDip
-                ? FloatVoiceGesture.Send
-                : rawDy <= -SwipeGestureDip
-                    ? FloatVoiceGesture.Cancel
-                    : FloatVoiceGesture.None;
-            SetGesture(next);
-            return;
-        }
+        // 单次按住只处理「下滑发送 / 上滑取消」手势；拖动位置已改为双击按住触发
+        if (!_holdTriggered) return;
 
-        // e.GetPosition(this) 已是逻辑 dp 坐标，不受 DPI 缩放影响
-        var dx = Math.Abs(point.Position.X - _pressPoint.X);
-        var dy = Math.Abs(point.Position.Y - _pressPoint.Y);
-        if (dx < DragThresholdDip && dy < DragThresholdDip) return;
-
-        CancelHoldTimer();
-        _dragging = true;
-        _pointerDown = false;
-        _pressArgs = null;
-        var start = Position;
-        e.Pointer.Capture(null);
-
-        try
-        {
-            BeginMoveDrag(press);
-        }
-        catch (Exception ex)
-        {
-            DesktopLog.Write($"悬浮按钮拖动失败：{ex.Message}");
-            _dragging = false;
-            UpdateDockedState();
-            return;
-        }
-
-        // Windows 上 BeginMoveDrag 交由系统拖动循环接管，停稳后由 WindowDragSurface 回调最终落点
-        WindowDragSurface.NotifyIfMoved(this, start, win =>
-        {
-            var screen = win.Screens.ScreenFromWindow(win) ?? win.Screens.Primary;
-            var scale = screen is null || screen.Scaling <= 0 ? 1.0 : screen.Scaling;
-            var w = Math.Max(80, (int)Math.Ceiling(win.Width * scale));
-            var h = Math.Max(80, (int)Math.Ceiling(win.Height * scale));
-            var clamped = ClampCenterToWorkArea(win.Position.X, win.Position.Y, w, h, scale);
-            if (clamped != win.Position) win.Position = clamped;
-
-            AppSettingsStore.SetFloatingXiaoAiPosition(win.Position.X, win.Position.Y);
-            _dragging = false;
-            UpdateDockedState();
-        });
+        var rawDy = point.Position.Y - _pressPoint.Y;
+        var next = rawDy >= SwipeGestureDip
+            ? FloatVoiceGesture.Send
+            : rawDy <= -SwipeGestureDip
+                ? FloatVoiceGesture.Cancel
+                : FloatVoiceGesture.None;
+        SetGesture(next);
     }
 
     private void OnRingPointerReleased(object? sender, PointerReleasedEventArgs e)
