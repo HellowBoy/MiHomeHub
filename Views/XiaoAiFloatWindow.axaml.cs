@@ -13,25 +13,24 @@ namespace MiHomeHub.Views;
 
 /// <summary>
 /// 桌面「小爱同学」悬浮圆环：
-/// - 长按 100ms 进入语音聆听（提前开麦避免吞首字），松开自动发送指令；
-/// - 拖动阈值按 DPI 缩放（10 逻辑 dp），避免高分屏手抖误判拖动取消录音；
-/// - 靠近屏幕边缘（≤ 48 逻辑 dp）自动缩小半透明停靠，悬停 / 拖动 / 聆听时恢复正常大小。
+/// - 拖动复用 Windows 原生 <see cref="Window.BeginMoveDrag"/> 与 <see cref="WindowDragSurface.NotifyIfMoved"/>，
+///   与消息通知弹窗一致，彻底避免手动改 Position 与 PointerCapture 引起的抖动和锁死；
+/// - 停靠到屏幕任意边缘（≤ 48 逻辑 dp）自动缩小为半透明圆环；离开边缘或按下聆听时恢复正常尺寸；
+/// - 按住不动 120ms 进入语音聆听，松开自动发送；若按下后拖动，自动取消误触发的监听。
 /// </summary>
 public partial class XiaoAiFloatWindow : Window
 {
-    private const double DragThresholdDip = 8.0;
-    private const double DragAfterHoldThresholdDip = 14.0;
+    private const double DragThresholdDip = 6.0;
     private const double EdgeDockThresholdDip = 48.0;
-    private const int HoldDelayMs = 100;
+    private const int HoldDelayMs = 120;
 
     private DispatcherTimer? _holdTimer;
+    private PointerPressedEventArgs? _pressArgs;
+    private Point _pressPoint;
     private bool _pointerDown;
     private bool _dragging;
     private bool _holdTriggered;
     private bool _holdStartedListening;
-    private bool _suppressHoverExpand;
-    private PixelPoint _pressScreenPoint;
-    private PixelPoint _windowStartPos;
 
     public XiaoAiFloatWindow()
     {
@@ -41,29 +40,12 @@ public partial class XiaoAiFloatWindow : Window
         AddHandler(PointerMovedEvent, OnRingPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnRingPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, OnRingCaptureLost, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        PointerEntered += (_, _) =>
-        {
-            if (_suppressHoverExpand || _pointerDown) return;
-            RingHost.Classes.Set("docked", false);
-        };
-        PointerExited += (_, _) =>
-        {
-            _suppressHoverExpand = false;
-            if (!_pointerDown && !_dragging)
-                UpdateDockedState();
-        };
 
         Opened += (_, _) =>
         {
             RestorePositionOrDefault();
             UpdateDockedState();
         };
-    }
-
-    private double CurrentScaling()
-    {
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
-        return screen is null || screen.Scaling <= 0 ? 1.0 : screen.Scaling;
     }
 
     private void RestorePositionOrDefault()
@@ -109,12 +91,6 @@ public partial class XiaoAiFloatWindow : Window
 
     private void UpdateDockedState()
     {
-        if (_dragging)
-        {
-            RingHost.Classes.Set("docked", false);
-            return;
-        }
-
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null)
         {
@@ -154,14 +130,16 @@ public partial class XiaoAiFloatWindow : Window
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
 
         CancelHoldTimer();
+        _pressArgs = e;
+        _pressPoint = e.GetPosition(this);
         _pointerDown = true;
         _dragging = false;
         _holdTriggered = false;
         _holdStartedListening = false;
-        _pressScreenPoint = this.PointToScreen(e.GetPosition(this));
-        _windowStartPos = Position;
+
+        // 按下即展开到正常尺寸，方便操作与看清声波
         RingHost.Classes.Set("docked", false);
-        e.Pointer.Capture(Ring);
+        e.Pointer.Capture(this);
 
         _holdTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(HoldDelayMs) };
         _holdTimer.Tick += (_, _) =>
@@ -177,32 +155,62 @@ public partial class XiaoAiFloatWindow : Window
 
     private void OnRingPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_pointerDown) return;
+        if (!_pointerDown || _dragging || _pressArgs is not { } press) return;
 
-        var current = this.PointToScreen(e.GetPosition(this));
-        var dx = current.X - _pressScreenPoint.X;
-        var dy = current.Y - _pressScreenPoint.Y;
-        var scale = CurrentScaling();
-        var threshold = (_holdTriggered ? DragAfterHoldThresholdDip : DragThresholdDip) * scale;
-
-        if (!_dragging)
+        var point = e.GetCurrentPoint(this);
+        if (!point.Properties.IsLeftButtonPressed)
         {
-            if (Math.Abs(dx) < threshold && Math.Abs(dy) < threshold) return;
-            _dragging = true;
-            CancelHoldTimer();
-            // 若刚刚已误触发语音监听，拖动时立即取消本次监听，避免边拖边发送
-            if (_holdTriggered)
-            {
-                _holdTriggered = false;
-                if (_holdStartedListening && DataContext is MainViewModel vm)
-                    vm.CancelTitleBarVoiceHold();
-                _holdStartedListening = false;
-            }
+            ResetPointerState();
+            UpdateDockedState();
+            return;
         }
 
-        var w = Math.Max(80, (int)Math.Ceiling(Width * scale));
-        var h = Math.Max(80, (int)Math.Ceiling(Height * scale));
-        Position = ClampToWorkArea(_windowStartPos.X + dx, _windowStartPos.Y + dy, w, h);
+        // e.GetPosition(this) 已是逻辑 dp 坐标，不受 DPI 缩放影响
+        var dx = Math.Abs(point.Position.X - _pressPoint.X);
+        var dy = Math.Abs(point.Position.Y - _pressPoint.Y);
+        if (dx < DragThresholdDip && dy < DragThresholdDip) return;
+
+        CancelHoldTimer();
+        if (_holdTriggered)
+        {
+            _holdTriggered = false;
+            if (_holdStartedListening && DataContext is MainViewModel vm)
+                vm.CancelTitleBarVoiceHold();
+            _holdStartedListening = false;
+        }
+
+        _dragging = true;
+        _pointerDown = false;
+        _pressArgs = null;
+        var start = Position;
+        e.Pointer.Capture(null);
+
+        try
+        {
+            BeginMoveDrag(press);
+        }
+        catch (Exception ex)
+        {
+            DesktopLog.Write($"悬浮按钮拖动失败：{ex.Message}");
+            _dragging = false;
+            UpdateDockedState();
+            return;
+        }
+
+        // Windows 上 BeginMoveDrag 交由系统拖动循环接管，停稳后由 WindowDragSurface 回调最终落点
+        WindowDragSurface.NotifyIfMoved(this, start, win =>
+        {
+            var screen = win.Screens.ScreenFromWindow(win) ?? win.Screens.Primary;
+            var scale = screen is null || screen.Scaling <= 0 ? 1.0 : screen.Scaling;
+            var w = Math.Max(80, (int)Math.Ceiling(win.Width * scale));
+            var h = Math.Max(80, (int)Math.Ceiling(win.Height * scale));
+            var clamped = ClampToWorkArea(win.Position.X, win.Position.Y, w, h);
+            if (clamped != win.Position) win.Position = clamped;
+
+            AppSettingsStore.SetFloatingXiaoAiPosition(win.Position.X, win.Position.Y);
+            _dragging = false;
+            UpdateDockedState();
+        });
     }
 
     private void OnRingPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -210,55 +218,42 @@ public partial class XiaoAiFloatWindow : Window
         if (!_pointerDown) return;
 
         CancelHoldTimer();
-        var wasDragging = _dragging;
         var wasHold = _holdTriggered;
         var started = _holdStartedListening;
+        ResetPointerState();
 
-        _pointerDown = false;
-        _dragging = false;
-        _holdTriggered = false;
-        _holdStartedListening = false;
-
-        if (e.Pointer.Captured == Ring)
+        if (e.Pointer.Captured == this)
             e.Pointer.Capture(null);
 
-        if (wasDragging)
-        {
-            AppSettingsStore.SetFloatingXiaoAiPosition(Position.X, Position.Y);
-            // 松手瞬间指针仍在圆环内：立即按贴边状态缩小给用户确认反馈，等下次移出再移入才重新放大
-            _suppressHoverExpand = true;
-            UpdateDockedState();
-            e.Handled = true;
-            return;
-        }
-
-        UpdateDockedState();
         if (wasHold && started && DataContext is MainViewModel vm)
         {
             vm.EndTitleBarVoiceHold();
             e.Handled = true;
         }
+
+        UpdateDockedState();
     }
 
     private void OnRingCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (!_pointerDown) return;
+        if (!_pointerDown || _dragging) return;
 
         CancelHoldTimer();
-        var wasDragging = _dragging;
         var started = _holdStartedListening;
+        ResetPointerState();
 
-        _pointerDown = false;
-        _dragging = false;
-        _holdTriggered = false;
-        _holdStartedListening = false;
-
-        if (wasDragging)
-            AppSettingsStore.SetFloatingXiaoAiPosition(Position.X, Position.Y);
-        else if (started && DataContext is MainViewModel vm)
+        if (started && DataContext is MainViewModel vm)
             vm.EndTitleBarVoiceHold();
 
         UpdateDockedState();
+    }
+
+    private void ResetPointerState()
+    {
+        _pointerDown = false;
+        _pressArgs = null;
+        _holdTriggered = false;
+        _holdStartedListening = false;
     }
 
     private void CancelHoldTimer()
