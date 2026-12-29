@@ -17,6 +17,7 @@ public class OnboardingTests
             Assert.False(string.IsNullOrWhiteSpace(step.IconKey));
             Assert.False(string.IsNullOrWhiteSpace(step.BadgeBrushKey));
             Assert.False(string.IsNullOrWhiteSpace(step.AccentBrushKey));
+            Assert.False(string.IsNullOrWhiteSpace(step.TargetName));
             Assert.NotEmpty(step.Tips);
             foreach (var tip in step.Tips)
             {

@@ -436,7 +436,7 @@
                               IsVisible="{Binding IsGlassTheme}" />
                     </Panel>
                 </Button>
-                <Button Classes="ThemeBtn" Margin="0,0,6,0" Click="OnGotoSettings" ToolTip.Tip="设置">
+                <Button x:Name="SettingsBtn" Classes="ThemeBtn" Margin="0,0,6,0" Click="OnGotoSettings" ToolTip.Tip="设置">
                     <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
                           StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoCog}" />
                 </Button>
@@ -480,9 +480,9 @@
                 </Canvas>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
-                        <Button Classes="NavRow" Classes.on="{Binding SelectedNavIndex, Converter={StaticResource IntEq}, ConverterParameter=0}" Tag="home"
+                        <Button x:Name="NavHomeBtn" Classes="NavRow" Classes.on="{Binding SelectedNavIndex, Converter={StaticResource IntEq}, ConverterParameter=0}" Tag="home"
                                 Content="首页" Click="OnGotoHome" />
-                        <Button Classes="NavRow" Classes.on="{Binding SelectedNavIndex, Converter={StaticResource IntEq}, ConverterParameter=2}" Tag="scene"
+                        <Button x:Name="NavSceneBtn" Classes="NavRow" Classes.on="{Binding SelectedNavIndex, Converter={StaticResource IntEq}, ConverterParameter=2}" Tag="scene"
                                 Content="智能" Click="OnGotoScenes" />
                         <Button Classes="NavRow" Classes.on="{Binding SelectedNavIndex, Converter={StaticResource IntEq}, ConverterParameter=3}" Tag="hotkey"
                                 Content="快捷键" Click="OnGotoHotkeys" />
