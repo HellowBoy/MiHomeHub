@@ -45,6 +45,14 @@ public static class CameraWallHost
         window.ShowCentered();
     }
 
+    /// <summary>关闭当前监控大屏窗口；视图模型与所有流会在窗口 Closed 事件里统一释放。</summary>
+    public static bool Close()
+    {
+        if (_window is not { } window) return false;
+        window.Close();
+        return true;
+    }
+
     /// <summary>退出程序前收尾：先把每一格里正录着的那段补完 moov，再关窗。</summary>
     public static void StopAllForShutdown()
     {

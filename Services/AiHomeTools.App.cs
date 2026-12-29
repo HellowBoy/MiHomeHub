@@ -47,9 +47,9 @@ public static partial class AiHomeTools
             """
             {"type":"object","properties":{"theme":{"type":"string","enum":["dark","light","glass"],"description":"目标主题"}},"required":["theme"]}
             """),
-        new("app_open_settings", "打开本软件的设置窗口，并可选跳转到指定分栏。tab 可选：general 通用、device 设备、camera 摄像头、appearance 外观、desktop 桌面组件、ai AI 配置、about 关于。",
+        new("app_open_settings", "打开或关闭本软件的设置窗口，打开时可选跳转到指定分栏。tab 可选：general 通用、device 设备、camera 摄像头、appearance 外观、desktop 桌面组件、ai AI 配置、about 关于。",
             """
-            {"type":"object","properties":{"tab":{"type":"string","enum":["general","device","camera","appearance","desktop","ai","about"],"description":"设置分栏，默认 general"},"ai_section":{"type":"string","enum":["chat","draw","speech","cloud"],"description":"仅 tab=ai 时有效：对话模型 / 绘画模型 / 语音识别 / 云端服务"}}}
+            {"type":"object","properties":{"open":{"type":"boolean","description":"true 打开（默认），false 关闭"},"tab":{"type":"string","enum":["general","device","camera","appearance","desktop","ai","about"],"description":"设置分栏，默认 general"},"ai_section":{"type":"string","enum":["chat","draw","speech","cloud"],"description":"仅 tab=ai 时有效：对话模型 / 绘画模型 / 语音识别 / 云端服务"}}}
             """),
         new("app_navigate_page", "切换本软件主界面左侧导航页：home 首页、rooms 房间、scenes 智能、hotkeys 快捷键、thirdparty 第三方。切到 rooms 时可传 room（如 全部、客厅）；也可选传 search 设置搜索过滤词。同时把主窗口显示出来。",
             """
@@ -135,6 +135,8 @@ public static partial class AiHomeTools
                         ["desktopWidgets"] = vm.DesktopWidgetsEnabled,
                         ["drawerOpen"] = vm.IsDrawerOpen,
                         ["drawerDevice"] = vm.DrawerDevice?.Name ?? "",
+                        ["cameraWallOpen"] = CameraWallHost.IsOpen,
+                        ["statListOpen"] = vm.IsStatListOpen,
                         ["alertCenterOpen"] = vm.IsAlertCenterOpen,
                         ["musicOpen"] = vm.IsMusicOpen,
                         ["logOpen"] = vm.IsLogOpen,
@@ -173,6 +175,12 @@ public static partial class AiHomeTools
 
                 case "app_open_settings":
                 {
+                    var open = !TryReadBool(args, "open", out var explicitOpen) || explicitOpen;
+                    if (!open)
+                    {
+                        vm.IsSettingsOpen = false;
+                        return OkApp(call, new JsonObject { ["ok"] = true, ["message"] = "已关闭设置" });
+                    }
                     var tabKey = ReadString(args, "tab").ToLowerInvariant();
                     if (tabKey.Length == 0) tabKey = "general";
                     var tabIndex = tabKey switch
@@ -294,16 +302,32 @@ public static partial class AiHomeTools
                     if (panel == "close_all")
                     {
                         vm.CloseOverlaysCommand.Execute(null);
-                        return OkApp(call, new JsonObject { ["ok"] = true, ["message"] = "已收起所有弹层" });
+                        CameraWallHost.Close();
+                        return OkApp(call, new JsonObject { ["ok"] = true, ["message"] = "已收起所有弹层与监控大屏" });
+                    }
+
+                    // 监控大屏是独立窗口：打开时不主动拉起主窗口，避免遮挡桌面；关闭时直接关大屏窗口
+                    if (panel == "camera_wall")
+                    {
+                        if (!open)
+                        {
+                            var closed = CameraWallHost.Close();
+                            vm.CloseStatListCommand.Execute(null);
+                            return OkApp(call, new JsonObject
+                            {
+                                ["ok"] = true,
+                                ["message"] = closed ? "已关闭监控大屏" : "监控大屏当前未打开",
+                            });
+                        }
+                        if (vm.CamerasForWall.Count == 0)
+                            ShowMain(main);
+                        vm.OpenCameraListCommand.Execute(null);
+                        return OkApp(call, new JsonObject { ["ok"] = true, ["message"] = "已打开监控大屏" });
                     }
 
                     if (open) ShowMain(main);
                     switch (panel)
                     {
-                        case "camera_wall":
-                            if (!open) return AiToolResult.Fail(call, "监控大屏窗口请手动关闭，或用 app_show_main_window");
-                            vm.OpenCameraListCommand.Execute(null);
-                            return OkApp(call, new JsonObject { ["ok"] = true, ["message"] = "已打开监控大屏" });
                         case "lights":
                             if (open) vm.OpenLightListCommand.Execute(null); else vm.CloseStatListCommand.Execute(null);
                             return OkApp(call, new JsonObject { ["ok"] = true, ["message"] = open ? "已打开全屋灯光清单" : "已关闭统计清单" });

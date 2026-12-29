@@ -688,46 +688,6 @@
         <views:VoicePanelView x:Name="VoicePanelView" Grid.Row="1" ZIndex="120" />
         <!-- ================= 音乐：标题栏音乐胶囊唤出的播放控制浮层（仅检测到音箱时出现） ================= -->
         <views:MusicPanelView x:Name="MusicPanelView" Grid.Row="1" ZIndex="120" />
-        <!-- ================= 长按「小爱同学」时的居中实时聆听动画浮层 ================= -->
-        <Border Grid.Row="0" Grid.RowSpan="2" ZIndex="180"
-                IsVisible="{Binding IsVoiceHoldOverlayOpen}"
-                IsHitTestVisible="False"
-                HorizontalAlignment="Center" VerticalAlignment="Center"
-                MinWidth="220" MaxWidth="320" Padding="24,20" CornerRadius="22"
-                Background="{DynamicResource CardSolidBrush}"
-                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                BoxShadow="0 16 40 0 #55000000">
-            <StackPanel Spacing="12" HorizontalAlignment="Center">
-                <Border Width="64" Height="64" CornerRadius="32"
-                        Background="{DynamicResource AccentSoftBrush}"
-                        BorderBrush="{DynamicResource XiaoAiCapsuleAccentBrush}"
-                        BorderThickness="1.5"
-                        HorizontalAlignment="Center">
-                    <ctl:VoiceWaveform Width="34" Height="24"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Active="{Binding IsVoiceHoldOverlayOpen}"
-                                       Level="{Binding VoiceLevel}"
-                                       BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
-                </Border>
-                <StackPanel Spacing="3" HorizontalAlignment="Center">
-                    <TextBlock Text="正在聆听…" FontSize="15" FontWeight="Medium"
-                               Foreground="{DynamicResource TextBrush}"
-                               HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding VoiceHoldSubtitle}" FontSize="11.5"
-                               Foreground="{DynamicResource Text3Brush}"
-                               HorizontalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <Border IsVisible="{Binding VoiceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                        Padding="12,7" CornerRadius="10"
-                        Background="{DynamicResource AccentSoftBrush}"
-                        MaxWidth="272">
-                    <TextBlock Text="{Binding VoiceText}" FontSize="12.5"
-                               Foreground="{DynamicResource TextBrush}"
-                               TextWrapping="Wrap" TextAlignment="Center" />
-                </Border>
-            </StackPanel>
-        </Border>
         <!-- ================= 下面的弹窗一律「开关一响才建」 =================
              它们平时全关着，开屏时却都要跟着整棵树实例化、挂上视觉树，十几个弹窗是首帧前最大的一笔固定开销。
              包成 DeferredView 之后开屏只建真正要显示的那一两个（未登录时的登录弹窗、强制更新弹窗），

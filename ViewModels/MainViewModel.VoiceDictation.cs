@@ -107,12 +107,10 @@ public partial class MainViewModel
 
         if (_voiceDictation is not null)
         {
-            IsVoiceHoldOverlayOpen = true;
             OnPropertyChanged(nameof(VoiceHoldSubtitle));
             return true;
         }
         VoiceText = "";
-        IsVoiceHoldOverlayOpen = true;
         OnPropertyChanged(nameof(VoiceHoldSubtitle));
         _ = StartVoiceDictationCoreAsync(autoSend: true);
         return true;
@@ -165,12 +163,10 @@ public partial class MainViewModel
 
         if (_voiceDictation is not null)
         {
-            IsVoiceHoldOverlayOpen = true;
             OnPropertyChanged(nameof(VoiceHoldSubtitle));
             return true;
         }
         VoiceText = "";
-        IsVoiceHoldOverlayOpen = true;
         OnPropertyChanged(nameof(VoiceHoldSubtitle));
         _ = StartVoiceDictationCoreAsync(autoSend: false, playBeep: false);
         return true;
