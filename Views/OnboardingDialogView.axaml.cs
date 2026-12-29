@@ -46,7 +46,11 @@ public partial class OnboardingDialogView : UserControl
             or nameof(MainViewModel.IsOnboardingOpen)
             or nameof(MainViewModel.SelectedNavIndex))
         {
-            SchedulePosition();
+            if (_boundVm is { IsOnboardingOpen: true })
+            {
+                SchedulePosition();
+                Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Input);
+            }
         }
     }
 

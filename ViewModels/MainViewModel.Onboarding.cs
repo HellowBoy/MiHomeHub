@@ -13,6 +13,7 @@ namespace MiHomeHub.ViewModels;
 public sealed record OnboardingStepItem(
     string Title,
     string Subtitle,
+    string ActionHint,
     string IconKey,
     string BadgeBrushKey,
     string AccentBrushKey,
@@ -31,6 +32,7 @@ public partial class MainViewModel
         new(
             "家庭与多账号",
             "从这里切换家庭或管理多个账号",
+            "操作提示：点击此胶囊打开账号面板，可切换家庭或管理客户备注",
             "GeoHome", "AccentSoftBrush", "Accent2Brush", "HomeChipBtn", null,
             [
                 new("客户分组与备注", "右击账号可编辑备注（保留原账号名），方便区分自己与客户家庭。"),
@@ -39,6 +41,7 @@ public partial class MainViewModel
         new(
             "小爱同学与语音",
             "文字指令、按住说话与音箱唤醒都在这里",
+            "操作提示：点击打开文字面板，或长按此胶囊直接说话发送指令",
             "GeoBolt", "GreenSoftBrush", "GreenBrush", "XiaoAiBtn", null,
             [
                 new("点击或长按胶囊", "点击打开面板输入指令（控制静默、问答出声）；长按直接说话松开自动发送。"),
@@ -47,6 +50,7 @@ public partial class MainViewModel
         new(
             "音乐与极客版入口",
             "快捷控音箱；有极客网关时右侧自动显示「极客」",
+            "操作提示：点击控制音箱播放；有中枢网关时右侧会出现「极客」按钮",
             "GeoSliders", "PurpleSoftBrush", "PurpleBrush", "MusicBtn", null,
             [
                 new("音乐快控", "点击展开播放/暂停、上下曲与音量控制，无需打开设备详情。"),
@@ -55,6 +59,7 @@ public partial class MainViewModel
         new(
             "搜索、刷新与信号状态",
             "快速定位设备并同步最新在线与网络状态",
+            "操作提示：输入设备名或房间名即时过滤，点左侧刷新同步最新状态",
             "GeoSearch", "BlueSoftBrush", "BlueBrush", "SearchBox", null,
             [
                 new("实时搜索", "输入设备名或房间名即时过滤卡片，清空即恢复全部。"),
@@ -63,6 +68,7 @@ public partial class MainViewModel
         new(
             "首页与设备卡片",
             "集中查看设备状态，右键即可管理每张卡片",
+            "操作提示：点击左侧「首页」查看全屋卡片，右键卡片可编辑或置顶",
             "GeoGrid", "BlueSoftBrush", "BlueBrush", "NavHomeBtn", 0,
             [
                 new("多键开关与标灯", "支持把多键开关拆分到对应房间，或标记为「灯」计入全屋灯光统计。"),
@@ -71,6 +77,7 @@ public partial class MainViewModel
         new(
             "智能场景与快捷键",
             "把常用操作编成场景联动，或绑定全局快捷键",
+            "操作提示：点击左侧「智能」管理场景与定时，下方可配全局快捷键",
             "GeoScene", "PurpleSoftBrush", "PurpleBrush", "NavSceneBtn", 2,
             [
                 new("场景与本地联动", "支持手动场景、条件联动、本地联动与周期定时任务。"),
@@ -79,6 +86,7 @@ public partial class MainViewModel
         new(
             "设置与重新引导",
             "自定义主题外观、隐私偏好，或随时重看本教程",
+            "操作提示：点击右上角齿轮打开设置，在「通用 → 引导教程」可重新引导",
             "GeoCog", "AccentSoftBrush", "Accent2Brush", "SettingsBtn", 0,
             [
                 new("主题与隐私", "支持深浅 / 毛玻璃主题；匿名统计与桌面设备分区默认关闭，可按需开启。"),

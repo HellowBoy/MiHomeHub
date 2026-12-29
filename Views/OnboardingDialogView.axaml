@@ -3,8 +3,12 @@
              xmlns:vm="using:MiHomeHub.ViewModels"
              x:Class="MiHomeHub.Views.OnboardingDialogView"
              x:DataType="vm:MainViewModel"
+             IsVisible="{Binding IsOnboardingOpen}"
+             IsHitTestVisible="{Binding IsOnboardingOpen}"
              Focusable="True">
-    <Canvas x:Name="TourCanvas" Background="Transparent" ClipToBounds="True">
+    <Canvas x:Name="TourCanvas" Background="Transparent" ClipToBounds="True"
+            IsVisible="{Binding IsOnboardingOpen}"
+            IsHitTestVisible="{Binding IsOnboardingOpen}">
         <!-- 半透明聚光灯遮罩：通过 CombinedGeometry.Exclude 镂空出当前真实控件区域 -->
         <Path x:Name="MaskPath" Fill="#9A000000" />
 
@@ -63,6 +67,14 @@
                                    Foreground="{DynamicResource Accent2Brush}" />
                     </Border>
                 </Grid>
+
+                <!-- 当前聚焦操作提示条 -->
+                <Border CornerRadius="10" Padding="11,7"
+                        Background="{DynamicResource AccentSoftBrush}">
+                    <TextBlock Text="{Binding CurrentOnboardingStep.ActionHint}"
+                               FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Accent2Brush}" />
+                </Border>
 
                 <!-- 功能细节 -->
                 <ItemsControl ItemsSource="{Binding CurrentOnboardingStep.Tips}">
