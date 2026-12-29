@@ -197,9 +197,11 @@ public partial class XiaoAiFloatWindow : Window
         _pressArgs = e;
         _pressPoint = e.GetPosition(this);
         _pointerDown = true;
+        // 每次新的左键按下都重置 _dragging，防止上次 BeginMoveDrag 未移动位置导致状态永远卡死在 _dragging=true
         _dragging = false;
         _holdTriggered = false;
         _holdStartedListening = false;
+        SetGesture(FloatVoiceGesture.None);
 
         // 按下即展开到正常尺寸，方便操作与看清声波
         RingHost.Classes.Set("docked", false);
@@ -310,6 +312,9 @@ public partial class XiaoAiFloatWindow : Window
     private void OnRingCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (!_pointerDown || _dragging) return;
+        // 字幕窗弹出或系统瞬时抖动可能触发 CaptureLost，只要左键仍未松开就不中止聆听
+        // （真正松开或取消时由 PointerReleased 收尾）
+        if (_holdTriggered) return;
 
         CancelHoldTimer();
         var started = _holdStartedListening;

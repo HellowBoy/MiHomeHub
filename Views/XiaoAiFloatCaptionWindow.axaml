@@ -5,6 +5,7 @@
         SizeToContent="WidthAndHeight"
         SystemDecorations="None" CanResize="False"
         ShowInTaskbar="False" ShowActivated="False"
+        Focusable="False"
         Topmost="True"
         IsHitTestVisible="False"
         WindowStartupLocation="Manual"
