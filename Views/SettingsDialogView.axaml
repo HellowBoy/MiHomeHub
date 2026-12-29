@@ -2152,6 +2152,10 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             <ProgressBar Margin="46,0,0,0" Height="6" Minimum="0" Maximum="100"
                                          Value="{Binding Speech.ModelDownloadPercent}"
                                          IsVisible="{Binding Speech.IsDownloadingModel}" />
+                            <TextBlock Margin="46,0,0,0" FontSize="11"
+                                       Foreground="{DynamicResource Text3Brush}"
+                                       TextWrapping="Wrap"
+                                       Text="模型文件不包含在安装包内，按需从 k2-fsa/sherpa-onnx 下载；模型来源与许可归属各自上游仓库。" />
                         </StackPanel>
 
                         <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding Speech.IsCloudEngine}">
