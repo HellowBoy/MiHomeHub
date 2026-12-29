@@ -34,6 +34,14 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="RenderTransform" Value="scale(1.06)" />
         </Style>
+        <Style Selector="Grid.RingHost.gesture-send Border.OuterRing">
+            <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
+            <Setter Property="BorderThickness" Value="3" />
+        </Style>
+        <Style Selector="Grid.RingHost.gesture-cancel Border.OuterRing">
+            <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
+            <Setter Property="BorderThickness" Value="3" />
+        </Style>
 
         <!-- 外圈圆环描边 -->
         <Style Selector="Border.OuterRing">

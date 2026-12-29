@@ -21,8 +21,11 @@ namespace MiHomeHub.Views;
 public partial class XiaoAiFloatWindow : Window
 {
     private const double DragThresholdDip = 6.0;
+    private const double SwipeGestureDip = 22.0;
     private const double EdgeDockThresholdDip = 48.0;
     private const int HoldDelayMs = 120;
+
+    private enum FloatVoiceGesture { None, Send, Cancel }
 
     private DispatcherTimer? _holdTimer;
     private PointerPressedEventArgs? _pressArgs;
@@ -31,6 +34,7 @@ public partial class XiaoAiFloatWindow : Window
     private bool _dragging;
     private bool _holdTriggered;
     private bool _holdStartedListening;
+    private FloatVoiceGesture _gesture;
 
     public XiaoAiFloatWindow()
     {
@@ -152,7 +156,7 @@ public partial class XiaoAiFloatWindow : Window
             if (!_pointerDown || _dragging) return;
             _holdTriggered = true;
             if (DataContext is MainViewModel vm)
-                _holdStartedListening = vm.BeginTitleBarVoiceHold();
+                _holdStartedListening = vm.BeginFloatingVoiceHold();
         };
         _holdTimer.Start();
     }
@@ -169,20 +173,25 @@ public partial class XiaoAiFloatWindow : Window
             return;
         }
 
+        // 已经进入语音聆听态：不再拖动窗口，改为「下滑发送 / 上滑取消」手势
+        if (_holdTriggered)
+        {
+            var rawDy = point.Position.Y - _pressPoint.Y;
+            var next = rawDy >= SwipeGestureDip
+                ? FloatVoiceGesture.Send
+                : rawDy <= -SwipeGestureDip
+                    ? FloatVoiceGesture.Cancel
+                    : FloatVoiceGesture.None;
+            SetGesture(next);
+            return;
+        }
+
         // e.GetPosition(this) 已是逻辑 dp 坐标，不受 DPI 缩放影响
         var dx = Math.Abs(point.Position.X - _pressPoint.X);
         var dy = Math.Abs(point.Position.Y - _pressPoint.Y);
         if (dx < DragThresholdDip && dy < DragThresholdDip) return;
 
         CancelHoldTimer();
-        if (_holdTriggered)
-        {
-            _holdTriggered = false;
-            if (_holdStartedListening && DataContext is MainViewModel vm)
-                vm.CancelTitleBarVoiceHold();
-            _holdStartedListening = false;
-        }
-
         _dragging = true;
         _pointerDown = false;
         _pressArgs = null;
@@ -224,6 +233,7 @@ public partial class XiaoAiFloatWindow : Window
         CancelHoldTimer();
         var wasHold = _holdTriggered;
         var started = _holdStartedListening;
+        var gesture = _gesture;
         ResetPointerState();
 
         if (e.Pointer.Captured == this)
@@ -231,7 +241,10 @@ public partial class XiaoAiFloatWindow : Window
 
         if (wasHold && started && DataContext is MainViewModel vm)
         {
-            vm.EndTitleBarVoiceHold();
+            if (gesture == FloatVoiceGesture.Cancel)
+                vm.CancelFloatingVoiceHold();
+            else
+                vm.EndFloatingVoiceHold(send: gesture == FloatVoiceGesture.Send);
             e.Handled = true;
         }
 
@@ -247,9 +260,17 @@ public partial class XiaoAiFloatWindow : Window
         ResetPointerState();
 
         if (started && DataContext is MainViewModel vm)
-            vm.EndTitleBarVoiceHold();
+            vm.CancelFloatingVoiceHold();
 
         UpdateDockedState();
+    }
+
+    private void SetGesture(FloatVoiceGesture gesture)
+    {
+        if (_gesture == gesture) return;
+        _gesture = gesture;
+        RingHost.Classes.Set("gesture-send", gesture == FloatVoiceGesture.Send);
+        RingHost.Classes.Set("gesture-cancel", gesture == FloatVoiceGesture.Cancel);
     }
 
     private void ResetPointerState()
@@ -258,6 +279,7 @@ public partial class XiaoAiFloatWindow : Window
         _pressArgs = null;
         _holdTriggered = false;
         _holdStartedListening = false;
+        SetGesture(FloatVoiceGesture.None);
     }
 
     private void CancelHoldTimer()

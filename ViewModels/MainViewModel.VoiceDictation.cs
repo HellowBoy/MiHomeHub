@@ -134,6 +134,69 @@ public partial class MainViewModel
     /// <summary>拖动悬浮圆环时取消误触发的语音监听，不发送任何指令。</summary>
     public void CancelTitleBarVoiceHold() => AbortVoiceDictation();
 
+    /// <summary>悬浮圆环长按开始收音：不自动发送，由松手时的滑动方向决定（下滑发送 / 上滑取消 / 原地保留）。</summary>
+    public bool BeginFloatingVoiceHold()
+    {
+        if (!DeveloperEntriesVisible)
+        {
+            ShowVoiceToast("请先开启开发模式并配置语音识别", isError: true);
+            return false;
+        }
+        if (!SpeechConfigStore.IsConfigured)
+        {
+            ShowVoiceToast("请先配置语音识别 Token", isError: true);
+            return false;
+        }
+        if (VoiceSpeaker is not { } d)
+        {
+            ShowVoiceToast("未选择支持小爱的音箱", isError: true);
+            return false;
+        }
+        if (!d.IsOnline)
+        {
+            ShowVoiceToast($"{d.Name} 当前离线", isError: true);
+            return false;
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            ShowVoiceToast("语音输入仅支持 Windows", isError: true);
+            return false;
+        }
+
+        if (_voiceDictation is not null)
+        {
+            IsVoiceHoldOverlayOpen = true;
+            OnPropertyChanged(nameof(VoiceHoldSubtitle));
+            return true;
+        }
+        VoiceText = "";
+        IsVoiceHoldOverlayOpen = true;
+        OnPropertyChanged(nameof(VoiceHoldSubtitle));
+        _ = StartVoiceDictationCoreAsync(autoSend: false);
+        return true;
+    }
+
+    /// <summary>悬浮圆环松手：send=true（下滑）识别完自动发送；send=false（原地松手）只识别不发送。</summary>
+    public void EndFloatingVoiceHold(bool send)
+    {
+        var session = _voiceDictation;
+        if (session is null) return;
+        _autoSendVoiceOnComplete = send;
+        _ = Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            await Task.Delay(280);
+            if (ReferenceEquals(_voiceDictation, session))
+                await StopVoiceDictationAsync();
+        });
+    }
+
+    /// <summary>悬浮圆环上滑取消：中止识别并给出简短提示。</summary>
+    public void CancelFloatingVoiceHold()
+    {
+        AbortVoiceDictation();
+        ShowVoiceToast("已取消语音指令", isError: false);
+    }
+
     /// <summary>点麦克风：没在听就开始，在听就收尾。</summary>
     [RelayCommand]
     private async Task ToggleVoiceDictationAsync()
