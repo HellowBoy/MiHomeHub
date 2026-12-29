@@ -22,6 +22,9 @@ namespace MiHomeHub.ViewModels;
 /// </summary>
 public partial class CameraLensSwitch : ObservableObject
 {
+    /// <summary>这台是否显示双镜头（双目）开关按键：自动识别为双摄/双目，或用户曾显式开启过该设备。</summary>
+    [ObservableProperty] private bool _canToggle;
+
     /// <summary>这台按双镜头处理（用户选择 ?? 型号默认）：切换键才露出来。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Visible))]
@@ -53,8 +56,10 @@ public partial class CameraLensSwitch : ObservableObject
     public void Configure(MijiaDevice? device, bool? lens = null)
     {
         _did = device?.Did ?? "";
-        Enabled = device is { IsCamera: true } &&
-                  (AppSettingsStore.GetCameraDualLensChoice(_did) ?? device.IsCameraDualLensDefault);
+        var choice = _did.Length > 0 ? AppSettingsStore.GetCameraDualLensChoice(_did) : null;
+        var isDual = device is { IsCamera: true } && device.IsCameraDualLensDefault;
+        CanToggle = device is { IsCamera: true } && (isDual || choice == true);
+        Enabled = CanToggle && (choice ?? isDual);
         Second = lens ?? AppSettingsStore.GetCameraLens(_did);
     }
 

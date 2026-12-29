@@ -3476,21 +3476,24 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     private static readonly HashSet<string> DualLensCameraModels = new(StringComparer.Ordinal)
     {
         XiaomiLockS2,            // 小米智能门锁 4 Pro 双摄版
+        "mxiang.camera.c300ch",  // 小米智能摄像机 C300 双摄版
         "mxiang.camera.c500ch",  // 小米智能摄像机 C500 双摄版
         "isa.camera.hlmax",      // 小米室外摄像机 CW500 双摄版
     };
 
     /// <summary>
-    /// 名称里直说自己是双镜头 / 双摄的（米家初始名就常这么写）：型号表认不全时靠它兜底。
-    /// 只是默认值，用户随时能在镜头开关里改掉。
+    /// 名称里直说自己是双镜头 / 双摄 / 双目的（米家初始名常这么写）：型号表认不全时靠它兜底。
     /// </summary>
     [JsonIgnore]
     private bool NameLooksDualLens =>
         Name.Contains("双镜头", StringComparison.Ordinal) ||
         Name.Contains("双摄", StringComparison.Ordinal) ||
+        Name.Contains("双目", StringComparison.Ordinal) ||
+        Name.Contains("双画面", StringComparison.Ordinal) ||
+        Name.Contains("双云台", StringComparison.Ordinal) ||
         Name.Contains("dual", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>按型号 / 名称推出的默认：已知双摄型号与名称自述双摄的默认显示镜头切换，其余默认关。</summary>
+    /// <summary>按型号 / 名称自动分析是否为双目（双摄）摄像头；单目摄像头返回 false。</summary>
     [JsonIgnore]
     public bool IsCameraDualLensDefault =>
         IsCamera && (DualLensCameraModels.Contains(Model.ToLowerInvariant()) || NameLooksDualLens);

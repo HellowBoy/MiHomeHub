@@ -170,10 +170,10 @@ public sealed partial class CameraWallTileVm : CameraPlayerVm
     public bool ShowLiveBadges => HasVideo && !IsYielded;
 
     /// <summary>
-    /// 双摄图标：摄像头两路都给（点开是弹层，里面放镜头切换与拆两格），让位给独立窗时不露。
+    /// 双摄图标：仅双目/双摄摄像头（或曾手动开启）显示，单目摄像头自动隐藏；让位给独立窗时不露。
     /// 开着「拆两格」时图标保持高亮。
     /// </summary>
-    public bool ShowLensToggle => Device.IsCamera && !IsYielded;
+    public bool ShowLensToggle => Device.IsCamera && Lens.CanToggle && !IsYielded;
 
     /// <summary>
     /// 大屏上这台现在是不是拆成了两格（第二颗镜头单独一格）。

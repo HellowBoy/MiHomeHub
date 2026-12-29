@@ -755,8 +755,8 @@
                         HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel x:Name="LiveActions" Orientation="Horizontal" Spacing="6"
                             VerticalAlignment="Center" IsVisible="{Binding !IsReview}">
-                <!-- 双镜头开关：和详情页那枚小图标一个含义，开了画面上才有「镜头 1 / 镜头 2」切换键 -->
-                <Border x:Name="SlotLens" VerticalAlignment="Center">
+                <!-- 双镜头开关：单目摄像头自动隐藏；仅双目/双摄（或曾手动开启）显示 -->
+                <Border x:Name="SlotLens" VerticalAlignment="Center" IsVisible="{Binding Lens.CanToggle}">
                     <Button Classes="PlayerIc" Classes.On="{Binding Lens.Enabled}"
                             Command="{Binding Lens.ToggleCommand}" ToolTip.Tip="双镜头切换：显示 / 隐藏">
                         <StackPanel Orientation="Horizontal" Spacing="5">

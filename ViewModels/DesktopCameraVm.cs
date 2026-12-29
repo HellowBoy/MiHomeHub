@@ -103,8 +103,8 @@ public partial class DesktopCameraVm : DesktopZoneVm
     /// <summary>镜头切换键：双摄才露；放大窗接管时这一路归窗管，卡片上不露。</summary>
     public bool ShowLensSwitch => Lens.Visible && !IsTheater;
 
-    /// <summary>双镜头开关：摄像头常显，开着也留着这枚——再点一下就把切换键收起来。</summary>
-    public bool CanToggleLens => _camera is { IsCamera: true };
+    /// <summary>双镜头开关：仅双目/双摄摄像头（或曾手动开启）显示，单目摄像头自动隐藏。</summary>
+    public bool CanToggleLens => _camera is { IsCamera: true } && Lens.CanToggle;
 
     /// <summary>和 <see cref="CanToggleLens"/> 同一个条件：开了双镜头后开关不消失，可以再点关回去。</summary>
     public bool ShowLensToggle => CanToggleLens;
@@ -214,13 +214,14 @@ public partial class DesktopCameraVm : DesktopZoneVm
         };
         Lens.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(CameraLensSwitch.Visible))
+            if (e.PropertyName is nameof(CameraLensSwitch.Visible) or nameof(CameraLensSwitch.CanToggle))
             {
+                OnPropertyChanged(nameof(CanToggleLens));
                 OnPropertyChanged(nameof(ShowLensSwitch));
                 OnPropertyChanged(nameof(ShowLensToggle));
                 OnPropertyChanged(nameof(ShowLensInline));
             }
-            if (e.PropertyName is nameof(CameraLensSwitch.Visible) or nameof(CameraLensSwitch.Enabled))
+            if (e.PropertyName is nameof(CameraLensSwitch.Visible) or nameof(CameraLensSwitch.Enabled) or nameof(CameraLensSwitch.CanToggle))
             {
                 OnPropertyChanged(nameof(CameraLensActionText));
                 OnPropertyChanged(nameof(CameraLensOn));

@@ -4158,8 +4158,9 @@
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto">
                         <TextBlock Text="实时画面" FontSize="14" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
-                        <!-- 双镜头开关：一枚小图标，亮着＝画面上会出现「镜头 1 / 镜头 2」切换键 -->
+                        <!-- 双镜头开关：单目摄像头自动隐藏；仅双目/双摄（或曾手动开启）显示 -->
                         <Button Grid.Column="1" Classes="CamPtzChip" Classes.On="{Binding Lens.Enabled}"
+                                IsVisible="{Binding Lens.CanToggle}"
                                 Margin="8,0,0,0" HorizontalAlignment="Right"
                                 Command="{Binding Lens.ToggleCommand}"
                                 ToolTip.Tip="双镜头切换：显示 / 隐藏">
