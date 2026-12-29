@@ -1570,6 +1570,7 @@ public partial class AiChatVm : ObservableObject
                 Input = prompt;
                 return;
             }
+            RepairOrphanedToolCalls(_history);
         }
 
         Input = prompt;
@@ -1589,6 +1590,42 @@ public partial class AiChatVm : ObservableObject
     {
         Attachments.Clear();
         OnAttachmentsChanged();
+    }
+
+    /// <summary>
+    /// 修复中断/取消或异常后遗留的悬空 tool_calls：
+    /// 任何带 Calls 的 assistant 消息，如果紧随其后缺少对应 tool_call_id 的 tool 消息，
+    /// 就地补齐「已中断」占位结果，避免下一轮请求被 OpenAI/DeepSeek 接口以 HTTP 400 拒绝。
+    /// </summary>
+    internal static int RepairOrphanedToolCalls(List<AiTurn> history)
+    {
+        var inserted = 0;
+        for (var i = 0; i < history.Count; i++)
+        {
+            var turn = history[i];
+            if (turn.Role != "assistant" || turn.Calls is not { Count: > 0 } calls)
+                continue;
+
+            var respondedIds = new HashSet<string>(StringComparer.Ordinal);
+            var j = i + 1;
+            while (j < history.Count && history[j].Role == "tool")
+            {
+                if (!string.IsNullOrEmpty(history[j].ToolCallId))
+                    respondedIds.Add(history[j].ToolCallId!);
+                j++;
+            }
+
+            foreach (var call in calls)
+            {
+                if (respondedIds.Contains(call.Id)) continue;
+                history.Insert(j, AiTurn.Tool(call.Id, call.Name, "（上一轮已中断或取消）"));
+                j++;
+                inserted++;
+            }
+
+            i = j - 1;
+        }
+        return inserted;
     }
 
     private void OnAttachmentsChanged()
@@ -1940,6 +1977,7 @@ public partial class AiChatVm : ObservableObject
 
             var snapshot = _snapshot?.Invoke() ?? AiHomeSnapshot.Empty;
             EnsureSystemPrompt(snapshot);
+            RepairOrphanedToolCalls(_history);
             _history.Add(AiTurn.User(text, images.Count > 0 ? images : null));
 
             // 这轮里顺手攒的快捷动作（比如刚建完场景的「执行一次」），等最后的回答一起挂出来
