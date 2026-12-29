@@ -423,7 +423,7 @@
                     </Panel>
                 </Button>
                 <Button Classes="ThemeBtn" Margin="6,0,6,0" Command="{Binding ToggleThemeCommand}"
-                        ToolTip.Tip="切换主题：深色 / 浅色 / 现代蓝 / 毛玻璃 (T)">
+                        ToolTip.Tip="切换主题：深色 / 浅色 / 毛玻璃 (T)">
                     <Panel>
                         <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
                               StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoMoon}"
@@ -431,9 +431,6 @@
                         <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
                               StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoSun}"
                               IsVisible="{Binding IsLightTheme}" />
-                        <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
-                              StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoDrop}"
-                              IsVisible="{Binding IsModernBlueTheme}" />
                         <Path Width="15" Height="15" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
                               StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource GeoGlassMode}"
                               IsVisible="{Binding IsGlassTheme}" />

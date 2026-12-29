@@ -11,12 +11,11 @@ using Avalonia.Styling;
 
 namespace MiHomeHub.Services;
 
-/// <summary>界面主题：深色 / 浅色 / 现代蓝（参考 1Panel 风格） / 毛玻璃（深色玻璃质感）。</summary>
+/// <summary>界面主题：深色 / 浅色 / 毛玻璃（深色玻璃质感）。</summary>
 public enum ThemeMode
 {
     Dark,
     Light,
-    ModernBlue,
     Glass,
 }
 
@@ -29,11 +28,8 @@ public static class ThemeStore
     /// <summary>未选过、或偏好文件损坏时都是深色。</summary>
     public static ThemeMode Mode { get; private set; } = ThemeMode.Dark;
 
-    /// <summary>实际明暗：现代蓝走浅色底，毛玻璃走深色底；拿不到平台信息按深色算。</summary>
-    public static bool IsLight => Mode is ThemeMode.Light or ThemeMode.ModernBlue;
-
-    /// <summary>现代蓝主题：参考 1Panel 的清爽蓝白控制台配色。</summary>
-    public static bool IsModernBlue => Mode == ThemeMode.ModernBlue;
+    /// <summary>实际明暗：毛玻璃走深色底；拿不到平台信息按深色算。</summary>
+    public static bool IsLight => Mode == ThemeMode.Light;
 
     /// <summary>毛玻璃主题：主窗挂原生磨砂，并换上一整套半透明玻璃画刷。</summary>
     public static bool Glass => Mode == ThemeMode.Glass;
@@ -64,7 +60,7 @@ public static class ThemeStore
     /// <summary>当前主题自带的边框透明度：深色 #15≈8%、浅色 #26≈15%、毛玻璃 #1A≈10%。</summary>
     public static double DefaultBorderOpacityPercent => Mode switch
     {
-        ThemeMode.Light or ThemeMode.ModernBlue => 15,
+        ThemeMode.Light => 15,
         ThemeMode.Glass => DefaultGlassBorderOpacityPercent,
         _ => 8,
     };
@@ -81,7 +77,6 @@ public static class ThemeStore
                     ? t.GetString() switch
                     {
                         "light" => ThemeMode.Light,
-                        "modern_blue" => ThemeMode.ModernBlue,
                         "glass" => ThemeMode.Glass,
                         // 旧版「跟随系统」取消后按当前系统明暗落到深 / 浅两档
                         "system" => SystemIsLight ? ThemeMode.Light : ThemeMode.Dark,
@@ -108,8 +103,8 @@ public static class ThemeStore
             ? Math.Clamp(d, 0, 100)
             : fallback;
 
-    /// <summary>交给 Avalonia 的明暗变体：现代蓝复用浅色变体并覆盖 1Panel 蓝色系画刷；毛玻璃复用深色变体。</summary>
-    public static ThemeVariant CurrentVariant => IsLight ? ThemeVariant.Light : ThemeVariant.Dark;
+    /// <summary>交给 Avalonia 的明暗变体：毛玻璃复用深色资源字典，半透明色值由 GlassBrushScope 覆盖。</summary>
+    public static ThemeVariant CurrentVariant => Mode == ThemeMode.Light ? ThemeVariant.Light : ThemeVariant.Dark;
 
     /// <summary>系统此刻是不是浅色；拿不到平台信息时按深色（默认）算。</summary>
     public static bool SystemIsLight
@@ -172,7 +167,6 @@ public static class ThemeStore
         var theme = Mode switch
         {
             ThemeMode.Light => "light",
-            ThemeMode.ModernBlue => "modern_blue",
             ThemeMode.Glass => "glass",
             _ => "dark",
         };

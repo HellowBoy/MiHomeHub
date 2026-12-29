@@ -294,10 +294,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>当前系统是否支持毛玻璃（Windows 11 22000+ 且原生玻璃组件就绪）；不支持时主题下拉只有深 / 浅两档。</summary>
     public bool IsGlassSupported => GlassBrushScope.IsSupported;
 
-    /// <summary>标题栏主题图标四态：深色月亮 / 浅色太阳 / 现代蓝圆点色板 / 毛玻璃玻璃板。</summary>
+    /// <summary>标题栏主题图标三态：深色月亮 / 浅色太阳 / 毛玻璃玻璃板。</summary>
     public bool IsDarkTheme => ThemeMode == ThemeMode.Dark;
     public bool IsLightTheme => ThemeMode == ThemeMode.Light;
-    public bool IsModernBlueTheme => ThemeMode == ThemeMode.ModernBlue;
     public bool IsGlassTheme => ThemeMode == ThemeMode.Glass;
 
     [ObservableProperty] private bool _iconGlass = IconStyleStore.Glass;
@@ -1540,7 +1539,6 @@ public partial class MainViewModel : ObservableObject
         {
             new() { Label = "深色", Value = ThemeMode.Dark },
             new() { Label = "浅色", Value = ThemeMode.Light },
-            new() { Label = "现代蓝", Value = ThemeMode.ModernBlue },
         };
         if (GlassBrushScope.IsSupported)
             list.Add(new OptionItem { Label = "毛玻璃", Value = ThemeMode.Glass });
@@ -1932,12 +1930,9 @@ HomeWatchTick();
             var variant = ThemeStore.CurrentVariant;
             if (app.RequestedThemeVariant != variant) app.RequestedThemeVariant = variant;
         }
-        // 现代蓝主题按 1Panel 蓝白配色覆写全局画刷；切到其他主题时无损还原
-        ModernBlueBrushScope.Apply(value == ThemeMode.ModernBlue);
         // 毛玻璃走深色底：桌面分区底色、多设备曲线配色跟着明暗重算一次
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(IsLightTheme));
-        OnPropertyChanged(nameof(IsModernBlueTheme));
         OnPropertyChanged(nameof(IsGlassTheme));
         DesktopHost.OnThemeChanged();
         WindowChrome.SyncThemeDefaults();
@@ -1953,10 +1948,7 @@ HomeWatchTick();
         }
         if ((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is MainWindow main)
             main.ApplyGlassMode();
-        Log(glass ? "已切换到毛玻璃主题"
-            : value == ThemeMode.ModernBlue ? "已切换到现代蓝主题"
-            : value == ThemeMode.Light ? "已切换到浅色主题"
-            : "已切换到深色主题");
+        Log(glass ? "已切换到毛玻璃主题" : value == ThemeMode.Light ? "已切换到浅色主题" : "已切换到深色主题");
     }
 
     partial void OnIconGlassChanged(bool value) => IconStyleStore.Set(value);
@@ -6437,12 +6429,11 @@ HomeWatchTick();
     }
 
     [RelayCommand]
-    /// <summary>标题栏主题钮 / T 键：深色 → 浅色 → 现代蓝 → 毛玻璃 四档循环。</summary>
+    /// <summary>标题栏主题钮 / T 键：深色 → 浅色 → 毛玻璃 三档循环；不支持毛玻璃的系统只在深浅之间翻。</summary>
     private void ToggleTheme() => ThemeMode = ThemeMode switch
     {
         ThemeMode.Dark => ThemeMode.Light,
-        ThemeMode.Light => ThemeMode.ModernBlue,
-        ThemeMode.ModernBlue when GlassBrushScope.IsSupported => ThemeMode.Glass,
+        ThemeMode.Light when GlassBrushScope.IsSupported => ThemeMode.Glass,
         _ => ThemeMode.Dark,
     };
 
