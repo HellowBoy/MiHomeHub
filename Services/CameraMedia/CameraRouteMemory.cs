@@ -20,6 +20,8 @@ internal static class CameraRouteMemory
     private static readonly object Gate = new();
     private static Dictionary<(string Net, string Did), Entry>? _entries;
     private static readonly long RouteTtlMs = (long)TimeSpan.FromDays(7).TotalMilliseconds;
+    // 中继通常是临时回退线路，不应锁定 7 天：缩短偏好 TTL 到 30 分钟，让后续自动重探更快的打洞线路。
+    private static readonly long RelayRouteTtlMs = (long)TimeSpan.FromMinutes(30).TotalMilliseconds;
     // 同网段直连未出画（如 AP 隔离 / 防火墙拦截）的记忆保持 24 小时，兼顾免重复超时与配置修复后自动重探。
     private static readonly long SkipLanTtlMs = (long)TimeSpan.FromHours(24).TotalMilliseconds;
 
@@ -43,7 +45,11 @@ internal static class CameraRouteMemory
                 return (null, false);
             }
             var skipLan = entry.SkipLan && age <= SkipLanTtlMs && CameraGo2Rtc.OnSameLan(localIp);
-            return (entry.Route, skipLan);
+            // 中继线路过期后不再作为首选，让系统重新尝试更快的打洞线路；同时保留 skipLan 避免重复等局域网超时。
+            var preferred = entry.Route == CameraLiveRoute.Relay && age > RelayRouteTtlMs
+                ? (CameraLiveRoute?)null
+                : entry.Route;
+            return (preferred, skipLan);
         }
     }
 
