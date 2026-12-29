@@ -148,6 +148,8 @@ public partial class MainWindow : SurfaceWindow
             ApplySavedPlacement();
             // 上次 AI 生成户型中途退出 / 结果还没打开：等窗口站稳后回到编辑器把结果恢复出来
             Dispatcher.UIThread.Post(TryRecoverFloorPlanAiAfterStartup, DispatcherPriority.Background);
+            // 安装后第一次启动自动弹出功能引导教程
+            Dispatcher.UIThread.Post(() => Vm?.TryAutoOpenOnboarding(), DispatcherPriority.Background);
         };
         // 拖动结束的写盘挂在定时器上，关闭时补一次，避免最后一次变化随静默期丢掉
         Closing += OnClosing;

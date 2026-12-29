@@ -338,7 +338,10 @@ public class MijiaClient : IDisposable
                 var did = el.TryGetProperty("did", out var de) ? de.ToString() : "";
                 var dev = byDid.TryGetValue(did, out var found) ? found : null;
                 if (dev != null)
+                {
                     dev.CustomIconUrl = ExtractDeviceArtwork(el) ?? dev.CustomIconUrl;
+                    ApplyNetworkFields(dev, el);
+                }
 
                 if (!did.StartsWith("group.", StringComparison.OrdinalIgnoreCase)) continue;
                 if (dev == null) continue;
@@ -398,8 +401,7 @@ public class MijiaClient : IDisposable
                 var did = el.TryGetProperty("did", out var de) ? de.ToString() : "";
                 if (!byDid.TryGetValue(did, out var dev)) continue;
                 dev.MiiToken = ReadMiiToken(el);
-                var ip = el.TryGetProperty("localip", out var ie) ? ie.ToString() : "";
-                if (ip.Length > 0 && dev.LocalIp.Length == 0) dev.LocalIp = ip;
+                ApplyNetworkFields(dev, el);
             }
         }
         catch
@@ -407,6 +409,51 @@ public class MijiaClient : IDisposable
             // 旧清单接口偶发不可用：没有 token 只是读不到功率，下一轮再试
         }
     }
+
+    /// <summary>从米家设备原始 JSON 补齐网络元信息（localip / mac / ssid / bssid / rssi / parent_id）。</summary>
+    internal static void ApplyNetworkFields(MijiaDevice dev, JsonElement el)
+    {
+        if (el.TryGetProperty("localip", out var ie))
+        {
+            var ip = ReadStringElement(ie);
+            if (ip.Length > 0 && dev.LocalIp.Length == 0) dev.LocalIp = ip;
+        }
+        if (el.TryGetProperty("mac", out var macEl))
+        {
+            var mac = ReadStringElement(macEl);
+            if (mac.Length > 0) dev.Mac = mac;
+        }
+        if (el.TryGetProperty("ssid", out var ssidEl))
+        {
+            var ssid = ReadStringElement(ssidEl);
+            if (ssid.Length > 0 && !ssid.StartsWith("<unknown", StringComparison.OrdinalIgnoreCase))
+                dev.Ssid = ssid;
+        }
+        if (el.TryGetProperty("bssid", out var bssidEl))
+        {
+            var bssid = ReadStringElement(bssidEl);
+            if (bssid.Length > 0 && bssid != "02:00:00:00:00:00")
+                dev.Bssid = bssid;
+        }
+        if (el.TryGetProperty("rssi", out var rssiEl))
+        {
+            if (rssiEl.ValueKind == JsonValueKind.Number && rssiEl.TryGetInt32(out var rv) && rv != 0)
+                dev.Rssi = rv;
+            else if (rssiEl.ValueKind == JsonValueKind.String
+                     && int.TryParse(rssiEl.GetString(), out var rvs) && rvs != 0)
+                dev.Rssi = rvs;
+        }
+        if (el.TryGetProperty("parent_id", out var parentEl))
+        {
+            var pid = ReadStringElement(parentEl);
+            if (pid.Length > 0) dev.ParentId = pid;
+        }
+    }
+
+    private static string ReadStringElement(JsonElement el) =>
+        el.ValueKind == JsonValueKind.String ? (el.GetString() ?? "").Trim()
+        : el.ValueKind == JsonValueKind.Number ? el.ToString()
+        : "";
 
     private Dictionary<uint, string>? _subclassIcons;
     private DateTime _subclassIconsAt;

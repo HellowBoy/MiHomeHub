@@ -17,9 +17,12 @@ namespace MiHomeHub.Views;
 
 public partial class SettingsDialogView : UserControl
 {
+    private MainViewModel? _boundVm;
+
     public SettingsDialogView()
     {
         InitializeComponent();
+        DataContextChanged += OnSettingsDataContextChanged;
         // 显示器可能随时插拔：每次打开设置按当下的屏重建「小窗屏幕」候选
         Loaded += (_, _) =>
         {
@@ -28,13 +31,44 @@ public partial class SettingsDialogView : UserControl
         };
     }
 
+    private void OnSettingsDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_boundVm != null)
+        {
+            _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            CloudServiceConfigStore.Changed -= OnCloudServicesChanged;
+        }
+        _boundVm = DataContext as MainViewModel;
+        if (_boundVm != null)
+        {
+            _boundVm.PropertyChanged += OnVmPropertyChanged;
+            CloudServiceConfigStore.Changed += OnCloudServicesChanged;
+        }
+    }
+
+    private void OnCloudServicesChanged()
+        => Dispatcher.UIThread.Post(() => _boundVm?.RefreshTelemetryHint());
+
+    private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsSettingsOpen) && _boundVm is { IsSettingsOpen: false })
+        {
+            _versionTapCount = 0;
+            HideDevPwdOverlay();
+        }
+    }
+
     /// <summary>顶部 Tab 切换：Tag 即分栏序号，点哪个就切到哪一栏。</summary>
     private void OnTabClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string tag } && int.TryParse(tag, out var idx)
             && DataContext is MainViewModel vm)
         {
-            if (idx != 6) _versionTapCount = 0;
+            if (idx != 6)
+            {
+                _versionTapCount = 0;
+                HideDevPwdOverlay();
+            }
             vm.SettingsTab = idx;
             // 页签固定在顶部后随时能切：新一页从顶部开始看，不沿用上一页滚到一半的位置
             SettingsPopup.ScrollToTop();
@@ -59,18 +93,22 @@ public partial class SettingsDialogView : UserControl
             vm.AiSettingsSection = idx;
             if (idx == 1) vm.AiChat.Draw.ReloadConfig();
             if (idx == 2) vm.Speech.Reload();
+            if (idx == 3) vm.CloudServices.Reload();
         }
     }
 
     // 关于页版本号连点 5 次切换开发模式；两下之间隔太久就重新计数
     private const int VersionTapTarget = 5;
     private const long VersionTapMaxGapMs = 2000;
+    private const long DevPwdBackdropIgnoreMs = 800;
     private int _versionTapCount;
     private long _lastVersionTapMs;
+    private long _devPwdOpenedAtMs;
 
     private void OnVersionTap(object? sender, RoutedEventArgs e)
     {
         if (!AppSettingsStore.DeveloperModeEntryEnabled) return;
+        if (DevPwdOverlay.IsVisible) return;
         if (DataContext is not MainViewModel vm) return;
         var now = Environment.TickCount64;
         if (now - _lastVersionTapMs > VersionTapMaxGapMs) _versionTapCount = 0;
@@ -78,7 +116,81 @@ public partial class SettingsDialogView : UserControl
         _versionTapCount++;
         if (_versionTapCount < VersionTapTarget) return;
         _versionTapCount = 0;
-        vm.DeveloperMode = !vm.DeveloperMode;
+
+        // 关闭开发者模式无需密码；从关闭状态进入时需输入密码
+        if (vm.DeveloperMode)
+        {
+            vm.DeveloperMode = false;
+            return;
+        }
+        ShowDevPwdOverlay();
+    }
+
+    private void ShowDevPwdOverlay()
+    {
+        _devPwdOpenedAtMs = Environment.TickCount64;
+        DevPwdBox.Text = "";
+        DevPwdError.Text = "";
+        DevPwdError.IsVisible = false;
+        DevPwdOverlay.IsVisible = true;
+        Dispatcher.UIThread.Post(() => DevPwdBox.Focus(), DispatcherPriority.Input);
+    }
+
+    private void HideDevPwdOverlay()
+    {
+        if (DevPwdOverlay.IsVisible)
+            DevPwdOverlay.IsVisible = false;
+        DevPwdBox.Text = "";
+        DevPwdError.Text = "";
+        DevPwdError.IsVisible = false;
+    }
+
+    private void TryUnlockDeveloperMode()
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (AppSettingsStore.VerifyDeveloperModePassword(DevPwdBox.Text))
+        {
+            HideDevPwdOverlay();
+            vm.DeveloperMode = true;
+            return;
+        }
+
+        DevPwdError.Text = "密码错误，请重试";
+        DevPwdError.IsVisible = true;
+        DevPwdBox.Focus();
+        DevPwdBox.SelectAll();
+    }
+
+    private void OnDevPwdConfirmClick(object? sender, RoutedEventArgs e) => TryUnlockDeveloperMode();
+
+    private void OnDevPwdCancelClick(object? sender, RoutedEventArgs e) => HideDevPwdOverlay();
+
+    private void OnDevPwdBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // 刚连点 5 次弹出时，防止紧跟着的第 6、7 下误点遮罩把密码框关闭
+        if (Environment.TickCount64 - _devPwdOpenedAtMs < DevPwdBackdropIgnoreMs)
+        {
+            e.Handled = true;
+            return;
+        }
+        HideDevPwdOverlay();
+        e.Handled = true;
+    }
+
+    private void OnDevPwdCardPressed(object? sender, PointerPressedEventArgs e) => e.Handled = true;
+
+    private void OnDevPwdKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            TryUnlockDeveloperMode();
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            HideDevPwdOverlay();
+        }
     }
 
     /// <summary>水电燃气内的板块切换：账单总览 / 国家电网 / 南方电网 / 手动记账。</summary>

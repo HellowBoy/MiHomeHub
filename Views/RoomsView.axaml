@@ -211,6 +211,16 @@
             </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
     </ItemsControl>
+    <!-- 设备分区标题：与上方「场景」区对齐，清晰区分两块内容 -->
+    <StackPanel Orientation="Horizontal" Spacing="7" Margin="8,6,0,8"
+                IsVisible="{Binding !ShowSkeleton}">
+        <Viewbox Classes="SecIc">
+            <Panel Width="24" Height="24">
+                <Path Classes="SecIc" Data="{StaticResource GeoGrid}" />
+            </Panel>
+        </Viewbox>
+        <TextBlock Classes="SecTitle" Text="设备" Margin="0" VerticalAlignment="Center" />
+    </StackPanel>
     <!-- 设备宫格：和首页房间宫格共用一个拖拽分区（Key = 房间），排序落盘后两边立刻对齐 -->
     <Panel ctl:CardDragSort.Zone="{Binding RoomDragZone}">
         <ctl:RecyclingItemsControl ItemsSource="{Binding Devices}" IsVisible="{Binding !ShowSkeleton}"

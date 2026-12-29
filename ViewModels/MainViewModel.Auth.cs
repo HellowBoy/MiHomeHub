@@ -763,6 +763,12 @@ public partial class MainViewModel : ObservableObject
         IsVoiceOpen = false;
         IsMusicOpen = false;
         IsHomeOpen = false;
+        _lightStateKnown = false;
+        _litRooms.Clear();
+        _litLightCounts.Clear();
+        _lightCounts.Clear();
+        AnyRoomLightOn = false;
+        LitRoomsTip = null;
         IsVoiceSending = false;
         VoiceHint = "";
         VoiceHintIsError = false;

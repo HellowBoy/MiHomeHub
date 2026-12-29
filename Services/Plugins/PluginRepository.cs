@@ -35,7 +35,7 @@ public static class PluginRepository
         "https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub-Plugins@main/index.json",
     };
 
-    /// <summary>联调用：环境变量 MIHOMEHUB_PLUGIN_INDEX 可把清单地址指到本地假服务（优先于 GitHub）。</summary>
+    /// <summary>联调用：环境变量 MIHOMEHUB_PLUGIN_INDEX 优先；其次读取「设置 → AI → 云端服务」里的配置。</summary>
     private static IEnumerable<string> EffectiveIndexUrls()
     {
         var custom = Environment.GetEnvironmentVariable("MIHOMEHUB_PLUGIN_INDEX");
@@ -44,7 +44,11 @@ public static class PluginRepository
             yield return custom.Trim();
             yield break;
         }
-        foreach (var url in IndexUrls) yield return url;
+        var cfg = CloudServiceConfigStore.Current;
+        if (!string.IsNullOrWhiteSpace(cfg.PluginIndexRawUrl)) yield return cfg.PluginIndexRawUrl.Trim();
+        if (!string.IsNullOrWhiteSpace(cfg.PluginIndexMirrorUrl)
+            && !string.Equals(cfg.PluginIndexMirrorUrl.Trim(), cfg.PluginIndexRawUrl?.Trim(), StringComparison.OrdinalIgnoreCase))
+            yield return cfg.PluginIndexMirrorUrl.Trim();
     }
 
     private static readonly TimeSpan CacheFreshFor = TimeSpan.FromMinutes(10);

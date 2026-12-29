@@ -51,11 +51,10 @@
         <StackPanel x:Name="VoiceBody" Spacing="10">
             <!-- 头部：声纹徽标（支持唤醒时点击唤醒当前设备）+ 名称 + 音箱下拉（复用设置里的 OptionPicker） -->
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                <Button Width="32" Height="32" Padding="0" MinWidth="0" MinHeight="0"
+                <Button x:Name="WakeButton" Width="32" Height="32" Padding="0" MinWidth="0" MinHeight="0"
                         Background="Transparent" BorderThickness="0" Focusable="False"
                         VerticalAlignment="Center"
                         IsEnabled="{Binding VoiceSpeakerCanWakeUp}"
-                        Command="{Binding WakeUpVoiceSpeakerCommand}"
                         ToolTip.Tip="{Binding VoiceWakeUpTip}">
                     <Button.Template>
                         <ControlTemplate>
@@ -84,7 +83,7 @@
                     </Button.Styles>
                     <ctl:VoiceBars Width="16" Height="16" HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
-                                   IsActive="{Binding IsVoiceListening}"
+                                   IsActive="{Binding IsVoiceBarsActive}"
                                    BarBrush="{DynamicResource Accent2Brush}" />
                 </Button>
                 <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" Spacing="1">

@@ -175,7 +175,7 @@ public sealed class DesktopAppearance
 public sealed class DesktopLayout
 {
     /// <summary>总开关：关掉后所有分区窗收起，但配置保留。</summary>
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
 
     public DesktopAppearance Appearance { get; set; } = new();
 

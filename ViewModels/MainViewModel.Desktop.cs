@@ -206,8 +206,8 @@ public partial class MainViewModel : IDeviceCardHost
     /// <summary>桌面分区弹窗是否开着（关掉时宿主窗口自行收起）。</summary>
     [ObservableProperty] private bool _isDevicePanelOpen;
 
-    /// <summary>桌面组件总开关：关掉只收起窗口，分区与外观配置都保留。</summary>
-    [ObservableProperty] private bool _desktopWidgetsEnabled = true;
+    /// <summary>桌面组件总开关：默认关闭；关掉只收起窗口，分区与外观配置都保留。</summary>
+    [ObservableProperty] private bool _desktopWidgetsEnabled = false;
 
     /// <summary>
     /// 摄像头实时画面与桌面监控分区在 macOS 上照常可用（内置画面源 + 系统解码）；

@@ -146,9 +146,9 @@ public partial class SetupWindow : Controls.SurfaceWindow
         }
 
         SwitchDesktop.IsChecked = true;
-        // 匿名统计：首次安装默认勾选；本机已有 telemetry.json（更新/重装）说明用户已做过选择，
+        // 匿名统计：首次安装默认关闭；本机已有 telemetry.json（更新/重装）说明用户已做过选择，
         // 安装器不会改它，这一行就不显示，避免出现「勾了却不生效」
-        SwitchTelemetry.IsChecked = true;
+        SwitchTelemetry.IsChecked = false;
         TelemetryRow.IsVisible = installed is null && !TelemetryService.HasSavedChoice;
         BtnChangePath.IsVisible = installed is null;
     }

@@ -163,6 +163,89 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     /// </summary>
     [JsonPropertyName("localip")] public string LocalIp { get; set; } = "";
 
+    /// <summary>设备 MAC 地址（云端设备列表返回时填充）。</summary>
+    [JsonPropertyName("mac")] public string Mac { get; set; } = "";
+
+    /// <summary>接入的 Wi-Fi SSID（部分 Wi-Fi 设备返回）。</summary>
+    [JsonPropertyName("ssid")] public string Ssid { get; set; } = "";
+
+    /// <summary>接入的路由器/AP BSSID（部分 Wi-Fi 设备返回）。</summary>
+    [JsonPropertyName("bssid")] public string Bssid { get; set; } = "";
+
+    /// <summary>Wi-Fi 信号强度（dBm，负数；云端不返回时为 null）。</summary>
+    [JsonPropertyName("rssi")] public int? Rssi { get; set; }
+
+    /// <summary>挂载的父网关 did（蓝牙/Zigbee 子设备常见）。</summary>
+    [JsonPropertyName("parent_id")] public string ParentId { get; set; } = "";
+
+    /// <summary>是否为网络基础设施（独立中枢、内置中枢路由或普通路由器）。</summary>
+    [JsonIgnore] public bool IsNetworkGateway => IsHub || HasRouterHub || IsRouter;
+
+    /// <summary>链路类型中文标签。</summary>
+    [JsonIgnore] public string LinkTypeLabel => Pid switch
+    {
+        0 => "Wi-Fi",
+        6 => "蓝牙直连",
+        16 => "蓝牙 Mesh",
+        17 => "设备组",
+        21 => "Zigbee",
+        _ => $"其他({Pid})",
+    };
+
+    /// <summary>Wi-Fi 信号质量文案；无 RSSI 时为空。</summary>
+    [JsonIgnore] public string SignalQualityText => Rssi switch
+    {
+        null => "",
+        >= -55 => "极佳",
+        >= -70 => "良好",
+        >= -82 => "一般",
+        _ => "较弱",
+    };
+
+    /// <summary>RSSI 展示文案（如 -58 dBm）。</summary>
+    [JsonIgnore] public string RssiText => Rssi is { } v ? $"{v} dBm" : "";
+
+    /// <summary>首页/全部设备卡片是否显示信号强度图标（仅在线且云端返回 RSSI 时显示，覆盖 Wi-Fi / BLE Mesh / BLE / Zigbee）。</summary>
+    [JsonIgnore] public bool ShowCardNetworkBadge => IsOnline && Rssi is not null;
+
+    /// <summary>信号等级是否分别为 4/3/2/1 格，供图标直接绑定。</summary>
+    [JsonIgnore] public bool SignalBars4 => IsOnline && SignalBars == 4;
+    [JsonIgnore] public bool SignalBars3 => IsOnline && SignalBars == 3;
+    [JsonIgnore] public bool SignalBars2 => IsOnline && SignalBars == 2;
+    [JsonIgnore] public bool SignalBars1 => IsOnline && SignalBars == 1;
+
+    /// <summary>卡片信号强度短文案（如 -47 dBm）。</summary>
+    [JsonIgnore] public string CardNetworkBadgeText => Rssi is { } v ? $"{v} dBm" : "";
+
+    /// <summary>信号等级（1~4 格，用于信号条图标渲染）。</summary>
+    [JsonIgnore] public int SignalBars => Rssi switch
+    {
+        null => 0,
+        >= -55 => 4,
+        >= -70 => 3,
+        >= -82 => 2,
+        _ => 1,
+    };
+
+    /// <summary>信号较弱（RSSI &lt; -75 dBm）时用琥珀色提示。</summary>
+    [JsonIgnore] public bool CardNetworkWeak => Rssi is < -75;
+
+    /// <summary>卡片信号强度悬停详情。</summary>
+    [JsonIgnore] public string CardNetworkTooltip
+    {
+        get
+        {
+            if (Rssi is not { } v) return "";
+            var q = SignalQualityText;
+            var sigText = q.Length > 0 ? $"{v} dBm（{q}）" : $"{v} dBm";
+            var parts = new List<string>(5) { LinkTypeLabel, sigText };
+            if (!string.IsNullOrWhiteSpace(Ssid)) parts.Add($"SSID: {Ssid}");
+            if (!string.IsNullOrWhiteSpace(LocalIp)) parts.Add($"IP: {LocalIp}");
+            if (!string.IsNullOrWhiteSpace(Mac)) parts.Add($"MAC: {Mac}");
+            return string.Join(" · ", parts);
+        }
+    }
+
     /// <summary>
     /// 旧 miIO 局域网协议的设备 token（设备列表原始响应的 token 字段，32 位十六进制）。
     /// 少数老设备（米家智能插座增强版）的功率只能走旧协议向设备直读，读取时才用；
@@ -1865,6 +1948,8 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
             IsOnline = parent.IsOnline;
             OnPropertyChanged(nameof(IsOnline));
             OnPropertyChanged(nameof(ShowCardPower));
+            OnPropertyChanged(nameof(ShowOfflineBadge));
+            OnPropertyChanged(nameof(OfflineBadgeText));
         }
         // 按键卡跟父设备用同一个图标口径：父设备那块面板的真机图照旧显示，
         // 没真机图时由 DeviceIconConverter 按父设备的 IconKey 画同款矢量图
@@ -5433,7 +5518,42 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         {
             Pid = other.Pid;
             OnPropertyChanged(nameof(IsBluetoothLink));
+            OnPropertyChanged(nameof(LinkTypeLabel));
+            OnPropertyChanged(nameof(ShowCardNetworkBadge));
+            OnPropertyChanged(nameof(CardNetworkBadgeText));
+            OnPropertyChanged(nameof(CardNetworkTooltip));
         }
+
+        // 补充网络元信息（mac / ssid / bssid / rssi / parent_id），只在有值时覆盖避免清掉缓存
+        var netTipDirty = false;
+        if (!string.IsNullOrWhiteSpace(other.Mac) && !string.Equals(Mac, other.Mac, StringComparison.Ordinal))
+        {
+            Mac = other.Mac;
+            netTipDirty = true;
+        }
+        if (!string.IsNullOrWhiteSpace(other.Ssid) && !string.Equals(Ssid, other.Ssid, StringComparison.Ordinal))
+        {
+            Ssid = other.Ssid;
+            netTipDirty = true;
+        }
+        if (!string.IsNullOrWhiteSpace(other.Bssid)) Bssid = other.Bssid;
+        if (other.Rssi is not null)
+        {
+            Rssi = other.Rssi;
+            OnPropertyChanged(nameof(RssiText));
+            OnPropertyChanged(nameof(SignalQualityText));
+            OnPropertyChanged(nameof(SignalBars));
+            OnPropertyChanged(nameof(SignalBars4));
+            OnPropertyChanged(nameof(SignalBars3));
+            OnPropertyChanged(nameof(SignalBars2));
+            OnPropertyChanged(nameof(SignalBars1));
+            OnPropertyChanged(nameof(ShowCardNetworkBadge));
+            OnPropertyChanged(nameof(CardNetworkBadgeText));
+            OnPropertyChanged(nameof(CardNetworkWeak));
+            netTipDirty = true;
+        }
+        if (netTipDirty) OnPropertyChanged(nameof(CardNetworkTooltip));
+        if (!string.IsNullOrWhiteSpace(other.ParentId)) ParentId = other.ParentId;
 
         if (!string.Equals(SpecType, other.SpecType, StringComparison.Ordinal))
         {
@@ -5506,8 +5626,17 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
             if (fromPoll) OnPropertyChanged(nameof(ValveStateText));
             OnPropertyChanged(nameof(ShowOfflineBadge));
             OnPropertyChanged(nameof(OfflineBadgeText));
+            OnPropertyChanged(nameof(ShowCardNetworkBadge));
+            OnPropertyChanged(nameof(SignalBars4));
+            OnPropertyChanged(nameof(SignalBars3));
+            OnPropertyChanged(nameof(SignalBars2));
+            OnPropertyChanged(nameof(SignalBars1));
         }
-        if (addressChanged) OnPropertyChanged(nameof(LocalIp));
+        if (addressChanged)
+        {
+            OnPropertyChanged(nameof(LocalIp));
+            OnPropertyChanged(nameof(CardNetworkTooltip));
+        }
         return onlineChanged;
     }
 

@@ -123,6 +123,22 @@ public static class AppSettingsStore
     public const bool DeveloperModeEntryEnabled = true;
 
     /// <summary>
+    /// 进入开发者模式时的默认密码（关于页版本号连点 5 次开启时校验）。
+    /// </summary>
+    public const string DefaultDeveloperModePassword = "admin";
+
+    /// <summary>是否已完成或跳过首次启动功能引导教程。</summary>
+    public static bool OnboardingDone { get; private set; }
+
+    /// <summary>当前生效的开发者模式密码；未单独配置时使用默认密码。</summary>
+    public static string DeveloperModePassword { get; private set; } = DefaultDeveloperModePassword;
+
+    /// <summary>校验进入开发者模式的密码。</summary>
+    public static bool VerifyDeveloperModePassword(string? input)
+        => !string.IsNullOrEmpty(input)
+           && string.Equals(input, string.IsNullOrEmpty(DeveloperModePassword) ? DefaultDeveloperModePassword : DeveloperModePassword, StringComparison.Ordinal);
+
+    /// <summary>
     /// 「一键智能排序」优先排在哪块屏：存那块屏的签名（设备名 + 边界）。
     /// 空 = 自动，仍按「当前操作的那块屏」起排。
     /// </summary>
@@ -871,6 +887,8 @@ public static class AppSettingsStore
                 DesktopCardDetailsAlways = dcda.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("developerMode", out var dev))
                 DeveloperMode = dev.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("onboardingDone", out var obd))
+                OnboardingDone = obd.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("arrangeScreenSig", out var asg) && asg.ValueKind == JsonValueKind.String)
                 ArrangeScreenSig = asg.GetString() ?? "";
             if (root.TryGetProperty("arrangeLeftToRight", out var alr))
@@ -1731,6 +1749,13 @@ public static class AppSettingsStore
         Save();
     }
 
+    public static void SetOnboardingDone(bool done)
+    {
+        if (OnboardingDone == done) return;
+        OnboardingDone = done;
+        Save();
+    }
+
     /// <summary>记住「一键智能排序」优先排在哪块屏；写空 = 回到自动（当前操作的那块屏优先）。</summary>
     public static void SetArrangeScreenSig(string? signature)
     {
@@ -2560,6 +2585,7 @@ public static class AppSettingsStore
             hoverExpand = HoverExpandEnabled,
             desktopCardDetailsAlways = DesktopCardDetailsAlways,
             developerMode = DeveloperMode,
+            onboardingDone = OnboardingDone,
             arrangeScreenSig = ArrangeScreenSig,
             arrangeLeftToRight = ArrangeLeftToRight,
             hideSwitches = HideSwitches,

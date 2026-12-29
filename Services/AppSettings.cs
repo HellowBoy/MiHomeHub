@@ -34,19 +34,34 @@ internal sealed class AppSettings
         ReadCommentHandling = JsonCommentHandling.Skip,
     };
 
-    private static AppSettings? _current;
+    private static AppSettings? _baseCurrent;
     private static readonly object Gate = new();
 
+    /// <summary>基础文件与本地覆盖文件（MiHomeHub.settings.json + .local.json）读取结果。</summary>
+    public static AppSettings BaseCurrent
+    {
+        get
+        {
+            if (_baseCurrent is not null) return _baseCurrent;
+            lock (Gate)
+            {
+                _baseCurrent ??= Load();
+                return _baseCurrent;
+            }
+        }
+    }
+
+    /// <summary>生效配置：优先使用「设置 → AI → 云端服务」保存的值，回落基础文件配置。</summary>
     public static AppSettings Current
     {
         get
         {
-            if (_current is not null) return _current;
-            lock (Gate)
+            var cfg = CloudServiceConfigStore.Current;
+            return new AppSettings
             {
-                if (_current is null) _current = Load();
-                return _current;
-            }
+                Endpoint = cfg.BackendEndpoint,
+                AppId = cfg.BackendAppId,
+            };
         }
     }
 

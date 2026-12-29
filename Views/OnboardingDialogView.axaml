@@ -1,0 +1,111 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MiHomeHub.ViewModels"
+             xmlns:ctl="using:MiHomeHub.Controls"
+             x:Class="MiHomeHub.Views.OnboardingDialogView"
+             x:DataType="vm:MainViewModel">
+    <ctl:DialogPopup Title="功能引导教程"
+                     IsOpen="{Binding IsOnboardingOpen}"
+                     CloseCommand="{Binding SkipOnboardingCommand}"
+                     CardWidth="640"
+                     CardMaxHeight="560"
+                     ContentMargin="28,16,28,24">
+        <ctl:DialogPopup.TitleAccessory>
+            <Border CornerRadius="10" Padding="10,4"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource AccentSoftBrush}">
+                <TextBlock Text="{Binding OnboardingStepText}"
+                           FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource Accent2Brush}" />
+            </Border>
+        </ctl:DialogPopup.TitleAccessory>
+
+        <StackPanel Spacing="18">
+            <!-- 步骤头部：大图标徽标 + 标题 + 副标题 -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <Border x:Name="StepBadge" Width="48" Height="48" CornerRadius="14"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource AccentSoftBrush}">
+                    <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Panel Width="24" Height="24">
+                            <Path x:Name="StepIcon" StrokeThickness="1.9"
+                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                  Stroke="{DynamicResource Accent2Brush}"
+                                  Data="{StaticResource GeoHome}" />
+                        </Panel>
+                    </Viewbox>
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding CurrentOnboardingStep.Title}"
+                               FontSize="18" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="{Binding CurrentOnboardingStep.Subtitle}"
+                               FontSize="13" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Text2Brush}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 当前步骤的功能细节卡片列表 -->
+            <ItemsControl ItemsSource="{Binding CurrentOnboardingStep.Tips}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="10" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:OnboardingTipItem">
+                        <Border Classes="Card" Padding="16,13">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                <Border Width="8" Height="8" CornerRadius="4"
+                                        Margin="2,6,0,0" VerticalAlignment="Top"
+                                        Background="{DynamicResource Accent2Brush}" />
+                                <StackPanel Grid.Column="1" Spacing="3">
+                                    <TextBlock Text="{Binding Title}"
+                                               FontSize="13.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="{Binding Detail}"
+                                               FontSize="12.5" TextWrapping="Wrap"
+                                               LineHeight="19"
+                                               Foreground="{DynamicResource Text2Brush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- 底部：步骤圆点 + 跳过 / 上一步 / 下一步 -->
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+                <Button Classes="BtnGhost" Height="34" Padding="16,0" Content="跳过引导"
+                        Command="{Binding SkipOnboardingCommand}" />
+
+                <!-- 指示点 -->
+                <ItemsControl x:Name="StepDots" Grid.Column="1"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              ItemsSource="{Binding OnboardingSteps}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OnboardingStepItem">
+                            <Border Width="7" Height="7" CornerRadius="3.5"
+                                    Background="{DynamicResource Text3Brush}"
+                                    Opacity="0.35" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <Button Classes="BtnGhost" Height="34" Padding="16,0" Content="上一步"
+                            IsVisible="{Binding CanOnboardingPrev}"
+                            Command="{Binding PrevOnboardingStepCommand}" />
+                    <Button Classes="BtnPrimary" Height="34" Padding="20,0"
+                            Content="{Binding OnboardingPrimaryText}"
+                            Command="{Binding NextOnboardingStepCommand}" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ctl:DialogPopup>
+</UserControl>

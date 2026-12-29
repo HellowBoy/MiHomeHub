@@ -630,16 +630,25 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>小爱面板左上角声纹徽标的悬停提示。</summary>
     public string VoiceWakeUpTip => VoiceSpeaker is { HasWakeUp: true } d
-        ? $"唤醒 {d.Name}"
+        ? $"按住唤醒 {d.Name}，松开退出"
         : "当前设备不支持唤醒";
 
-    private bool _isWakingVoiceSpeaker;
+    private bool _isVoiceWakeHolding;
+    private int _wakeHoldSeq;
+    private MijiaDevice? _wakeHoldDevice;
+    private Task<bool>? _wakeUpInFlight;
+    private long _wakeUpCompletedAtMs;
 
-    /// <summary>点击小爱面板左上角声纹图标：若当前设备支持 wake-up，下发唤醒动作。</summary>
-    [RelayCommand]
-    private async Task WakeUpVoiceSpeakerAsync()
+    /// <summary>是否正在按住声纹按钮唤醒音箱。</summary>
+    public bool IsVoiceWakeHolding => _isVoiceWakeHolding;
+
+    /// <summary>声纹动画激活态：本机麦克风聆听中或按住音箱唤醒中。</summary>
+    public bool IsVoiceBarsActive => IsVoiceListening || _isVoiceWakeHolding;
+
+    /// <summary>按下小爱面板左上角声纹图标：下发 wake-up 唤醒当前音箱，松开时由 <see cref="EndVoiceWakeHoldAsync"/> 静默退出。</summary>
+    public async Task BeginVoiceWakeHoldAsync()
     {
-        if (_isWakingVoiceSpeaker) return;
+        if (_isVoiceWakeHolding) return;
         if (_client is not { } client)
         {
             SetVoiceHint("正在连接米家，稍后再试", true);
@@ -653,32 +662,118 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        _isWakingVoiceSpeaker = true;
+        var seq = ++_wakeHoldSeq;
+        _isVoiceWakeHolding = true;
+        _wakeHoldDevice = d;
+        _voiceWakeHintDid = d.Did;
+        _voiceWakeHintToken++;
+        OnPropertyChanged(nameof(IsVoiceWakeHolding));
+        OnPropertyChanged(nameof(IsVoiceBarsActive));
+
         SetVoiceHint($"正在唤醒 {d.Name}…", false);
+        var wakeTask = RunWakeUpCoreAsync(client, d, seq);
+        _wakeUpInFlight = wakeTask;
+        var ok = await wakeTask;
+        if (_wakeHoldSeq == seq && _isVoiceWakeHolding)
+        {
+            if (ok) SetVoiceHint($"已唤醒 {d.Name}（松开退出）", false);
+        }
+    }
+
+    private async Task<bool> RunWakeUpCoreAsync(MijiaClient client, MijiaDevice d, int? seq = null)
+    {
         try
         {
             await client.RunActionAsync(d.TargetDid, d.WakeUpSiid, d.WakeUpAiid);
+            _wakeUpCompletedAtMs = Environment.TickCount64;
             Log($"唤醒音箱：{d.Name}（siid={d.WakeUpSiid}, aiid={d.WakeUpAiid}）");
-            SetVoiceHint($"已唤醒 {d.Name}", false);
-            _voiceWakeHintDid = d.Did;
-            var token = _voiceWakeHintToken;
-            // 唤醒提示停留 4 秒后自动收回，避免长期停留在「已唤醒」状态
-            _ = Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                await Task.Delay(4000);
-                if (_voiceWakeHintToken == token && _voiceWakeHintDid == d.Did)
-                    SetVoiceHint("", false);
-            });
+            return true;
         }
         catch (Exception ex)
         {
-            SetVoiceHint($"唤醒失败：{ex.Message}", true);
+            if (seq is null || (_wakeHoldSeq == seq && string.Equals(_voiceWakeHintDid, d.Did, StringComparison.Ordinal)))
+                SetVoiceHint($"唤醒失败：{ex.Message}", true);
             Log($"唤醒 {d.Name} 失败（siid={d.WakeUpSiid}, aiid={d.WakeUpAiid}）：{ex.Message}");
+            return false;
         }
-        finally
+    }
+
+    /// <summary>松开小爱面板左上角声纹图标：等待 wake-up 完成后静默下发「退下」关闭唤醒。</summary>
+    public async Task EndVoiceWakeHoldAsync()
+    {
+        if (!_isVoiceWakeHolding) return;
+
+        var seq = ++_wakeHoldSeq;
+        var d = _wakeHoldDevice;
+        var wakeTask = _wakeUpInFlight;
+        _isVoiceWakeHolding = false;
+        _wakeHoldDevice = null;
+        _wakeUpInFlight = null;
+        OnPropertyChanged(nameof(IsVoiceWakeHolding));
+        OnPropertyChanged(nameof(IsVoiceBarsActive));
+
+        if (d == null || _client is not { } client) return;
+
+        // 保证 wake-up 先完成再发退出，防止快速轻点时两条云端指令乱序
+        var wakeOk = true;
+        if (wakeTask != null)
         {
-            _isWakingVoiceSpeaker = false;
+            wakeOk = await wakeTask;
         }
+        if (!wakeOk) return;
+
+        // 刚唤醒成功就松手时，给音箱固件留一点进入聆听态的缓冲时间
+        var elapsed = Environment.TickCount64 - _wakeUpCompletedAtMs;
+        if (elapsed >= 0 && elapsed < 250)
+        {
+            await Task.Delay((int)(250 - elapsed));
+        }
+
+        // 若期间用户又按下了按钮，不再发旧的退出指令
+        if (_wakeHoldSeq != seq) return;
+
+        if (!d.HasTextDirective)
+        {
+            if (string.Equals(SelectedVoiceSpeakerValue as string, d.Did, StringComparison.Ordinal))
+                SetVoiceHint($"已松开，{d.Name} 不支持远程关闭唤醒", false);
+            return;
+        }
+
+        try
+        {
+            await client.SendTextDirectiveAsync(d, "退下", silent: true);
+            Log($"关闭唤醒：{d.Name}（静默指令：退下）");
+            if (_wakeHoldSeq == seq && string.Equals(SelectedVoiceSpeakerValue as string, d.Did, StringComparison.Ordinal))
+            {
+                SetVoiceHint($"已关闭 {d.Name} 唤醒", false);
+                _voiceWakeHintDid = d.Did;
+                var token = ++_voiceWakeHintToken;
+                DispatcherTimer.RunOnce(() =>
+                {
+                    if (_voiceWakeHintToken == token && _voiceWakeHintDid == d.Did)
+                        SetVoiceHint("", false);
+                }, TimeSpan.FromMilliseconds(2500));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_wakeHoldSeq == seq && string.Equals(SelectedVoiceSpeakerValue as string, d.Did, StringComparison.Ordinal))
+                SetVoiceHint($"关闭唤醒失败：{ex.Message}", true);
+            Log($"关闭 {d.Name} 唤醒失败：{ex.Message}");
+        }
+    }
+
+    /// <summary>保留原命令名供兼容调用，等价于触发一次唤醒。</summary>
+    [RelayCommand]
+    private async Task WakeUpVoiceSpeakerAsync()
+    {
+        if (_client is not { } client || VoiceSpeaker is not { } d || !d.HasWakeUp) return;
+        if (!d.IsOnline)
+        {
+            SetVoiceHint($"{d.Name} 离线，无法唤醒", true);
+            return;
+        }
+        await RunWakeUpCoreAsync(client, d);
     }
 
     /// <summary>把输入框里的话交给默认音箱的 execute-text-directive 动作。</summary>
@@ -796,7 +891,11 @@ public partial class MainViewModel : ObservableObject
     /// <summary>底部常驻说明只在既没在听、也没反馈时显示。点听期间让位给流式声波。</summary>
     public bool ShowVoiceIdleHint => !HasVoiceHint && !IsVoiceListening;
 
-    partial void OnIsVoiceListeningChanged(bool value) => OnPropertyChanged(nameof(ShowVoiceIdleHint));
+    partial void OnIsVoiceListeningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowVoiceIdleHint));
+        OnPropertyChanged(nameof(IsVoiceBarsActive));
+    }
 
     private VolcAsrSession? _voiceDictation;
     private bool _voiceConnecting;

@@ -725,9 +725,13 @@ public partial class MainViewModel : ObservableObject
     partial void OnTelemetryEnabledChanged(bool value)
     {
         TelemetryService.SetEnabled(value);
-        TelemetryHint = TelemetryService.StatusText + TelemetryPrivacySuffix;
+        RefreshTelemetryHint();
         Log(value ? "已开启匿名使用统计" : "已关闭匿名使用统计");
     }
+
+    /// <summary>重新读取匿名使用统计状态文案（例如修改云端服务后台地址后刷新）。</summary>
+    public void RefreshTelemetryHint()
+        => TelemetryHint = TelemetryService.StatusText + TelemetryPrivacySuffix;
 
     /// <summary>由 App 注入：真正退出进程（安装器需要先关掉自己才能替换 app 目录）。</summary>
     public Action? RequestExit { get; set; }
@@ -1608,6 +1612,9 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>设置 → 语音：豆包流式识别的凭证，与两处麦克风共用一份配置。</summary>
     public SpeechSettingsVm Speech { get; } = new();
+
+    /// <summary>设置 → AI → 云端服务：自有后台及 GitHub / jsDelivr 分发地址。</summary>
+    public CloudServiceSettingsVm CloudServices { get; } = new();
 
     /// <summary>换城市弹窗里的天气数据源：自填的和风天气 API Key / Host，留空继续用 Open-Meteo。</summary>
     public WeatherSettingsVm WeatherSettings { get; } = new();
@@ -5577,13 +5584,14 @@ HomeWatchTick();
         BannerIconKey = Rooms.FirstOrDefault(c => c.Name == _selectedRoom)?.IconKey ?? "house";
         BannerCustomIcon = Rooms.FirstOrDefault(c => c.Name == _selectedRoom)?.CustomIcon;
         BannerTotal = list.Count;
-        BannerOn = list.Count(d => d.IsOn);
+        // 与首页统计一致：离线或已隐藏设备不计入开启数
+        BannerOn = list.Count(d => d.IsOnline && !d.IsHidden && d.IsOn);
         // 离线数要和房间底部离线区一致：组里掉线的那一盏也算一台，组本身仍在线
         BannerOffline = list.Count(d => !d.IsOnline)
             + OfflineGroupMemberRows().Count(d =>
                 _selectedRoom == "全部" || string.Equals(d.RoomName, _selectedRoom, StringComparison.Ordinal));
-        BannerLightOn = list.Sum(d => d.IsOnline ? d.LitLightUnits : 0);
-        BannerLightTotal = list.Sum(d => d.IsOnline ? d.LightUnitCount : 0);
+        BannerLightOn = list.Sum(d => d.IsOnline && !d.IsHidden ? d.LitLightUnits : 0);
+        BannerLightTotal = list.Sum(d => d.IsOnline && !d.IsHidden ? d.LightUnitCount : 0);
     }
 
     /// <summary>

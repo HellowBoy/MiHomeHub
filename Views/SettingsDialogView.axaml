@@ -154,6 +154,7 @@ xmlns:svc="clr-namespace:MiHomeHub.Services"
             <Setter Property="Foreground" Value="White" />
         </Style>
     </UserControl.Styles>
+    <Panel>
     <ctl:DialogPopup x:Name="SettingsPopup"
                      Title="设置"
                      IsOpen="{Binding IsSettingsOpen}"
@@ -464,6 +465,33 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             </StackPanel>
                             <ToggleButton Classes="Switch" Grid.Column="2" VerticalAlignment="Center"
                                           IsChecked="{Binding ToastPauseFullscreen, Mode=TwoWay}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 引导教程：首次启动自动弹出一次，用户随时可在此重新查看 -->
+                <Border Classes="Card">
+                    <StackPanel Spacing="16">
+                        <TextBlock Text="引导教程" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource AccentSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource Accent2Brush}" Data="{StaticResource GeoScene}" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="功能引导教程" FontSize="13.5" FontWeight="Normal"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="分步了解首页卡片、场景联动、小爱语音、摄像头回看与极客版等细节用法"
+                                           Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="BtnGhost" Height="34" Padding="16,0"
+                                    VerticalAlignment="Center"
+                                    Content="重新引导"
+                                    Command="{Binding OpenOnboardingCommand}" />
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -1653,6 +1681,8 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 Tag="1" Click="OnAiSubTabClick" Content="绘画模型" />
                         <Button Classes="SubTab" Classes.on="{Binding AiSettingsSection, Converter={StaticResource IntEq}, ConverterParameter=2}"
                                 Tag="2" Click="OnAiSubTabClick" Content="语音识别" />
+                        <Button Classes="SubTab" Classes.on="{Binding AiSettingsSection, Converter={StaticResource IntEq}, ConverterParameter=3}"
+                                Tag="3" Click="OnAiSubTabClick" Content="云端服务" />
                     </ctl:SlidingTabPanel>
                 </Border>
 
@@ -2106,6 +2136,94 @@ Tag="3" Click="OnTabClick" Content="外观" />
                         </Grid>
                     </StackPanel>
                 </Border>
+
+                <!-- 云端服务：作者自有后台 + GitHub / jsDelivr 开源分发与插件市场 -->
+                <StackPanel Spacing="14" IsVisible="{Binding AiSettingsSection, Converter={StaticResource IntEq}, ConverterParameter=3}">
+                    <Border Classes="Card">
+                        <StackPanel Spacing="14">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="作者自有后台" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="用于更新检查与匿名统计；留空后台地址或 App ID 可禁用自有后台"
+                                           FontSize="11.5" Foreground="{DynamicResource Text3Brush}" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="110,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="10">
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="后台地址" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="1"
+                                         Text="{Binding CloudServices.BackendEndpoint, Mode=TwoWay}"
+                                         Watermark="https://api.feiyux.cn/api"
+                                         FontSize="12.5" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="App ID" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1"
+                                         Text="{Binding CloudServices.BackendAppIdText, Mode=TwoWay}"
+                                         Watermark="12"
+                                         FontSize="12.5" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="Card">
+                        <StackPanel Spacing="14">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="GitHub / jsDelivr 分发与插件市场" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="可替换为自有 GitHub 仓库、镜像 CDN 或内网静态服务地址"
+                                           FontSize="11.5" Foreground="{DynamicResource Text3Brush}" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="110,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="更新仓库" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="0" Grid.Column="1"
+                                         Text="{Binding CloudServices.UpdateRepoBase, Mode=TwoWay}"
+                                         Watermark="https://github.com/Feiyudevs/MiHomeHub"
+                                         FontSize="12.5" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="更新镜像" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1"
+                                         Text="{Binding CloudServices.UpdateMirrorUrl, Mode=TwoWay}"
+                                         Watermark="https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub@main/update.json"
+                                         FontSize="12.5" />
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="插件索引主址" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="2" Grid.Column="1"
+                                         Text="{Binding CloudServices.PluginIndexRawUrl, Mode=TwoWay}"
+                                         Watermark="https://raw.githubusercontent.com/Feiyudevs/MiHomeHub-Plugins/main/index.json"
+                                         FontSize="12.5" />
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="插件索引镜像" FontSize="12.5"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="3" Grid.Column="1"
+                                         Text="{Binding CloudServices.PluginIndexMirrorUrl, Mode=TwoWay}"
+                                         Watermark="https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub-Plugins@main/index.json"
+                                         FontSize="12.5" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,0">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6"
+                                            VerticalAlignment="Center" IsVisible="{Binding CloudServices.StatusIsOk}">
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                             Fill="{DynamicResource GreenBrush}" />
+                                    <TextBlock Text="{Binding CloudServices.StatusText}" FontSize="12"
+                                               Foreground="{DynamicResource GreenBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6"
+                                            VerticalAlignment="Center" IsVisible="{Binding CloudServices.StatusIsError}">
+                                    <Ellipse Width="7" Height="7" VerticalAlignment="Center"
+                                             Fill="{DynamicResource DangerBrush}" />
+                                    <TextBlock Text="{Binding CloudServices.StatusText}" FontSize="12"
+                                               Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="BtnGhost" Height="32" Padding="14,0"
+                                        Content="恢复默认"
+                                        Command="{Binding CloudServices.ResetDefaultsCommand}" />
+                                <Button Grid.Column="2" Classes="BtnPrimary" Height="32" Padding="16,0"
+                                        Content="保存"
+                                        Command="{Binding CloudServices.SaveCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </StackPanel>
 
 
@@ -2390,4 +2508,42 @@ Tag="3" Click="OnTabClick" Content="外观" />
             </StackPanel>
         </StackPanel>
     </ctl:DialogPopup>
+
+    <!-- 开发者模式密码确认浮层：关于页版本号连点 5 次进入开发者模式时弹出 -->
+    <Border x:Name="DevPwdOverlay"
+            IsVisible="False"
+            Background="#99000000"
+            PointerPressed="OnDevPwdBackdropPressed">
+        <Border Classes="Card"
+                Width="360"
+                Padding="24,22"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                PointerPressed="OnDevPwdCardPressed">
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="进入开发者模式" FontSize="15.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="请输入开发者模式密码以开启相关功能入口"
+                               Classes="Hint Sub" FontSize="12" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBox x:Name="DevPwdBox"
+                         Height="38"
+                         PasswordChar="●"
+                         Watermark="请输入密码"
+                         KeyDown="OnDevPwdKeyDown" />
+                <TextBlock x:Name="DevPwdError"
+                           IsVisible="False"
+                           FontSize="12"
+                           Foreground="{DynamicResource DangerBrush}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,4,0,0">
+                    <Button Classes="BtnGhost" Height="34" Padding="18,0" Content="取消"
+                            Click="OnDevPwdCancelClick" />
+                    <Button Classes="BtnPrimary" Height="34" Padding="18,0" Content="确认开启"
+                            Click="OnDevPwdConfirmClick" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Border>
+    </Panel>
 </UserControl>

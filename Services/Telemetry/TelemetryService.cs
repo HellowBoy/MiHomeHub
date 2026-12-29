@@ -62,7 +62,7 @@ internal sealed class TelemetryConfig
 internal static class TelemetryService
 {
     /// <summary>没有经过任何选择时的初始开关：默认开启，用户可随时在设置里关掉。</summary>
-    public const bool DefaultEnabled = true;
+    public const bool DefaultEnabled = false;
 
     /// <summary>
     /// 默认不内置任何上报地址：开源版本不带私有后台，地址由本机配置
@@ -148,7 +148,7 @@ internal static class TelemetryService
     /// </summary>
     /// <returns>是否真的写了配置文件。</returns>
     public static bool ApplyFirstRunDefault()
-        => OperatingSystem.IsMacOS() && ApplyInstallDefault(enabled: true);
+        => OperatingSystem.IsMacOS() && ApplyInstallDefault(enabled: false);
 
     /// <summary>事件是否会被发送：用户开启 + 已配置 app_id + 地址可用。</summary>
     public static bool IsSending => EnsureLoaded().Enabled && _config.AppId > 0 && !string.IsNullOrWhiteSpace(_config.Endpoint);
@@ -504,6 +504,8 @@ internal static class TelemetryService
 
     // ─────────────────────────────── 配置 ───────────────────────────────
 
+    private static bool _cloudHooked;
+
     private static TelemetryConfig EnsureLoaded()
     {
         if (_loaded) return _config;
@@ -512,7 +514,30 @@ internal static class TelemetryService
             if (_loaded) return _config;
             _config = LoadConfig();
             _loaded = true;
+            if (!_cloudHooked)
+            {
+                _cloudHooked = true;
+                CloudServiceConfigStore.Changed += OnCloudServiceConfigChanged;
+            }
             return _config;
+        }
+    }
+
+    /// <summary>云端服务设置变更后热更新 Endpoint 与 AppId，避免必须重启软件才生效。</summary>
+    private static void OnCloudServiceConfigChanged()
+    {
+        lock (Gate)
+        {
+            if (!_loaded) return;
+            var settings = AppSettings.Current;
+            var endpoint = settings.Endpoint?.Trim() ?? "";
+            var appId = settings.AppId;
+            var envEndpoint = Environment.GetEnvironmentVariable("MIHOMEHUB_API_BASE")?.Trim();
+            if (!string.IsNullOrEmpty(envEndpoint)) endpoint = envEndpoint;
+            var envApp = Environment.GetEnvironmentVariable("MIHOMEHUB_APP_ID")?.Trim();
+            if (int.TryParse(envApp, out var parsedAppId)) appId = parsedAppId;
+            _config.Endpoint = endpoint;
+            _config.AppId = appId;
         }
     }
 

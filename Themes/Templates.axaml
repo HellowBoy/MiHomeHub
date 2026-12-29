@@ -1,4 +1,4 @@
-﻿<ResourceDictionary
+<ResourceDictionary
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ani="clr-namespace:Avalonia.Animation.Easings;assembly=Avalonia.Base"
@@ -381,6 +381,32 @@
                                     <TextBlock Text="灯" FontSize="9.5" FontWeight="Normal"
                                                Foreground="{DynamicResource Accent2Brush}" />
                                 </Border>
+                                <!-- 信号强度图标：紧跟设备名后，仅在线且有 RSSI 时显示（Wi-Fi / Mesh / BLE / Zigbee 通用），悬停看连接方式与 dBm -->
+                                <Canvas Width="12" Height="10" Margin="6,0,0,0"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding ShowCardNetworkBadge}"
+                                        ToolTip.Tip="{Binding CardNetworkTooltip}">
+                                    <!-- 底轨 4 格（弱透明背景）；Stretch="None" 共享 12×10 坐标系，避免低信号格被单独拉伸变形 -->
+                                    <Path Stretch="None"
+                                          Fill="{DynamicResource Text3Brush}" Opacity="0.25"
+                                          Data="M0,7.2 H2 V10 H0 Z M3.2,5 H5.2 V10 H3.2 Z M6.4,2.8 H8.4 V10 H6.4 Z M9.6,0.5 H11.6 V10 H9.6 Z" />
+                                    <Path Stretch="None"
+                                          Fill="{DynamicResource GreenBrush}"
+                                          IsVisible="{Binding SignalBars4}"
+                                          Data="M0,7.2 H2 V10 H0 Z M3.2,5 H5.2 V10 H3.2 Z M6.4,2.8 H8.4 V10 H6.4 Z M9.6,0.5 H11.6 V10 H9.6 Z" />
+                                    <Path Stretch="None"
+                                          Fill="{DynamicResource GreenBrush}"
+                                          IsVisible="{Binding SignalBars3}"
+                                          Data="M0,7.2 H2 V10 H0 Z M3.2,5 H5.2 V10 H3.2 Z M6.4,2.8 H8.4 V10 H6.4 Z" />
+                                    <Path Stretch="None"
+                                          Fill="{DynamicResource AmberBrush}"
+                                          IsVisible="{Binding SignalBars2}"
+                                          Data="M0,7.2 H2 V10 H0 Z M3.2,5 H5.2 V10 H3.2 Z" />
+                                    <Path Stretch="None"
+                                          Fill="{DynamicResource AmberBrush}"
+                                          IsVisible="{Binding SignalBars1}"
+                                          Data="M0,7.2 H2 V10 H0 Z" />
+                                </Canvas>
                             </ctl:TextBadgeRow>
                             <StackPanel Orientation="Vertical" Spacing="1" HorizontalAlignment="Stretch">
                                 <!-- 房间 + 读数：读数一项一枚小标签，排不下就整枚换到下一行，

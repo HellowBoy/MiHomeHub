@@ -1746,7 +1746,8 @@ public partial class MainViewModel : ObservableObject
         if (!device.IsOnline && !(device.Channels.Count == 1 && device.Channels[0].IsBound))
         {
             Log($"{device.Name} 离线，指令未下发");
-            device.IsOn = !device.IsOn;
+            if (device.ShowCardMarkedLightSwitch) device.SyncCardPowerChecked();
+            else device.IsOn = !device.IsOn;
             return;
         }
         device.PendingUntilMs = Environment.TickCount64 + SuppressMs;

@@ -131,7 +131,8 @@ internal static class UpdateService
         {
             var env = Environment.GetEnvironmentVariable("MIHOMEHUB_UPDATE_REPO")?.Trim();
             if (!string.IsNullOrEmpty(env)) return env.TrimEnd('/');
-            return RepoBase;
+            var custom = CloudServiceConfigStore.Current.UpdateRepoBase;
+            return !string.IsNullOrWhiteSpace(custom) ? custom.TrimEnd('/') : RepoBase;
         }
     }
 
@@ -140,7 +141,16 @@ internal static class UpdateService
     /// <summary>测试通道：固定的滚动 tag <c>test</c>，Release 标为 pre-release，正式通道永远看不到。</summary>
     private static string TestManifestUrl => ReleaseRepoBase + "/releases/download/test/" + ManifestFileName;
     /// <summary>镜像：仓库根的 update.json（jsDelivr 加速，GitHub 主站不通时兜底）；只镜像正式通道。</summary>
-    private static string MirrorManifestUrl => "https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub@main/update.json";
+    private static string MirrorManifestUrl
+    {
+        get
+        {
+            var custom = CloudServiceConfigStore.Current.UpdateMirrorUrl;
+            return !string.IsNullOrWhiteSpace(custom)
+                ? custom.Trim()
+                : CloudServiceConfig.DefaultUpdateMirrorUrl;
+        }
+    }
 
     /// <summary>
     /// 可选的后台更新源：地址与 app_id 不写死在代码里（开源仓库不该带私有后台），

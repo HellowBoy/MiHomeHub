@@ -34,6 +34,28 @@ public partial class VoicePanelView : UserControl
             () => Vm?.IsVoiceListening == true,
             () => Vm?.StartVoiceDictationCommand.Execute(null),
             () => Vm?.StopVoiceDictationCommand.Execute(null));
+
+        // 声纹按钮：按下唤醒音箱，松开（或失去捕获）静默退出唤醒；仅用 Tunnel 避免同一手势触发两次
+        WakeButton.AddHandler(PointerPressedEvent, OnWakePointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        WakeButton.AddHandler(PointerReleasedEvent, OnWakePointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        WakeButton.AddHandler(PointerCaptureLostEvent, OnWakePointerCaptureLost, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    private void OnWakePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!WakeButton.IsEnabled) return;
+        if (!e.GetCurrentPoint(WakeButton).Properties.IsLeftButtonPressed) return;
+        _ = Vm?.BeginVoiceWakeHoldAsync();
+    }
+
+    private void OnWakePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _ = Vm?.EndVoiceWakeHoldAsync();
+    }
+
+    private void OnWakePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        _ = Vm?.EndVoiceWakeHoldAsync();
     }
 
     /// <summary>

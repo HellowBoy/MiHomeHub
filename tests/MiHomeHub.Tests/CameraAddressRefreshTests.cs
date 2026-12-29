@@ -52,7 +52,7 @@ public class CameraAddressRefreshTests
             else device.UpdateFrom(updated);
         }
         Assert.Equal(updated.LocalIp, device.LocalIp);
-        Assert.Equal(new[] { nameof(MijiaDevice.LocalIp) }, changes);
+        Assert.Equal(new[] { nameof(MijiaDevice.LocalIp), nameof(MijiaDevice.CardNetworkTooltip) }, changes);
     }
 
     [Theory]
