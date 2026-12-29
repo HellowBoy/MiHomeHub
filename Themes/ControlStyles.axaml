@@ -1884,8 +1884,7 @@
                     <Border Name="Card" MinHeight="80" CornerRadius="16" Margin="8">
                         <Panel>
                             <!-- 光晕铺满整卡，靠自身圆角贴合卡片，避免硬边色块 -->
-                            <!-- Style 模板无 x:DataType：DataContext 类型由运行时内容决定，这里退回反射绑定 -->
-                            <Border Name="Glow" CornerRadius="16" Background="{ReflectionBinding GlowBrush}"
+                            <Border Name="Glow" CornerRadius="16"
                                     IsHitTestVisible="False"/>
                             <Border Padding="12">
                                 <ContentPresenter Content="{TemplateBinding Content}"
@@ -1925,8 +1924,7 @@
                     <Border Name="Card" MinHeight="152" CornerRadius="16" Margin="8">
                         <Panel>
                             <!-- 光晕铺满整卡，靠自身圆角贴合卡片，避免硬边色块 -->
-                            <!-- Style 模板无 x:DataType：DataContext 类型由运行时内容决定，这里退回反射绑定 -->
-                            <Border Name="Glow" CornerRadius="16" Background="{ReflectionBinding GlowBrush}"
+                            <Border Name="Glow" CornerRadius="16"
                                     IsHitTestVisible="False"/>
                             <Border Padding="18">
                                 <ContentPresenter Content="{TemplateBinding Content}"

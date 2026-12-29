@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MiHomeHub.Models;
 using MiHomeHub.Services.ThirdParty;
 
@@ -17,7 +18,7 @@ namespace MiHomeHub.Services;
 /// 只缓存设备本身（名称 / 房间 / 型号等），开关状态不参与序列化：启动一律按关显示，等状态回读再点亮。
 /// 多账号起按账号分文件（devices-&lt;uid&gt;.json）：切号后不会把上一个账号的设备当秒开数据铺出来。
 /// </summary>
-public static class DeviceCacheStore
+public static partial class DeviceCacheStore
 {
     private static readonly string Dir = AppPaths.DataDir;
 
@@ -36,11 +37,11 @@ public static class DeviceCacheStore
         }
     }
 
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        // 房间名由 homelist 反查后写入 MijiaDevice.RoomName，缓存要一并带上
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never
-    };
+    /// <summary>源生成 JSON 上下文：启动加载 / 保存设备缓存零反射，缩短冷启动耗时。</summary>
+    [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.Never)]
+    [JsonSerializable(typeof(Payload))]
+    [JsonSerializable(typeof(List<MijiaDevice>))]
+    private sealed partial class DeviceCacheJsonContext : JsonSerializerContext;
 
     /// <summary>缓存格式版本：2 起带外层对象，1 是裸数组。</summary>
     private const int FormatVersion = 2;
@@ -81,7 +82,7 @@ public static class DeviceCacheStore
             // 设备列表照常可用；开关按关显示，等状态回读再点亮。
             if (text.TrimStart().StartsWith('['))
             {
-                var legacy = JsonSerializer.Deserialize<List<MijiaDevice>>(text, Json);
+                var legacy = JsonSerializer.Deserialize(text, DeviceCacheJsonContext.Default.ListMijiaDevice);
                 if (legacy is not { Count: > 0 }) return null;
                 // 旧版本缓存里可能混进过第三方投影（品类 / 名称 / 离线状态都是当时那份的），
                 // 一律剔掉让第三方自己按当次扫描重建
@@ -89,7 +90,7 @@ public static class DeviceCacheStore
                 return cleaned.Count > 0 ? cleaned : null;
             }
 
-            var payload = JsonSerializer.Deserialize<Payload>(text, Json);
+            var payload = JsonSerializer.Deserialize(text, DeviceCacheJsonContext.Default.Payload);
             if (payload?.Devices is not { Count: > 0 } devices) return null;
             var clean = devices.Where(d => !ThirdPartyHub.Instance.Handles(d.Did)).ToList();
             return clean.Count > 0 ? clean : null;
@@ -112,7 +113,7 @@ public static class DeviceCacheStore
             // 落盘只会让缓存里多一批「上次离线」的假设备
             var persistent = devices.Where(d => !ThirdPartyHub.Instance.Handles(d.Did)).ToList();
             if (persistent.Count == 0) return;
-            var payload = JsonSerializer.Serialize(new Payload { Devices = persistent }, Json);
+            var payload = JsonSerializer.Serialize(new Payload { Devices = persistent }, DeviceCacheJsonContext.Default.Payload);
             JsonFile.WriteAllText(FilePath, payload);
         }
         catch
