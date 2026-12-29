@@ -195,10 +195,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _voiceToastIsError;
     private CancellationTokenSource? _voiceToastCts;
 
-    private void ShowVoiceToast(string text, bool isError = false, int seconds = VoiceToastSeconds)
+    private void ShowVoiceToast(string text, bool isError = false, int? seconds = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        // 统一走默认消息通知组件（HotkeyToast），样式、固定/取消固定按钮与主界面右下角定位完全一致
+        // 统一走默认消息通知组件（HotkeyToast），样式、固定/取消固定按钮与主界面右下角定位完全一致；
+        // 未显式指定 seconds 时跟随全局「提示消失方式」设置
         HotkeyToast.Show(
             "小爱同学",
             text,

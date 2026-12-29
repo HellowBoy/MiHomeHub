@@ -360,6 +360,7 @@ public partial class MainViewModel : ObservableObject
     public IReadOnlyList<OptionItem> ToastDismissOptions { get; } =
     [
         new() { Label = "手动关闭", Value = 0 },
+        new() { Label = "3 秒后消失", Value = 3 },
         new() { Label = "5 秒后消失", Value = 5 },
         new() { Label = "30 秒后消失", Value = 30 },
         new() { Label = "5 分钟后消失", Value = 300 },

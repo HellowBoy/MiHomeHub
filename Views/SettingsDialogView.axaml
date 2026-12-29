@@ -425,7 +425,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                               SelectedValue="{Binding ToastDismissSeconds}" />
                             <ctl:NumberStepper Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0"
                                                IsVisible="{Binding IsToastDismissCustom}"
-                                               Minimum="1" Maximum="3600" Step="5" Unit="秒" ValueWidth="44"
+                                               Minimum="1" Maximum="3600" Step="1" Unit="秒" ValueWidth="44"
                                                Value="{Binding ToastDismissCustomSeconds, Mode=TwoWay}" />
                         </Grid>
                         <!-- 提示最多同时叠几条：超出的先收掉最旧的一条 -->
