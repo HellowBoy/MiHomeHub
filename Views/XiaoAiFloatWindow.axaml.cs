@@ -12,13 +12,16 @@ using MiHomeHub.ViewModels;
 namespace MiHomeHub.Views;
 
 /// <summary>
-/// 桌面「小爱同学」悬浮胶囊：长按 160ms 进入语音聆听，松开自动发送指令；
-/// 拖动超过 6px 时移动位置并持久化到 app.json。样式与主界面标题栏小爱胶囊一致。
+/// 桌面「小爱同学」悬浮圆环：
+/// - 长按 100ms 进入语音聆听（提前开麦避免吞首字），松开自动发送指令；
+/// - 拖动阈值按 DPI 缩放（10 逻辑 dp），避免高分屏手抖误判拖动取消录音；
+/// - 靠近屏幕边缘（≤ 48 逻辑 dp）自动缩小半透明停靠，悬停 / 拖动 / 聆听时恢复正常大小。
 /// </summary>
 public partial class XiaoAiFloatWindow : Window
 {
-    private const double DragThresholdPx = 6.0;
-    private const int HoldDelayMs = 160;
+    private const double DragThresholdDip = 10.0;
+    private const double EdgeDockThresholdDip = 48.0;
+    private const int HoldDelayMs = 100;
 
     private DispatcherTimer? _holdTimer;
     private bool _pointerDown;
@@ -32,12 +35,22 @@ public partial class XiaoAiFloatWindow : Window
     {
         InitializeComponent();
 
-        AddHandler(PointerPressedEvent, OnPillPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(PointerMovedEvent, OnPillPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(PointerReleasedEvent, OnPillPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        AddHandler(PointerCaptureLostEvent, OnPillCaptureLost, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnRingPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, OnRingPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnRingPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(PointerCaptureLostEvent, OnRingCaptureLost, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
-        Opened += (_, _) => RestorePositionOrDefault();
+        Opened += (_, _) =>
+        {
+            RestorePositionOrDefault();
+            UpdateDockedState();
+        };
+    }
+
+    private double CurrentScaling()
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        return screen is null || screen.Scaling <= 0 ? 1.0 : screen.Scaling;
     }
 
     private void RestorePositionOrDefault()
@@ -49,8 +62,8 @@ public partial class XiaoAiFloatWindow : Window
 
         var work = screen.WorkingArea;
         var scale = screen.Scaling <= 0 ? 1.0 : screen.Scaling;
-        var w = Math.Max(120, (int)Math.Ceiling(Bounds.Width * scale));
-        var h = Math.Max(66, (int)Math.Ceiling(Bounds.Height * scale));
+        var w = Math.Max(80, (int)Math.Ceiling(Width * scale));
+        var h = Math.Max(80, (int)Math.Ceiling(Height * scale));
 
         int x, y;
         if (!double.IsNaN(savedLeft) && !double.IsNaN(savedTop)
@@ -61,12 +74,43 @@ public partial class XiaoAiFloatWindow : Window
         }
         else
         {
-            var margin = (int)Math.Round(24 * scale);
+            var margin = (int)Math.Round(12 * scale);
             x = work.Right - w - margin;
             y = work.Bottom - h - margin;
         }
 
         Position = new PixelPoint(x, y);
+    }
+
+    private void UpdateDockedState()
+    {
+        if (_dragging)
+        {
+            RingHost.Classes.Set("docked", false);
+            return;
+        }
+
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+        {
+            RingHost.Classes.Set("docked", false);
+            return;
+        }
+
+        var scale = screen.Scaling <= 0 ? 1.0 : screen.Scaling;
+        var work = screen.WorkingArea;
+        var w = (int)Math.Ceiling(Width * scale);
+        var h = (int)Math.Ceiling(Height * scale);
+        var threshold = (int)Math.Round(EdgeDockThresholdDip * scale);
+
+        var distLeft = Position.X - work.X;
+        var distRight = work.Right - (Position.X + w);
+        var distTop = Position.Y - work.Y;
+        var distBottom = work.Bottom - (Position.Y + h);
+
+        var nearEdge = distLeft <= threshold || distRight <= threshold
+                       || distTop <= threshold || distBottom <= threshold;
+        RingHost.Classes.Set("docked", nearEdge);
     }
 
     private bool IsOnAnyScreen(int x, int y, int w, int h)
@@ -80,7 +124,7 @@ public partial class XiaoAiFloatWindow : Window
         return false;
     }
 
-    private void OnPillPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnRingPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
 
@@ -91,7 +135,8 @@ public partial class XiaoAiFloatWindow : Window
         _holdStartedListening = false;
         _pressScreenPoint = this.PointToScreen(e.GetPosition(this));
         _windowStartPos = Position;
-        e.Pointer.Capture(Pill);
+        RingHost.Classes.Set("docked", false);
+        e.Pointer.Capture(Ring);
 
         _holdTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(HoldDelayMs) };
         _holdTimer.Tick += (_, _) =>
@@ -105,17 +150,18 @@ public partial class XiaoAiFloatWindow : Window
         _holdTimer.Start();
     }
 
-    private void OnPillPointerMoved(object? sender, PointerEventArgs e)
+    private void OnRingPointerMoved(object? sender, PointerEventArgs e)
     {
         if (!_pointerDown || _holdTriggered) return;
 
         var current = this.PointToScreen(e.GetPosition(this));
         var dx = current.X - _pressScreenPoint.X;
         var dy = current.Y - _pressScreenPoint.Y;
+        var threshold = DragThresholdDip * CurrentScaling();
 
         if (!_dragging)
         {
-            if (Math.Abs(dx) < DragThresholdPx && Math.Abs(dy) < DragThresholdPx) return;
+            if (Math.Abs(dx) < threshold && Math.Abs(dy) < threshold) return;
             _dragging = true;
             CancelHoldTimer();
         }
@@ -123,7 +169,7 @@ public partial class XiaoAiFloatWindow : Window
         Position = new PixelPoint(_windowStartPos.X + dx, _windowStartPos.Y + dy);
     }
 
-    private void OnPillPointerReleased(object? sender, PointerReleasedEventArgs e)
+    private void OnRingPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (!_pointerDown) return;
 
@@ -137,16 +183,18 @@ public partial class XiaoAiFloatWindow : Window
         _holdTriggered = false;
         _holdStartedListening = false;
 
-        if (e.Pointer.Captured == Pill)
+        if (e.Pointer.Captured == Ring)
             e.Pointer.Capture(null);
 
         if (wasDragging)
         {
             AppSettingsStore.SetFloatingXiaoAiPosition(Position.X, Position.Y);
+            UpdateDockedState();
             e.Handled = true;
             return;
         }
 
+        UpdateDockedState();
         if (wasHold && started && DataContext is MainViewModel vm)
         {
             vm.EndTitleBarVoiceHold();
@@ -154,7 +202,7 @@ public partial class XiaoAiFloatWindow : Window
         }
     }
 
-    private void OnPillCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    private void OnRingCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (!_pointerDown) return;
 
@@ -171,6 +219,8 @@ public partial class XiaoAiFloatWindow : Window
             AppSettingsStore.SetFloatingXiaoAiPosition(Position.X, Position.Y);
         else if (started && DataContext is MainViewModel vm)
             vm.EndTitleBarVoiceHold();
+
+        UpdateDockedState();
     }
 
     private void CancelHoldTimer()

@@ -4,8 +4,8 @@
         xmlns:ctl="clr-namespace:MiHomeHub.Controls"
         x:Class="MiHomeHub.Views.XiaoAiFloatWindow"
         x:DataType="vm:MainViewModel"
-        Title="小爱同学悬浮按钮"
-        SizeToContent="WidthAndHeight"
+        Title="小爱同学悬浮球"
+        Width="80" Height="80"
         SystemDecorations="None" CanResize="False"
         ShowInTaskbar="False" Topmost="True"
         WindowStartupLocation="Manual"
@@ -14,13 +14,38 @@
         RenderOptions.TextRenderingMode="Antialias">
 
     <Window.Styles>
-        <Style Selector="Border.XiaoAiFloatPill">
+        <!-- 外层缩放容器：靠近屏幕边缘自动缩小，悬停 / 拖动 / 聆听时恢复正常尺寸 -->
+        <Style Selector="Grid.RingHost">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="RenderTransformOrigin" Value="50%, 50%" />
+            <Setter Property="RenderTransform" Value="scale(1)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Grid.RingHost.docked">
+            <Setter Property="Opacity" Value="0.72" />
+            <Setter Property="RenderTransform" Value="scale(0.68)" />
+        </Style>
+        <Style Selector="Grid.RingHost.docked:pointerover, Grid.RingHost.listening">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="RenderTransform" Value="scale(1)" />
+        </Style>
+        <Style Selector="Grid.RingHost.listening">
+            <Setter Property="RenderTransform" Value="scale(1.06)" />
+        </Style>
+
+        <!-- 外圈圆环描边 -->
+        <Style Selector="Border.OuterRing">
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="CornerRadius" Value="26" />
             <Setter Property="Background" Value="#E6171D2C" />
             <Setter Property="BorderBrush" Value="{DynamicResource WindowLineBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="21" />
-            <Setter Property="Height" Value="42" />
-            <Setter Property="Padding" Value="14,0,16,0" />
+            <Setter Property="BorderThickness" Value="2" />
             <Setter Property="BoxShadow" Value="{DynamicResource WindowMenuShadow}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Transitions">
@@ -30,19 +55,22 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.XiaoAiFloatPill:pointerover">
+        <Style Selector="Grid.RingHost:pointerover Border.OuterRing">
             <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
             <Setter Property="Background" Value="#F01D2436" />
         </Style>
-        <Style Selector="Border.XiaoAiFloatPill.listening">
+        <Style Selector="Grid.RingHost.listening Border.OuterRing">
             <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Background" Value="#F224223E" />
+            <Setter Property="BorderThickness" Value="3" />
+            <Setter Property="Background" Value="#F4242240" />
         </Style>
-        <Style Selector="Border.XiaoAiFloatTint">
-            <Setter Property="Background" Value="{DynamicResource XiaoAiCapsuleTintBrush}" />
-            <Setter Property="CornerRadius" Value="20" />
-            <Setter Property="Opacity" Value="0.62" />
+
+        <!-- 内圈柔光环 -->
+        <Style Selector="Border.InnerHalo">
+            <Setter Property="CornerRadius" Value="24" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
+            <Setter Property="Opacity" Value="0.35" />
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Transitions">
                 <Transitions>
@@ -50,36 +78,31 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Border.XiaoAiFloatPill:pointerover Border.XiaoAiFloatTint, Border.XiaoAiFloatPill.listening Border.XiaoAiFloatTint">
-            <Setter Property="Opacity" Value="1" />
+        <Style Selector="Grid.RingHost:pointerover Border.InnerHalo">
+            <Setter Property="Opacity" Value="0.65" />
+        </Style>
+        <Style Selector="Grid.RingHost.listening Border.InnerHalo">
+            <Setter Property="Opacity" Value="0.95" />
         </Style>
     </Window.Styles>
 
-    <!-- 四周留 12px 透明边距用于投影，避免被窗口边界裁切 -->
-    <Border Padding="12" Background="Transparent">
-        <Border x:Name="Pill"
-                Classes="XiaoAiFloatPill"
-                Classes.listening="{Binding IsVoiceListening}"
-                ToolTip.Tip="长按说话发送语音指令 · 拖动调整位置">
+    <!-- 四周留 14px 透明边距，避免投影和聆听放大被窗口边缘裁切 -->
+    <Grid x:Name="RingHost"
+          Classes="RingHost"
+          Classes.listening="{Binding IsVoiceListening}"
+          HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Width="52" Height="52"
+          ToolTip.Tip="长按说话发送语音指令 · 拖动调整位置">
+        <Border x:Name="Ring" Classes="OuterRing">
             <Grid>
-                <Border Classes="XiaoAiFloatTint" Margin="-13,-1,-15,-1" />
-                <StackPanel Orientation="Horizontal" Spacing="8"
-                            HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <ctl:VoiceBars Width="16" Height="14" VerticalAlignment="Center"
-                                   IsActive="{Binding IsVoiceListening}"
-                                   BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
-                    <TextBlock Text="小爱同学"
-                               FontSize="13" FontWeight="Medium"
-                               Foreground="{DynamicResource XiaoAiCapsuleTextBrush}"
+                <Border Classes="InnerHalo" Margin="3" />
+                <ctl:VoiceBars Width="18" Height="16"
+                               HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               IsVisible="{Binding !IsVoiceListening}" />
-                    <TextBlock Text="松开发送"
-                               FontSize="13" FontWeight="Medium"
-                               Foreground="{DynamicResource XiaoAiCapsuleAccentBrush}"
-                               VerticalAlignment="Center"
-                               IsVisible="{Binding IsVoiceListening}" />
-                </StackPanel>
+                               IsActive="{Binding IsVoiceListening}"
+                               BarBrush="{DynamicResource XiaoAiCapsuleAccentBrush}" />
             </Grid>
         </Border>
-    </Border>
+    </Grid>
 </Window>

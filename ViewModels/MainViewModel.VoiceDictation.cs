@@ -118,14 +118,14 @@ public partial class MainViewModel
         return true;
     }
 
-    /// <summary>标题栏「小爱同学」长按松开：保留 180ms 尾音缓冲后结束监听，识别完自动发送给当前选中音箱。</summary>
+    /// <summary>标题栏 / 悬浮圆环长按松开：保留 280ms 尾音缓冲后结束监听，识别完自动发送给当前选中音箱。</summary>
     public void EndTitleBarVoiceHold()
     {
         var session = _voiceDictation;
         if (session is null) return;
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            await Task.Delay(180);
+            await Task.Delay(280);
             if (ReferenceEquals(_voiceDictation, session))
                 await StopVoiceDictationAsync();
         });
@@ -203,9 +203,8 @@ public partial class MainViewModel
         VoiceLevel = 0;
         SetVoiceHint("", false);
 
-        // 先开麦预缓冲并立刻播提示音，不等云端 WebSocket 握手（~300ms），
-        // 避免用户听到提示音前开口丢失前几个字。
-        if (autoSend) VoiceBeep.PlayStart();
+        // 先开麦预缓冲，不等云端 WebSocket 握手（~300ms），避免丢掉前几个字；
+        // 按住说话（autoSend）模式改用视觉圆环/声波即时反馈，不再提前播提示音以免外放回声污染首包识别。
 
         try
         {
