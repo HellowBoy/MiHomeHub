@@ -94,10 +94,7 @@ public static class AiFeatures
         "list_skills" or "search_skill" or "load_skill" or "read_skill_file" or "install_skill" => Skills,
         "set_power" or "set_light" or "set_ac" or "set_curtain" or "run_scene" or "run_device_action" => DeviceControl,
         "create_scene" or "create_automation" or "update_scene" => SceneEdit,
-        "app_get_ui_state" or "app_switch_theme" or "app_open_settings" or "app_navigate_page"
-            or "app_toggle_floating_xiaoai" or "app_toggle_desktop_widgets" or "app_show_main_window"
-            or "app_open_panel" or "app_open_device" or "app_refresh_devices"
-            or "app_set_voice_toast_duration" => AppControl,
+        var n when AiHomeTools.IsAppTool(n) => AppControl,
         _ => null,
     };
 

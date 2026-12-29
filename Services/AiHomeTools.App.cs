@@ -19,23 +19,6 @@ namespace MiHomeHub.Services;
 
 public static partial class AiHomeTools
 {
-    private static readonly HashSet<string> AppToolNames = new(StringComparer.Ordinal)
-    {
-        "app_get_ui_state",
-        "app_switch_theme",
-        "app_open_settings",
-        "app_navigate_page",
-        "app_toggle_floating_xiaoai",
-        "app_toggle_desktop_widgets",
-        "app_show_main_window",
-        "app_open_panel",
-        "app_open_device",
-        "app_refresh_devices",
-        "app_set_voice_toast_duration",
-    };
-
-    internal static bool IsAppTool(string name) => AppToolNames.Contains(name);
-
     /// <summary>直接操作 MiHomeHub 本软件界面的低风险工具集：状态查询、切主题、开设置、切页面/房间、开关悬浮球与桌面组件、面板/设备详情、刷新、通知时长。</summary>
     private static readonly AiToolSpec[] AppToolSpecs =
     [
@@ -84,6 +67,12 @@ public static partial class AiHomeTools
             {"type":"object","properties":{"mode":{"type":"string","enum":["follow","manual","custom"],"description":"follow 跟随通用 / manual 常驻手动关闭 / custom 自定义秒数"},"seconds":{"type":"integer","minimum":1,"maximum":3600,"description":"仅 mode=custom 时有效：自动消失秒数（1~3600）"}},"required":["mode"]}
             """),
     ];
+
+    // 单一事实源：工具名集合直接从 AppToolSpecs 派生，避免新增工具时多处漏改
+    private static readonly HashSet<string> AppToolNames =
+        AppToolSpecs.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+
+    internal static bool IsAppTool(string name) => AppToolNames.Contains(name);
 
     private static async Task<AiToolResult> ExecuteAppToolAsync(AiToolCall call, AiToolContext ctx)
     {
