@@ -44,7 +44,7 @@ public sealed class UsageRecord
 /// 早期机型叫 single-water / single-gas 且键落在 7.1 —— 只认一种写法，换型号就整台读不到。
 /// 这里用同一套登录态直接取，按时间倒序分页，在本地留一份缓存（最多 12000 条，够画近半年）。
 /// </summary>
-public static class UsageRecordStore
+public static partial class UsageRecordStore
 {
     private const string Uri = "/user/get_user_device_data";
     private const int PageLimit = 1000;
@@ -425,8 +425,9 @@ public static class UsageRecordStore
         try
         {
             if (!File.Exists(CachePath)) return;
-            var doc = JsonSerializer.Deserialize<Dictionary<string, CacheEntry>>(
-                File.ReadAllText(CachePath, Encoding.UTF8));
+            var doc = JsonSerializer.Deserialize(
+                File.ReadAllText(CachePath, Encoding.UTF8),
+                UsageCacheJsonContext.Default.DictionaryStringCacheEntry);
             if (doc is not null) _cache = new Dictionary<string, CacheEntry>(doc, StringComparer.Ordinal);
         }
         catch
@@ -435,11 +436,15 @@ public static class UsageRecordStore
         }
     }
 
+    [System.Text.Json.Serialization.JsonSourceGenerationOptions(WriteIndented = false)]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, CacheEntry>))]
+    private sealed partial class UsageCacheJsonContext : System.Text.Json.Serialization.JsonSerializerContext;
+
     private static void Save()
     {
         try
         {
-            var json = JsonSerializer.Serialize(_cache, new JsonSerializerOptions { WriteIndented = false });
+            var json = JsonSerializer.Serialize(_cache, UsageCacheJsonContext.Default.DictionaryStringCacheEntry);
             JsonFile.WriteAllText(CachePath, json);
         }
         catch

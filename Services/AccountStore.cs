@@ -40,7 +40,7 @@ public static class AccountStore
                 var json = SecretStore.Unprotect(text);
                 if (json is null) return new List<AccountRecord>();
 
-                var list = JsonSerializer.Deserialize<List<AccountRecord>>(json) ?? new List<AccountRecord>();
+                var list = JsonSerializer.Deserialize(json, AppJsonContext.Default.ListAccountRecord) ?? new List<AccountRecord>();
                 return list
                     .Where(r => !string.IsNullOrWhiteSpace(r.Auth?.UserId))
                     .ToList();
@@ -66,7 +66,7 @@ public static class AccountStore
                     return;
                 }
 
-                var json = JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true });
+                var json = JsonSerializer.Serialize(records, AppIndentedJsonContext.Default.IReadOnlyListAccountRecord);
                 var protectedText = SecretStore.Protect(json);
                 if (protectedText is null)
                 {
