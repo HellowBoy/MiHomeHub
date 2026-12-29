@@ -23,7 +23,7 @@ public partial class XiaoAiFloatWindow : Window
     private const double SwipeGestureDip = 22.0;
     private const double EdgeDockThresholdDip = 48.0;
     private const int HoldDelayMs = 100;
-    private const long DoubleClickWindowMs = 360;
+    private const long MultiClickWindowMs = 400;
 
     private enum FloatVoiceGesture { None, Send, Cancel }
 
@@ -31,6 +31,7 @@ public partial class XiaoAiFloatWindow : Window
     private PointerPressedEventArgs? _pressArgs;
     private Point _pressPoint;
     private long _lastPressTickMs;
+    private int _pressCount;
     private bool _pointerDown;
     private bool _dragging;
     private bool _holdTriggered;
@@ -205,16 +206,18 @@ public partial class XiaoAiFloatWindow : Window
         SetGesture(FloatVoiceGesture.None);
 
         var now = Environment.TickCount64;
-        var isDoublePress = now - _lastPressTickMs <= DoubleClickWindowMs;
+        if (now - _lastPressTickMs <= MultiClickWindowMs)
+            _pressCount++;
+        else
+            _pressCount = 1;
         _lastPressTickMs = now;
 
         // 按下即展开到正常尺寸，方便操作与看清声波
         RingHost.Classes.Set("docked", false);
 
-        // 双击并按住：直接进入位置拖动模式（与单次按住说话彻底分离，零冲突）
-        if (isDoublePress)
+        // 连续点击 2 次及以上并按住：进入位置拖动模式（不重置计数，2/3/4...次快按均不会误切回语音）
+        if (_pressCount >= 2)
         {
-            _lastPressTickMs = 0;
             _pointerDown = false;
             _pressArgs = null;
             _dragging = true;
