@@ -2381,8 +2381,16 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             <Image Width="34" Height="34" Source="{StaticResource LogoImage}"
                                    VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
-                                <TextBlock Text="米家控制中心 MiHomeHub" FontSize="13.5" FontWeight="Normal"
-                                           Foreground="{DynamicResource TextBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="米家控制中心 MiHomeHub" FontSize="13.5" FontWeight="Normal"
+                                               Foreground="{DynamicResource TextBrush}"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding AppBuildDateText}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource Text3Brush}"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding AppBuildDateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                </StackPanel>
                                 <Button Classes="VersionTap" Margin="0,2,0,0" Click="OnVersionTap">
                                     <TextBlock Text="{Binding AppVersionText}" Classes="Hint Sub" />
                                 </Button>

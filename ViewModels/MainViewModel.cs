@@ -9942,6 +9942,22 @@ var keyNames = DeviceActionKeys.ChannelNames(_actionDevice, _actionSpec);
     /// 测试包（-Channel test，InformationalVersion 带 -alpha.N / -beta.N / -rc.N）按 SemVer 预发布直接显示。</summary>
     public string AppVersionText { get; } = BuildVersionText();
 
+    /// <summary>关于页编译日期：编译期写入 AssemblyMetadata("BuildDate")，自动随每次构建更新。</summary>
+    public string AppBuildDateText { get; } = BuildDateText();
+
+    private static string BuildDateText()
+    {
+        var asm = typeof(MainViewModel).Assembly;
+        var attrs = System.Reflection.CustomAttributeExtensions
+            .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(asm);
+        foreach (var attr in attrs)
+        {
+            if (string.Equals(attr.Key, "BuildDate", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(attr.Value))
+                return $"编译于 {attr.Value}";
+        }
+        return "";
+    }
+
     private static string BuildVersionText()
     {
         var asm = typeof(MainViewModel).Assembly;

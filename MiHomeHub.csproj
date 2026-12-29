@@ -56,6 +56,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="BuildDate" Value="$([System.DateTime]::Now.ToString('yyyy-MM-dd HH:mm'))" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 本地变量字段文件：跟随 exe 放在同级目录，开源版本字段全空；发布后可手改，不必改代码。
          publish 目录会被 publish-sc 清空，所以必须同时设 CopyToPublishDirectory。 -->
     <Content Include="MiHomeHub.settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
