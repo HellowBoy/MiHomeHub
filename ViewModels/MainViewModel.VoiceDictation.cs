@@ -370,10 +370,10 @@ public partial class MainViewModel
         ClearListeningState();
         session.Dispose();
 
-        if (!string.IsNullOrWhiteSpace(text))
+        var clean = (text ?? "").Trim().Trim('。', '！', '？', '，', '、', '；', '：', '.', '!', '?', ',', ';', ':', ' ');
+        var hasContent = clean.Length > 0 && clean.Any(char.IsLetterOrDigit);
+        if (hasContent)
         {
-            var clean = text.Trim().TrimEnd('。', '！', '？', '，', '.', '!', '?', ',');
-            if (clean.Length == 0) clean = text.Trim();
             VoiceText = clean;
             Log($"语音识别：{clean}");
             if (routeToAi)
@@ -398,6 +398,8 @@ public partial class MainViewModel
         }
         else
         {
+            if (!string.IsNullOrWhiteSpace(text))
+                Log($"语音识别仅含标点或无效内容（已忽略）：{text}");
             SetVoiceHint("没听清，再说一次", true);
             if (autoSend || routeToAi)
                 ShowVoiceToast("没听清，再说一次", isError: true);

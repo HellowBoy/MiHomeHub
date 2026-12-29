@@ -169,11 +169,7 @@ public static partial class AiHomeTools
                 "search_skill" => await SearchSkillToolAsync(call, ct).ConfigureAwait(false),
                 "load_skill" => LoadSkillTool(call),
                 "read_skill_file" => ReadSkillFileTool(call),
-                "app_switch_theme"
-                    or "app_open_settings"
-                    or "app_navigate_page"
-                    or "app_toggle_floating_xiaoai"
-                    or "app_show_main_window" => await ExecuteAppToolAsync(call).ConfigureAwait(false),
+                var name when IsAppTool(name) => await ExecuteAppToolAsync(call, ctx).ConfigureAwait(false),
                 _ => AiToolResult.Fail(call, $"没有这个工具：{call.Name}"),
             };
         }

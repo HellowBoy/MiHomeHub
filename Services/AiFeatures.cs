@@ -35,6 +35,7 @@ public static class AiFeatures
     public const string ProactiveWatch = "proactive_watch";
     public const string VoiceInput = "voice_input";
     public const string ThirdPartyAiPanel = "thirdparty_ai_panel";
+    public const string AppControl = "app_control";
 
     /// <summary>跟着「允许 AI 控制设备」总开关走的两个子能力：总开关关掉时它们也一并不可用。</summary>
     public static bool IsControlScoped(string key) => key is DeviceControl or SceneEdit;
@@ -69,6 +70,7 @@ public static class AiFeatures
             new(ProactiveWatch, "主动巡检提醒", "发现离线或低电量时在右下角弹提示并收进消息中心，每天最多一次"),
             new(VoiceInput, "语音输入", "按麦克风说话变文字，需先在「语音识别」配好引擎"),
             new(ThirdPartyAiPanel, "AI 生成第三方控制面板", "按设备上报的协议字段生成控件与中文名，失败时用通用控件"),
+            new(AppControl, "操作本软件界面", "切主题、开设置、切页面/房间、开关悬浮球与桌面组件、打开面板/设备详情、刷新与通知时长"),
         ]),
     ];
 
@@ -92,6 +94,10 @@ public static class AiFeatures
         "list_skills" or "search_skill" or "load_skill" or "read_skill_file" or "install_skill" => Skills,
         "set_power" or "set_light" or "set_ac" or "set_curtain" or "run_scene" or "run_device_action" => DeviceControl,
         "create_scene" or "create_automation" or "update_scene" => SceneEdit,
+        "app_get_ui_state" or "app_switch_theme" or "app_open_settings" or "app_navigate_page"
+            or "app_toggle_floating_xiaoai" or "app_toggle_desktop_widgets" or "app_show_main_window"
+            or "app_open_panel" or "app_open_device" or "app_refresh_devices"
+            or "app_set_voice_toast_duration" => AppControl,
         _ => null,
     };
 
