@@ -140,11 +140,11 @@ public class MijiaAuth
                 // 本机加密文件 / DPAPI：解密失败（换机器 / 换账户）按未登录处理
                 var json = SecretStore.Unprotect(text);
                 if (json is null) return a;
-                a.Auth = JsonSerializer.Deserialize<AuthData>(json) ?? new AuthData();
+                a.Auth = JsonSerializer.Deserialize(json, AppJsonContext.Default.AuthData) ?? new AuthData();
             }
             else
             {
-                a.Auth = JsonSerializer.Deserialize<AuthData>(text) ?? new AuthData();
+                a.Auth = JsonSerializer.Deserialize(text, AppJsonContext.Default.AuthData) ?? new AuthData();
                 legacyPlaintext = true;
             }
 
@@ -214,7 +214,7 @@ public class MijiaAuth
 
         var dir = Path.GetDirectoryName(AuthPath)!;
         Directory.CreateDirectory(dir);
-        var json = JsonSerializer.Serialize(Auth, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(Auth, AppIndentedJsonContext.Default.AuthData);
 
         // 本机加密落盘（仅当前系统用户 / 当前这台机器可解）。
         // 加密不可用时宁可这次不落盘（本进程内仍是登录状态），也不把账号权限写成明文。

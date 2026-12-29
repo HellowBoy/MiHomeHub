@@ -23,7 +23,7 @@ public sealed class HotkeyStoreData
 /// 全局快捷键按账号持久化在 data\accounts\&lt;uid&gt;\hotkeys.json；未登录时不读不写。
 /// 写盘仍在后台线程；退出登录前会中止未落盘的旧快照，避免把已删除的账号文件又写回来。
 /// </summary>
-public static class HotkeyStore
+public static partial class HotkeyStore
 {
     private static readonly string LegacyPath = Path.Combine(AppPaths.ConfigDir, "hotkeys.json");
 
@@ -39,11 +39,9 @@ public static class HotkeyStore
         return target;
     }
 
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
+    [JsonSerializable(typeof(HotkeyStoreData))]
+    private sealed partial class HotkeyJsonContext : JsonSerializerContext;
 
     private static readonly object IOLock = new();
     private static readonly object MigrateLock = new();
@@ -79,7 +77,7 @@ public static class HotkeyStore
                 var dir = Path.GetDirectoryName(target);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 if (!targetExists || merged.Changed)
-                    JsonFile.WriteAllText(target, JsonSerializer.Serialize(merged.Data, Options));
+                    JsonFile.WriteAllText(target, JsonSerializer.Serialize(merged.Data, HotkeyJsonContext.Default.HotkeyStoreData));
             }
             catch
             {
@@ -172,7 +170,7 @@ public static class HotkeyStore
         try
         {
             var json = File.ReadAllText(path);
-            var parsed = JsonSerializer.Deserialize<HotkeyStoreData>(json, Options);
+            var parsed = JsonSerializer.Deserialize(json, HotkeyJsonContext.Default.HotkeyStoreData);
             if (parsed == null) return false;
             parsed.Items ??= new List<HotkeyBinding>();
             foreach (var binding in parsed.Items) binding.NormalizeLegacySteps();
@@ -212,7 +210,7 @@ public static class HotkeyStore
         if (!AccountScopedData.HasAccount) return;
         var path = ScopedPath();
         var snapshot = new HotkeyStoreData { Enabled = enabled, Items = new List<HotkeyBinding>(items) };
-        var payload = JsonSerializer.Serialize(snapshot, Options);
+        var payload = JsonSerializer.Serialize(snapshot, HotkeyJsonContext.Default.HotkeyStoreData);
         var version = Interlocked.Increment(ref _pendingVersion);
 
         _ = Task.Run(() =>

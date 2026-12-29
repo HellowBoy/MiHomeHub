@@ -374,7 +374,7 @@ public static class AiConfigStore
         {
             try
             {
-                var stored = JsonSerializer.Deserialize<Dictionary<string, bool>>(rawFeatures);
+                var stored = JsonSerializer.Deserialize(rawFeatures, AppJsonContext.Default.DictionaryStringBoolean);
                 if (stored is not null)
                     foreach (var pair in stored)
                         if (!string.IsNullOrEmpty(pair.Key) && !pair.Value) features[pair.Key] = false;
@@ -494,7 +494,7 @@ public static class AiConfigStore
     {
         try
         {
-            return JsonSerializer.Deserialize<List<string>>(raw) ?? new List<string>();
+            return JsonSerializer.Deserialize(raw, AppJsonContext.Default.ListString) ?? new List<string>();
         }
         catch
         {
@@ -587,7 +587,7 @@ public static class AiConfigStore
                     ? rawKey
                     : Protect(p.ApiKey));
             cmd.Parameters.AddWithValue("$model", p.Model);
-            cmd.Parameters.AddWithValue("$models", JsonSerializer.Serialize(p.Models));
+            cmd.Parameters.AddWithValue("$models", JsonSerializer.Serialize(p.Models, AppJsonContext.Default.ListString));
             cmd.Parameters.AddWithValue("$temperature", p.Temperature);
             cmd.Parameters.AddWithValue("$max_tokens", p.MaxTokens);
             cmd.Parameters.AddWithValue("$sort_order", order++);
@@ -597,7 +597,7 @@ public static class AiConfigStore
         AiDatabase.SetMeta(conn, tx, MetaActiveId, ActiveId.Length == 0 ? null : ActiveId);
         AiDatabase.SetMeta(conn, tx, MetaAllowControl, AllowControl ? "1" : "0");
         var features = _features.Where(p => !p.Value).ToDictionary(p => p.Key, _ => false, StringComparer.Ordinal);
-        AiDatabase.SetMeta(conn, tx, MetaFeatures, features.Count == 0 ? null : JsonSerializer.Serialize(features));
+        AiDatabase.SetMeta(conn, tx, MetaFeatures, features.Count == 0 ? null : JsonSerializer.Serialize(features, AppJsonContext.Default.DictionaryStringBoolean));
     }
 
     /// <summary>明文 → 落库串；本机保护不可用时退回明文（仅 Linux 等不受支持的平台）。</summary>
