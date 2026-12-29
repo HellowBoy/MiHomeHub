@@ -153,6 +153,12 @@ public partial class MainWindow : SurfaceWindow
         Opened += (_, _) =>
         {
             ApplySavedPlacement();
+            if (DataContext is MainViewModel vm)
+            {
+                vm.FloatingXiaoAiChanged -= SyncFloatingXiaoAiWindow;
+                vm.FloatingXiaoAiChanged += SyncFloatingXiaoAiWindow;
+                SyncFloatingXiaoAiWindow(vm.ShowFloatingXiaoAi);
+            }
             // 上次 AI 生成户型中途退出 / 结果还没打开：等窗口站稳后回到编辑器把结果恢复出来
             Dispatcher.UIThread.Post(TryRecoverFloorPlanAiAfterStartup, DispatcherPriority.Background);
             // 安装后第一次启动自动弹出功能引导教程（错开首屏设备测量高峰）
@@ -173,8 +179,10 @@ public partial class MainWindow : SurfaceWindow
             {
                 _observedMainViewModel.PropertyChanged -= OnMainViewModelPropertyChanged;
                 _observedMainViewModel.IconEditorRequested -= OnIconEditorRequested;
+                _observedMainViewModel.FloatingXiaoAiChanged -= SyncFloatingXiaoAiWindow;
                 _observedMainViewModel.DeleteConfirmRequested -= OnDeleteConfirmRequested;
             }
+            CloseFloatingXiaoAiWindow();
             _observedMainViewModel = null;
         };
     }
@@ -209,12 +217,40 @@ public partial class MainWindow : SurfaceWindow
     /// 不放行的话，「关窗收进托盘」会把这次程序化关闭 cancel 掉，
     /// 系统收到「用户取消」(-128)，用户看着像点退出没反应。
     /// </summary>
+    private XiaoAiFloatWindow? _xiaoAiFloatWindow;
+
+    private void SyncFloatingXiaoAiWindow(bool show)
+    {
+        if (!show)
+        {
+            CloseFloatingXiaoAiWindow();
+            return;
+        }
+        if (DataContext is not MainViewModel vm) return;
+        if (_xiaoAiFloatWindow is null)
+        {
+            _xiaoAiFloatWindow = new XiaoAiFloatWindow { DataContext = vm };
+            _xiaoAiFloatWindow.Closed += (_, _) => _xiaoAiFloatWindow = null;
+        }
+        if (!_xiaoAiFloatWindow.IsVisible)
+            _xiaoAiFloatWindow.Show();
+    }
+
+    private void CloseFloatingXiaoAiWindow()
+    {
+        if (_xiaoAiFloatWindow is null) return;
+        var win = _xiaoAiFloatWindow;
+        _xiaoAiFloatWindow = null;
+        try { win.Close(); } catch { }
+    }
+
     internal void AllowSystemShutdown()
     {
         _allowExit = true;
         _memoryTrimmersClosed = true;
         StopAutomaticMemoryTrimmers();
         _gpuReleaseTimer?.Stop();
+        CloseFloatingXiaoAiWindow();
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)

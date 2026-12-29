@@ -316,6 +316,12 @@ public partial class MainViewModel : ObservableObject
     /// <summary>右键托盘图标时菜单左边要不要一起弹出「托盘组件中心」（常用设备卡）。</summary>
     [ObservableProperty] private bool _showTrayQuick = AppSettingsStore.ShowTrayQuick;
 
+    /// <summary>是否在桌面显示「小爱同学」悬浮按钮（长按说话发送语音指令）。</summary>
+    [ObservableProperty] private bool _showFloatingXiaoAi = AppSettingsStore.ShowFloatingXiaoAi;
+
+    /// <summary>「小爱同学」悬浮按钮开关变更时通知主窗口同步显隐。</summary>
+    public event Action<bool>? FloatingXiaoAiChanged;
+
     /// <summary>硬件加速渲染开关：只写偏好，下次启动才真正换渲染管线。</summary>
     [ObservableProperty] private bool _useGpu = AppSettingsStore.UseGpu;
 
@@ -2074,6 +2080,13 @@ HomeWatchTick();
     {
         AppSettingsStore.SetShowTrayQuick(value);
         Log(value ? "托盘菜单显示组件中心" : "托盘菜单不再显示组件中心");
+    }
+
+    partial void OnShowFloatingXiaoAiChanged(bool value)
+    {
+        AppSettingsStore.SetShowFloatingXiaoAi(value);
+        FloatingXiaoAiChanged?.Invoke(value);
+        Log(value ? "已开启小爱同学悬浮按钮" : "已关闭小爱同学悬浮按钮");
     }
 
     partial void OnSearchTextChanged(string value)

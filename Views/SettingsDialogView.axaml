@@ -1581,7 +1581,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                 <!-- 桌面交互：管的是鼠标怎么用桌面组件，和上面的分区显隐分开成一节 -->
                 <StackPanel Spacing="10">
                     <TextBlock Classes="SecTitle" Margin="2,4,0,0" Text="桌面交互" />
-                    <Grid Classes="SetTiles" ColumnDefinitions="*,12,*" RowDefinitions="Auto,12,Auto">
+                    <Grid Classes="SetTiles" ColumnDefinitions="*,12,*" RowDefinitions="Auto,12,Auto,12,Auto">
                         <!-- 双击桌面：只有 Windows 有这套全局鼠标钩子（macOS 没有等价手势），默认开 -->
                         <Border Classes="CompTile" Grid.Column="0"
                                 IsVisible="{Binding SupportsDoubleClickDesktop}">
@@ -1664,6 +1664,26 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                                   VerticalAlignment="Center"
                                                   Options="{Binding DesktopAppearance.DesktopDetailOptions}"
                                                   SelectedValue="{Binding DesktopAppearance.DesktopDetailMode, Mode=TwoWay}" />
+                            </Grid>
+                        </Border>
+
+                        <!-- 小爱同学悬浮按钮：长按说话发送语音指令，可拖动位置 -->
+                        <Border Classes="CompTile" Grid.Row="4" Grid.ColumnSpan="2">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
+                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Panel Width="24" Height="24">
+                                            <Path Stroke="{DynamicResource PurpleBrush}" Data="{StaticResource GeoMic}" />
+                                        </Panel>
+                                    </Viewbox>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="11,0,10,0" VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Text="小爱同学悬浮按钮" FontSize="13.5" FontWeight="Normal"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="桌面置顶胶囊，长按说话发送语音指令，可拖动位置" Classes="Hint Sub" />
+                                </StackPanel>
+                                <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
+                                              IsChecked="{Binding ShowFloatingXiaoAi}" />
                             </Grid>
                         </Border>
                     </Grid>

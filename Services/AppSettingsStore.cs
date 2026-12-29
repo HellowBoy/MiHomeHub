@@ -106,6 +106,13 @@ public static class AppSettingsStore
     /// <summary>鼠标移入折叠的桌面分区时自动展开；移出后自动收起。</summary>
     public static bool HoverExpandEnabled { get; private set; } = true;
 
+    /// <summary>是否在桌面显示「小爱同学」悬浮按钮（长按说话发送语音指令）。</summary>
+    public static bool ShowFloatingXiaoAi { get; private set; } = true;
+
+    /// <summary>桌面「小爱同学」悬浮按钮上次保存的屏幕像素位置（NaN = 使用右下角默认位置）。</summary>
+    public static double FloatingXiaoAiLeft { get; private set; } = double.NaN;
+    public static double FloatingXiaoAiTop { get; private set; } = double.NaN;
+
     /// <summary>桌面数据卡的详细信息（时间 / 来源下拉、右侧详细读数）是否一直显示；false = 鼠标移入才显示。</summary>
     public static bool DesktopCardDetailsAlways { get; private set; }
 
@@ -885,6 +892,12 @@ public static class AppSettingsStore
             }
             if (root.TryGetProperty("hoverExpand", out var he))
                 HoverExpandEnabled = he.ValueKind != JsonValueKind.False;
+            if (root.TryGetProperty("showFloatingXiaoAi", out var sfx))
+                ShowFloatingXiaoAi = sfx.ValueKind != JsonValueKind.False;
+            if (root.TryGetProperty("floatingXiaoAiLeft", out var fxl) && fxl.ValueKind == JsonValueKind.Number && fxl.TryGetDouble(out var fxlVal))
+                FloatingXiaoAiLeft = fxlVal;
+            if (root.TryGetProperty("floatingXiaoAiTop", out var fxt) && fxt.ValueKind == JsonValueKind.Number && fxt.TryGetDouble(out var fxtVal))
+                FloatingXiaoAiTop = fxtVal;
             if (root.TryGetProperty("desktopCardDetailsAlways", out var dcda))
                 DesktopCardDetailsAlways = dcda.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("developerMode", out var dev))
@@ -1746,6 +1759,20 @@ public static class AppSettingsStore
         Save();
     }
 
+    public static void SetShowFloatingXiaoAi(bool on)
+    {
+        if (ShowFloatingXiaoAi == on) return;
+        ShowFloatingXiaoAi = on;
+        Save();
+    }
+
+    public static void SetFloatingXiaoAiPosition(double left, double top)
+    {
+        FloatingXiaoAiLeft = left;
+        FloatingXiaoAiTop = top;
+        Save();
+    }
+
     public static void SetDesktopCardDetailsAlways(bool on)
     {
         if (DesktopCardDetailsAlways == on) return;
@@ -2594,6 +2621,9 @@ public static class AppSettingsStore
             doubleClickDesktopToggles = DoubleClickDesktopToggles,
             desktopToggleHotkey = DesktopToggleHotkey,
             hoverExpand = HoverExpandEnabled,
+            showFloatingXiaoAi = ShowFloatingXiaoAi,
+            floatingXiaoAiLeft = double.IsNaN(FloatingXiaoAiLeft) ? (double?)null : FloatingXiaoAiLeft,
+            floatingXiaoAiTop = double.IsNaN(FloatingXiaoAiTop) ? (double?)null : FloatingXiaoAiTop,
             desktopCardDetailsAlways = DesktopCardDetailsAlways,
             developerMode = DeveloperMode,
             onboardingDone = OnboardingDone,
