@@ -18,15 +18,22 @@ public partial class MainViewModel
     /// <summary>会话留在主视图模型上：关掉面板再打开，上一轮上下文还在。</summary>
     public AiChatVm AiChat { get; } = new();
 
-    [RelayCommand]
-    private void OpenAiChat()
+    /// <summary>仅挂接上下文而不主动拉起窗口（用于窗口已开着时静默续发）。</summary>
+    public void AttachAiChatOnly()
     {
-        // AI 小爱管家属于开发模式入口：未开启开发模式时按钮、问 AI 与 Ctrl+K 都不生效
         if (!DeveloperEntriesVisible) return;
         AiChat.Attach(BuildAiSnapshot, () => _client, Log, () => OpenAiSettingsCommand.Execute(null),
                       () => LoadScenesAsync(),
                       (camera, ct) => CameraFrameGrabber.CaptureAsync(this, camera, ct),
                       (camera, request, capture, ct) => CameraPtzAction.RunAsync(this, camera, request, capture, ct));
+    }
+
+    [RelayCommand]
+    private void OpenAiChat()
+    {
+        // AI 小爱管家属于开发模式入口：未开启开发模式时按钮、问 AI 与 Ctrl+K 都不生效
+        if (!DeveloperEntriesVisible) return;
+        AttachAiChatOnly();
         DismissAiButlerNewDot();
         AiChatHost.Open(AiChat);
     }

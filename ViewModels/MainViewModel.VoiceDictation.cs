@@ -374,13 +374,7 @@ public partial class MainViewModel
             Log($"语音识别：{clean}");
             if (routeToAi)
             {
-                if (!DeveloperEntriesVisible || !AiConfigStore.IsConfigured)
-                {
-                    ShowVoiceToast("请先在设置 → AI 中配置对话模型", isError: true);
-                    return;
-                }
-                OpenAiChat();
-                _ = AiChat.AskTextAsync(clean, interruptIfBusy: true);
+                _ = RouteFloatingVoiceToAiAsync(clean);
             }
             else if (autoSend)
             {
@@ -399,6 +393,52 @@ public partial class MainViewModel
             SetVoiceHint("没听清，再说一次", true);
             if (autoSend || routeToAi)
                 ShowVoiceToast("没听清，再说一次", isError: true);
+        }
+    }
+
+    /// <summary>
+    /// 悬浮窗上滑语音分流：
+    /// 1. 明确的本软件界面/MCP 控制指令（开关监控大屏、切主题、设置、页面、刷新、最小化）直接静默执行，不主动弹出 AI 管家；
+    /// 2. 其余需要模型理解/回复的指令，若 AI 管家未打开才打开；若已打开则不关闭也不重复打开，直接续发。
+    /// </summary>
+    private async Task RouteFloatingVoiceToAiAsync(string clean)
+    {
+        var direct = FloatingAiCommandRouter.TryMatch(clean);
+        if (direct is not null)
+        {
+            var call = new AiToolCall($"float-{Guid.NewGuid():N}", direct.ToolName, direct.ArgumentsJson);
+            var result = await AiHomeTools.ExecuteAsync(call, BuildMcpToolContext());
+            var toastText = ExtractToolMessage(result.Content, clean);
+            ShowVoiceToast(toastText, isError: !result.Ok);
+            return;
+        }
+
+        if (!DeveloperEntriesVisible || !AiConfigStore.IsConfigured)
+        {
+            ShowVoiceToast("请先在设置 → AI 中配置对话模型", isError: true);
+            return;
+        }
+
+        if (AiChatHost.IsOpen)
+            AttachAiChatOnly();
+        else
+            OpenAiChat();
+
+        _ = AiChat.AskTextAsync(clean, interruptIfBusy: true);
+    }
+
+    private static string ExtractToolMessage(string? content, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return fallback;
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(content);
+            var msg = node?["message"]?.GetValue<string>();
+            return string.IsNullOrWhiteSpace(msg) ? fallback : msg;
+        }
+        catch
+        {
+            return content.Length > 40 ? content[..40] : content;
         }
     }
 

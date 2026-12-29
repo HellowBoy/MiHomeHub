@@ -16,6 +16,8 @@ public static class AiChatHost
 {
     private static AiChatWindow? _window;
 
+    public static bool IsOpen => _window != null;
+
     public static void Open(AiChatVm vm)
     {
         if (_window == null)
