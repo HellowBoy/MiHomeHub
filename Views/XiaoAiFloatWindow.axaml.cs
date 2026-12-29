@@ -45,6 +45,12 @@ public partial class XiaoAiFloatWindow : Window
         AddHandler(PointerMovedEvent, OnRingPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnRingPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerCaptureLostEvent, OnRingCaptureLost, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        PointerEntered += (_, _) => RingHost.Classes.Set("docked", false);
+        PointerExited += (_, _) =>
+        {
+            if (!_pointerDown && !_dragging && _observedVm is not { IsVoiceListening: true })
+                UpdateDockedState();
+        };
 
         Opened += (_, _) =>
         {
@@ -212,10 +218,9 @@ public partial class XiaoAiFloatWindow : Window
                      ?? Screens.Primary;
         if (screen is null) return new PixelPoint(x, y);
         var wa = screen.WorkingArea;
-        // 只钳制圆环中心不跑出屏幕（保留至少 16dp 可抓取），允许透明边距贴到/略越过屏幕边缘，绝不回弹
-        var pad = (int)Math.Round(16 * scale);
-        var clampedCx = Math.Clamp(cx, wa.X + pad, Math.Max(wa.X + pad, wa.Right - pad));
-        var clampedCy = Math.Clamp(cy, wa.Y + pad, Math.Max(wa.Y + pad, wa.Bottom - pad));
+        // 支持半隐藏到屏幕四边：允许圆环中心贴到工作区边缘（最多半颗圆环藏出屏幕），既清爽又始终保留一半可悬停/拖动拉回
+        var clampedCx = Math.Clamp(cx, wa.X, wa.Right);
+        var clampedCy = Math.Clamp(cy, wa.Y, wa.Bottom);
         return new PixelPoint(clampedCx - w / 2, clampedCy - h / 2);
     }
 
