@@ -2384,11 +2384,12 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <TextBlock Text="米家控制中心 MiHomeHub" FontSize="13.5" FontWeight="Normal"
                                                Foreground="{DynamicResource TextBrush}"
-                                               VerticalAlignment="Center" />
+                                               VerticalAlignment="Bottom" />
                                     <TextBlock Text="{Binding AppBuildDateText}"
                                                FontSize="11.5"
                                                Foreground="{DynamicResource Text3Brush}"
-                                               VerticalAlignment="Center"
+                                               VerticalAlignment="Bottom"
+                                               Margin="0,0,0,1"
                                                IsVisible="{Binding AppBuildDateText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 </StackPanel>
                                 <Button Classes="VersionTap" Margin="0,2,0,0" Click="OnVersionTap">
