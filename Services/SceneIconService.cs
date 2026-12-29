@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -38,22 +38,52 @@ public static class SceneIconService
         Http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
 
-    /// <summary>同一个 URL 只下一次；场景模板图标种类很少，缓存常驻即可，单张解码后也只有几百 KB。</summary>
-    private static readonly ConcurrentDictionary<string, Task<Bitmap?>> Cache = new(StringComparer.Ordinal);
+    private const int MaxIconCache = 64;
+
+    /// <summary>同一个 URL 只下一次；使用有上限的 LRU 缓存避免长时间运行只增不减。</summary>
+    private static readonly object CacheLock = new();
+    private static readonly Dictionary<string, LinkedListNode<(string Url, Task<Bitmap?> Task)>> Cache =
+        new(StringComparer.Ordinal);
+    private static readonly LinkedList<(string Url, Task<Bitmap?> Task)> Lru = new();
 
     public static Task<Bitmap?> GetAsync(string? rawUrl)
     {
         var url = Normalize(rawUrl);
         if (url is null) return Task.FromResult<Bitmap?>(null);
-        return Cache.GetOrAdd(url, LoadAsync);
+
+        lock (CacheLock)
+        {
+            if (Cache.TryGetValue(url, out var existing))
+            {
+                Lru.Remove(existing);
+                Lru.AddLast(existing);
+                return existing.Value.Task;
+            }
+
+            var task = LoadAsync(url);
+            var node = Lru.AddLast((url, task));
+            Cache[url] = node;
+            while (Cache.Count > MaxIconCache && Lru.First is { } oldest)
+            {
+                Lru.RemoveFirst();
+                Cache.Remove(oldest.Value.Url);
+            }
+            return task;
+        }
     }
 
     /// <summary>抓不到图（或解码失败）时不留在缓存里，网络恢复后下一轮刷新还能重试。</summary>
     private static async Task<Bitmap?> LoadAsync(string url)
     {
-        var task = LoadCoreAsync(url);
-        var bitmap = await task;
-        if (bitmap is null) Cache.TryRemove(url, out _);
+        var bitmap = await LoadCoreAsync(url);
+        if (bitmap is null)
+        {
+            lock (CacheLock)
+            {
+                if (Cache.Remove(url, out var node))
+                    Lru.Remove(node);
+            }
+        }
         return bitmap;
     }
 
@@ -125,12 +155,20 @@ public static class SceneIconService
     /// <summary>退出登录时释放内存里的位图缓存（磁盘缓存保留）。</summary>
     public static void Reset()
     {
-        foreach (var task in Cache.Values)
+        List<Task<Bitmap?>> tasks;
+        lock (CacheLock)
+        {
+            tasks = new List<Task<Bitmap?>>(Cache.Count);
+            foreach (var node in Cache.Values)
+                tasks.Add(node.Value.Task);
+            Cache.Clear();
+            Lru.Clear();
+        }
+        foreach (var task in tasks)
         {
             if (!task.IsCompleted) continue;
             try { task.Result?.Dispose(); } catch { }
         }
-        Cache.Clear();
     }
 
     /// <summary>裁掉透明边后的小图缓存（按原位图引用记，设备图标换代后自然失效）。</summary>

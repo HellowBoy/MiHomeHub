@@ -519,15 +519,24 @@ public partial class MainWindow
         }
 
         // 行模板里的底色 Border 内缩 10,3：滑块贴住这块底，而不是整行外框
-        var rect = new Rect(origin.X + 10, origin.Y + 3,
-            Math.Max(0, row.Bounds.Width - 20), Math.Max(0, row.Bounds.Height - 6));
+        var rect = new Rect(
+            Math.Round(origin.X + 10, 1),
+            Math.Round(origin.Y + 3, 1),
+            Math.Round(Math.Max(0, row.Bounds.Width - 20), 1),
+            Math.Round(Math.Max(0, row.Bounds.Height - 6), 1));
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             _navSliderRect = null;
             indicator.IsVisible = false;
             return;
         }
-        if (_navSliderRect == rect && indicator.IsVisible) return;
+        // 高分屏（如 1.75x）下浮点误差易触发 LayoutUpdated → 修改尺寸 → 再 LayoutUpdated 的死循环
+        if (_navSliderRect is { } prev && indicator.IsVisible &&
+            Math.Abs(prev.X - rect.X) < 0.5 &&
+            Math.Abs(prev.Y - rect.Y) < 0.5 &&
+            Math.Abs(prev.Width - rect.Width) < 0.5 &&
+            Math.Abs(prev.Height - rect.Height) < 0.5)
+            return;
 
         _navSliderRect = rect;
         if (!animate) indicator.Classes.Set("ready", false);

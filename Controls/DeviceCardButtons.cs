@@ -61,8 +61,8 @@ public sealed class DeviceCardButton : Button
 
         var size = base.MeasureOverride(availableSize);
 
-        // 兜底：文字非空却量出 0 宽，说明这一格的测量被缓存挡掉了，补量一次。
-        if (InvalidateTextMeasure(invalidOnly: true))
+        // 兜底：文字非空且可见、有可用宽度却量出 0 宽，说明这一格的测量被缓存挡掉了，补量一次。
+        if (availableSize.Width > 1 && InvalidateTextMeasure(invalidOnly: true))
             size = base.MeasureOverride(availableSize);
 
         return size;
@@ -73,7 +73,7 @@ public sealed class DeviceCardButton : Button
         var touched = false;
         foreach (var text in this.GetVisualDescendants().OfType<TextBlock>())
         {
-            if (string.IsNullOrEmpty(text.Text)) continue;
+            if (!text.IsVisible || string.IsNullOrEmpty(text.Text)) continue;
             if (invalidOnly && text.DesiredSize.Width > 0.5) continue;
             text.InvalidateMeasure();
             touched = true;
