@@ -60,13 +60,56 @@ public partial class XiaoAiFloatCaptionWindow : Window
         var ch = (int)Math.Ceiling(Bounds.Height * scale);
         if (cw < 4 || ch < 4) return;
 
+        // 视觉内缩补偿：圆环窗口 80dp 里圆环占 52dp（每边留白 14dp），字幕窗口每边投影留白 10dp
         var gap = (int)Math.Round(GapDip * scale);
-        var x = anchor.Position.X + (aw - cw) / 2;
-        var y = anchor.Position.Y + ah + gap - (int)Math.Round(10 * scale);
+        var ringPad = (int)Math.Round(14 * scale);
+        var capPad = (int)Math.Round(10 * scale);
 
-        // 若下方空间不足（例如圆环停在屏幕底部），自动翻到圆环上方显示
-        if (y + ch > wa.Bottom)
-            y = anchor.Position.Y - ch - gap + (int)Math.Round(10 * scale);
+        var ringLeft = anchor.Position.X + ringPad;
+        var ringRight = anchor.Position.X + aw - ringPad;
+        var ringTop = anchor.Position.Y + ringPad;
+        var ringBottom = anchor.Position.Y + ah - ringPad;
+        var ringCenterX = anchor.Position.X + aw / 2;
+        var ringCenterY = anchor.Position.Y + ah / 2;
+
+        // 居中放在上下时是否会碰到左右屏幕边缘
+        var idealCenteredLeft = ringCenterX - cw / 2 + capPad;
+        var idealCenteredRight = ringCenterX + cw / 2 - capPad;
+        var nearLeftEdge = idealCenteredLeft < wa.X;
+        var nearRightEdge = idealCenteredRight > wa.Right;
+
+        var spaceLeft = ringLeft - wa.X;
+        var spaceRight = wa.Right - ringRight;
+        var spaceAbove = ringTop - wa.Y;
+        var spaceBelow = wa.Bottom - ringBottom;
+        var visibleCw = Math.Max(1, cw - capPad * 2);
+        var visibleCh = Math.Max(1, ch - capPad * 2);
+
+        int x, y;
+        if (nearRightEdge && spaceLeft >= visibleCw + gap)
+        {
+            // 靠近右侧边缘：放到圆环左侧，垂直居中
+            x = ringLeft - gap - cw + capPad;
+            y = ringCenterY - ch / 2;
+        }
+        else if (nearLeftEdge && spaceRight >= visibleCw + gap)
+        {
+            // 靠近左侧边缘：放到圆环右侧，垂直居中
+            x = ringRight + gap - capPad;
+            y = ringCenterY - ch / 2;
+        }
+        else if (spaceBelow >= visibleCh + gap || spaceBelow >= spaceAbove)
+        {
+            // 水平居中无遮挡且下方空间充足：默认放下方
+            x = ringCenterX - cw / 2;
+            y = ringBottom + gap - capPad;
+        }
+        else
+        {
+            // 下方空间不足（靠近底部）：自动翻到圆环上方
+            x = ringCenterX - cw / 2;
+            y = ringTop - gap - ch + capPad;
+        }
 
         x = Math.Clamp(x, wa.X, Math.Max(wa.X, wa.Right - cw));
         y = Math.Clamp(y, wa.Y, Math.Max(wa.Y, wa.Bottom - ch));
