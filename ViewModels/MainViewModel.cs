@@ -4781,7 +4781,7 @@ HomeWatchTick();
         if (d.IsCamera || string.Equals(d.IconKey, "camera", StringComparison.Ordinal)) return 2; // 3. 摄像头
         if (d.IconKey is "ac" or "fan") return 3;         // 4. 空调 / 风扇
         if (d.IconKey is "washer" or "dryer" or "oven") return 4; // 5. 大家电
-        if (d.IconKey is "curtain" or "window") return 5; // 6. 窗帘 / 开窗器
+        if (d.IconKey is "curtain" or "window") return 6; // 7. 窗帘 / 开窗器
         var m = d.Model;
         if (!string.IsNullOrEmpty(m) && (
                 m.Contains("sensor", StringComparison.OrdinalIgnoreCase)
@@ -4790,10 +4790,10 @@ HomeWatchTick();
                 || m.Contains("smoke", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("natgas", StringComparison.OrdinalIgnoreCase)
                 || m.Contains("water", StringComparison.OrdinalIgnoreCase)))
-            return 6;                     // 7. 传感器
-        if (d.IsLightLike || string.Equals(d.IconKey, "light", StringComparison.Ordinal)) return 7; // 8. 灯光
-        if (d.IconKey is "switch" or "socket") return 8;  // 9. 开关、插座 / 电源
-        return 9;                                         // 10. 其他设备
+            return 7;                     // 8. 传感器
+        if (d.IsLightLike || string.Equals(d.IconKey, "light", StringComparison.Ordinal)) return 8; // 9. 灯光
+        if (d.IconKey is "switch" or "socket") return 9;  // 10. 开关、插座 / 电源
+        return 5;                                         // 6. 其他设备
     }
 
     private IEnumerable<MijiaDevice> OrderAllByType(IEnumerable<MijiaDevice> devices)
