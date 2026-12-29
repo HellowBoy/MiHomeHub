@@ -327,6 +327,8 @@ public static class AppSettingsStore
         ToastDismissSeconds == DismissCustom ? ToastDismissCustomSeconds : Math.Max(0, ToastDismissSeconds);
     /// <summary>右下角提示最多同时叠几张，默认 5；超过上限先挤掉最上面那张。</summary>
     public static int ToastStackLimit { get; private set; } = 5;
+    /// <summary>消息通知默认固定在主界面右下角；取消后可自由拖动或使用屏幕角落。</summary>
+    public static bool ToastPinToAppCorner { get; private set; } = true;
     /// <summary>前台有别的程序全屏（游戏、全屏视频）时不弹普通消息提示；默认开，回来再提醒。</summary>
     public static bool ToastPauseFullscreen { get; private set; } = true;
     /// <summary>启动加载完设备后，有掉线设备就弹一条提示；默认开，点提示直接看离线清单。</summary>
@@ -917,6 +919,8 @@ public static class AppSettingsStore
                 ToastDismissCustomSeconds = Math.Clamp(toastCustomSeconds.GetInt32(), 1, 3600);
             if (root.TryGetProperty("toastStackLimit", out var toastStack) && toastStack.ValueKind == JsonValueKind.Number)
                 ToastStackLimit = Math.Clamp(toastStack.GetInt32(), 1, 10);
+            if (root.TryGetProperty("toastPinToAppCorner", out var toastPinApp))
+                ToastPinToAppCorner = toastPinApp.ValueKind != JsonValueKind.False;
             if (root.TryGetProperty("toastPauseFullscreen", out var toastFullscreen))
                 ToastPauseFullscreen = toastFullscreen.ValueKind != JsonValueKind.False;
             if (root.TryGetProperty("offlineReminderOnStart", out var offlineReminder))
@@ -1521,6 +1525,13 @@ public static class AppSettingsStore
         var value = Math.Clamp(limit, 1, 10);
         if (ToastStackLimit == value) return;
         ToastStackLimit = value;
+        Save();
+    }
+
+    public static void SetToastPinToAppCorner(bool pinned)
+    {
+        if (ToastPinToAppCorner == pinned) return;
+        ToastPinToAppCorner = pinned;
         Save();
     }
 
@@ -2628,6 +2639,7 @@ public static class AppSettingsStore
             toastDismissSeconds = ToastDismissSeconds,
             toastDismissCustomSeconds = ToastDismissCustomSeconds,
             toastStackLimit = ToastStackLimit,
+            toastPinToAppCorner = ToastPinToAppCorner,
             toastPauseFullscreen = ToastPauseFullscreen,
             offlineReminderOnStart = OfflineReminderOnStart,
             offlineNotifiedDids = OfflineNotifiedDids,

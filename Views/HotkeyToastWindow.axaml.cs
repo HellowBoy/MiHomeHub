@@ -82,6 +82,13 @@ public partial class HotkeyToastWindow : Window
             _onClicked = null;
             _dismiss?.Invoke();
         };
+        PinButton.Click += (_, _) =>
+        {
+            var next = !AppSettingsStore.ToastPinToAppCorner;
+            AppSettingsStore.SetToastPinToAppCorner(next);
+            UpdatePinVisual();
+            HotkeyToast.ApplyPlacement();
+        };
         ClearAllButton.Click += (_, _) => _clearAll?.Invoke();
         // 悬停冻结倒计时挂在窗口上而不是卡片上：指针在卡片内几个子元素之间挪动不算「离开」，
         // 出到窗口外（那圈透明留白也算在内）才恢复计时
@@ -143,7 +150,16 @@ public partial class HotkeyToastWindow : Window
 
         // Windows 上 BeginMoveDrag 只是把系统拖动循环投到下一拍，返回这一刻窗口还没动；
         // 交给 WindowDragSurface 盯位置停稳后拿到最终落点（macOS 返回时位置已更新）。
-        WindowDragSurface.NotifyIfMoved(this, start, _ => DragEnded?.Invoke());
+        WindowDragSurface.NotifyIfMoved(this, start, _ =>
+        {
+            // 用户主动拖动提示卡后自动解除「固定到软件右下角」
+            if (AppSettingsStore.ToastPinToAppCorner)
+            {
+                AppSettingsStore.SetToastPinToAppCorner(false);
+                UpdatePinVisual();
+            }
+            DragEnded?.Invoke();
+        });
     }
 
     private void OnCardPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -154,8 +170,10 @@ public partial class HotkeyToastWindow : Window
         e.Pointer.Capture(null);
         if (dragging) return;
 
-        // × 和「全部关闭」有自己的点击语义，别顺手把卡片本身的点击（如打开回看）也带出来
-        if (IsInside(e.Source as Visual, CloseButton) || IsInside(e.Source as Visual, ClearAllButton)) return;
+        // × 和「全部关闭」及固定钮有自己的点击语义，别顺手把卡片本身的点击（如打开回看）也带出来
+        if (IsInside(e.Source as Visual, CloseButton)
+            || IsInside(e.Source as Visual, ClearAllButton)
+            || IsInside(e.Source as Visual, PinButton)) return;
         var action = _onClicked;
         if (action == null) return;
         _onClicked = null;
@@ -201,6 +219,7 @@ public partial class HotkeyToastWindow : Window
         // × 常显：自动消失的卡也能在进度条走完前点掉，所以整张卡都要能接到鼠标
         IsHitTestVisible = true;
         CloseButton.IsVisible = true;
+        UpdatePinVisual();
         ProgressTrack.IsVisible = !persistent;
         Card.Cursor = onClick != null ? new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) : null;
 
@@ -215,11 +234,21 @@ public partial class HotkeyToastWindow : Window
     /// 一叠里有两张以上才摆出「全部关闭」：只剩一张时点 × 就够了，
     /// 头行的右留白也跟着收回，长设备名能多显示两个字。
     /// </summary>
+    /// <summary>同步固定/取消固定按钮的图标颜色与提示文案。</summary>
+    public void UpdatePinVisual()
+    {
+        var pinned = AppSettingsStore.ToastPinToAppCorner;
+        var brushKey = pinned ? "Accent2Brush" : "Text3Brush";
+        if (this.TryFindResource(brushKey, ActualThemeVariant, out var res) && res is IBrush b)
+            PinIcon.Stroke = b;
+        ToolTip.SetTip(PinButton, pinned ? "取消固定（可自由拖动位置）" : "固定到软件右下角");
+    }
+
     public void SetStackCount(int count)
     {
         var many = count > 1;
         ClearAllButton.IsVisible = many;
-        HeadText.Margin = new Thickness(0, 0, many ? 88 : 22, 0);
+        HeadText.Margin = new Thickness(0, 0, many ? 108 : 44, 0);
     }
 
     /// <summary>点击源是否落在某枚按钮里：按钮里的文字和模板子节点都算，用来挡掉卡片本身的点击。</summary>

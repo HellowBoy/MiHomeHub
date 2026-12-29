@@ -133,7 +133,11 @@ public partial class MainWindow : SurfaceWindow
         // DataContext 在窗口构造后由 App 注入，这里订阅属性变化来驱动抽屉滑入/滑出动画
         DataContextChanged += OnDataContextChanged;
 
-        PositionChanged += (_, _) => QueueCaptureNormalBounds();
+        PositionChanged += (_, _) =>
+        {
+            QueueCaptureNormalBounds();
+            MiHomeHub.Services.HotkeyToast.SyncToMainWindowBounds();
+        };
         SizeChanged += (_, _) =>
         {
             EnforceSizeLimits();
@@ -142,6 +146,7 @@ public partial class MainWindow : SurfaceWindow
             // 上面这拍读到的是无留白画布，比正文区大一圈，页面四边会被裁掉。
             Dispatcher.UIThread.Post(SyncScaleCanvas, DispatcherPriority.Loaded);
             QueueCaptureNormalBounds();
+            MiHomeHub.Services.HotkeyToast.SyncToMainWindowBounds();
         };
         Opened += (_, _) =>
         {

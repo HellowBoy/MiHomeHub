@@ -198,19 +198,13 @@ public partial class MainViewModel : ObservableObject
     private void ShowVoiceToast(string text, bool isError = false, int seconds = VoiceToastSeconds)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _voiceToastCts?.Cancel();
-            _voiceToastCts?.Dispose();
-            var cts = new CancellationTokenSource();
-            _voiceToastCts = cts;
-
-            VoiceToastText = text;
-            VoiceToastIsError = isError;
-            IsVoiceToastVisible = true;
-
-            _ = DismissVoiceToastLaterAsync(cts, seconds);
-        });
+        // 统一走默认消息通知组件（HotkeyToast），样式、固定/取消固定按钮与主界面右下角定位完全一致
+        HotkeyToast.Show(
+            "小爱同学",
+            text,
+            isError ? HotkeyToastKind.Failed : HotkeyToastKind.Done,
+            HotkeyToastGlyph.Bolt,
+            dismissSecondsOverride: seconds);
     }
 
     private async Task DismissVoiceToastLaterAsync(CancellationTokenSource cts, int seconds)

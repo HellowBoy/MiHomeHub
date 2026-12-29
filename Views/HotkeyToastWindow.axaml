@@ -295,17 +295,29 @@
                     </Grid>
                 </Grid>
 
+                <!-- 固定/取消固定按钮：贴在 × 左边，默认固定到软件右下角 -->
+                <Button x:Name="PinButton" Classes="TClose"
+                        Grid.ColumnSpan="2"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,-7,17,0"
+                        ToolTip.Tip="取消固定（可自由拖动位置）">
+                    <Path x:Name="PinIcon" Width="11" Height="11" Stretch="Uniform"
+                          Stroke="{DynamicResource Accent2Brush}"
+                          StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
+                          Data="M9,3 L15,9 L12.5,11.5 L15,14 L12,17 L9.5,14.5 L4,20 L7.5,12.5 L5,10 Z" />
+                </Button>
+
                 <!-- 关闭按钮：绝对定位在卡片右上角，横跨整行贴右；盖在最上层 -->
                 <Button x:Name="CloseButton" Classes="TClose" Content="×"
                         IsVisible="False" Grid.ColumnSpan="2"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="0,-7,-7,0" />
 
-                <!-- 一键清空：叠了两条以上才出现，贴在 × 左边（位置与 HeadText 的右留白对应） -->
+                <!-- 一键清空：叠了两条以上才出现，贴在固定钮左边 -->
                 <Button x:Name="ClearAllButton" Classes="TClear" Content="全部关闭"
                         IsVisible="False" Grid.ColumnSpan="2"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,-7,24,0" />
+                        Margin="0,-7,44,0" />
             </Grid>
 
             <Border x:Name="ProgressTrack" Grid.Row="1" Classes="TProgTrack">

@@ -396,6 +396,29 @@ public static class HotkeyToast
     /// 设置里改了提示落点（屏幕 / 角落 / 边距）：屏幕上已经开着的提示当场重排过去。
     /// 视频小窗那边由 <see cref="CameraPlayerHost.ApplyAlertPlacement"/> 一起跟上，两者落点始终一致。
     /// </summary>
+    private static Avalonia.Controls.Window? GetVisibleMainWindow()
+    {
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+            && desktop.MainWindow is { IsVisible: true } main
+            && main.WindowState != Avalonia.Controls.WindowState.Minimized)
+        {
+            return main;
+        }
+        return null;
+    }
+
+    /// <summary>主窗口移动/缩放时同步固定在右下角的消息通知位置。</summary>
+    public static void SyncToMainWindowBounds()
+    {
+        if (Stack.Count == 0 || !AppSettingsStore.ToastPinToAppCorner) return;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(SyncToMainWindowBounds);
+            return;
+        }
+        Layout(animate: false);
+    }
+
     public static void ApplyPlacement()
     {
         if (!Dispatcher.UIThread.CheckAccess())
@@ -404,6 +427,8 @@ public static class HotkeyToast
             return;
         }
 
+        foreach (var entry in Stack)
+            entry.Window.UpdatePinVisual();
         Layout(animate: true);
     }
 
@@ -427,11 +452,18 @@ public static class HotkeyToast
         var w0 = Stack[0].WidthDip > 1 ? Stack[0].WidthDip : 356;
         var h0dip = Stack[0].HeightDip > 1 ? Stack[0].HeightDip : 96;
 
-        // 第一张锚点：若当前队首是「固定右下角」短提示，直接贴工作区右下角，不受告警窗拖拽锚点影响；
-        // 否则按原规则回到用户拖过的位置或设置的角落 / 边距。
+        // 第一张锚点：
+        // 1) 若显式 PinBottomRight：贴主屏工作区右下角；
+        // 2) 若开启「固定到软件右下角」（默认开启）且主窗口可见：跟随主窗口右下角；
+        // 3) 否则回到用户拖过的位置或设置的屏幕角落 / 边距。
         var pinned = Stack[0].PinBottomRight;
-        var saved = !pinned && PopupPlacement.PlaceSavedPosition(first, w0, h0dip);
-        if (saved)
+        var appCorner = !pinned && AppSettingsStore.ToastPinToAppCorner ? GetVisibleMainWindow() : null;
+        var saved = !pinned && appCorner == null && PopupPlacement.PlaceSavedPosition(first, w0, h0dip);
+        if (appCorner != null)
+        {
+            (wa, scale) = PopupPlacement.WorkAreaAt(first, appCorner.Position);
+        }
+        else if (saved)
         {
             // 以前拖到任务栏上的落点先挪开，否则下次弹出还是压着任务栏、点不到任务栏按钮
             PopupPlacement.EnsureOffTaskbar(first);
@@ -442,12 +474,24 @@ public static class HotkeyToast
         var h0 = Math.Max(1, h0dip * scale);
         var gap = CardGapDip * scale;
         var inset = (CardTopInsetDip + CardBottomInsetDip) * scale;
-        var marginY = (int)Math.Round((pinned ? 18 : Math.Max(0, AppSettingsStore.CameraAlertOffsetY)) * scale);
+        var marginY = (int)Math.Round((pinned || appCorner != null ? 18 : Math.Max(0, AppSettingsStore.CameraAlertOffsetY)) * scale);
         var topInset = (int)Math.Round(CardTopInsetDip * scale);
         var bottomInset = (int)Math.Round(CardBottomInsetDip * scale);
 
         double firstTop;
-        if (pinned)
+        if (appCorner != null)
+        {
+            var winScale = appCorner.RenderScaling > 0 ? appCorner.RenderScaling : scale;
+            var appRight = appCorner.Position.X + (int)Math.Round(appCorner.Bounds.Width * winScale);
+            var appBottom = appCorner.Position.Y + (int)Math.Round(appCorner.Bounds.Height * winScale);
+            var marginX = (int)Math.Round(18 * scale);
+            var wPx = (int)Math.Ceiling(Math.Max(1, w0) * scale);
+            var hPx = (int)Math.Ceiling(Math.Max(1, h0dip) * scale);
+            var rightInset = (int)Math.Round(CardInsetXDip * scale);
+            _anchorX = Math.Clamp(appRight - marginX + rightInset - wPx, wa.X, Math.Max(wa.X, wa.Right - wPx));
+            firstTop = Math.Clamp(appBottom - marginY + bottomInset - h0, wa.Y, Math.Max(wa.Y, wa.Bottom - hPx));
+        }
+        else if (pinned)
         {
             var marginX = (int)Math.Round(18 * scale);
             var wPx = (int)Math.Ceiling(Math.Max(1, w0) * scale);
