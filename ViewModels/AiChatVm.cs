@@ -1532,7 +1532,7 @@ public partial class AiChatVm : ObservableObject
     /// 从别处带一句话直接问一轮（设备详情页点「问 AI」这类入口）：
     /// 切回对话页把问题发出去；没配模型就只打开配置页，不丢话也不发。
     /// </summary>
-    public async Task AskTextAsync(string prompt)
+    public async Task AskTextAsync(string prompt, bool interruptIfBusy = false)
     {
         if (!AiConfigStore.IsConfigured)
         {
@@ -1554,9 +1554,22 @@ public partial class AiChatVm : ObservableObject
         CloseOverlays();
         if (IsBusy)
         {
-            // 上一轮还没答完：只把问题放进输入框，不打断它
-            Input = prompt;
-            return;
+            if (!interruptIfBusy)
+            {
+                // 上一轮还没答完：只把问题放进输入框，不打断它
+                Input = prompt;
+                return;
+            }
+            // 悬浮窗主动上滑追问（包括 AI 正在等选择卡/确认卡时）：取消上一轮等待并继续发送新指令
+            try { _cts?.Cancel(); } catch { /* 忽略已释放 */ }
+            var deadline = Environment.TickCount64 + 1500;
+            while (IsBusy && Environment.TickCount64 < deadline)
+                await Task.Delay(25);
+            if (IsBusy)
+            {
+                Input = prompt;
+                return;
+            }
         }
 
         Input = prompt;

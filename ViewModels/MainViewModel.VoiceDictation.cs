@@ -384,7 +384,7 @@ public partial class MainViewModel
                     return;
                 }
                 OpenAiChat();
-                _ = AiChat.AskTextAsync(clean);
+                _ = AiChat.AskTextAsync(clean, interruptIfBusy: true);
             }
             else if (autoSend)
             {
