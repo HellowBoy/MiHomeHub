@@ -519,11 +519,11 @@ public static class HotkeyToast
         var h0dip = Stack[0].HeightDip > 1 ? Stack[0].HeightDip : 96;
 
         // 第一张锚点：
-        // 1) 若显式 PinBottomRight：贴主屏工作区右下角；
-        // 2) 若开启「固定到软件右下角」（默认开启）且主窗口可见：跟随主窗口右下角；
+        // 1) 若显式 PinBottomRight，或开启「固定到软件右下角」（默认开启）且主窗口最小化/不可见：贴屏幕工作区右下角；
+        // 2) 若开启「固定到软件右下角」且主窗口可见：跟随主窗口右下角；
         // 3) 否则回到用户拖过的位置或设置的屏幕角落 / 边距。
-        var pinned = Stack[0].PinBottomRight;
-        var appCorner = !pinned && AppSettingsStore.ToastPinToAppCorner ? GetVisibleMainWindow() : null;
+        var appCorner = !Stack[0].PinBottomRight && AppSettingsStore.ToastPinToAppCorner ? GetVisibleMainWindow() : null;
+        var pinned = Stack[0].PinBottomRight || (AppSettingsStore.ToastPinToAppCorner && appCorner == null);
         // 固定在主窗口右下角时：仅当主窗口处于前台激活态才置顶，
         // 切换到 VS Code / 浏览器等其他软件时自动退到后方，避免挡住其他窗口。
         var shouldTopmost = appCorner == null || appCorner.IsActive;
