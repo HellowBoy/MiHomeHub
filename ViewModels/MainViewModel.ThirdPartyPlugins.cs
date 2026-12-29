@@ -109,6 +109,8 @@ public partial class MainViewModel
         var revoked = index.Revoked.Any(r => string.Equals(r, entry.Id, StringComparison.OrdinalIgnoreCase));
         var hasUpdate = installed is null || PluginRepository.HasUpdate(installedVersion, entry.Version);
         var hostOk = PluginRepository.CompareVersions(PluginRuntime.HostVersion, entry.MinHostVersion) >= 0;
+        var runtimeOk = string.IsNullOrWhiteSpace(entry.Runtime)
+                        || string.Equals(entry.Runtime, "csharp", StringComparison.OrdinalIgnoreCase);
 
         var item = new PluginMarketItem
         {
@@ -124,18 +126,23 @@ public partial class MainViewModel
                 : "权限：无网络与存储",
             IsInstalled = installed is not null,
             IsRevoked = revoked,
-            CanInstall = !revoked && hostOk && hasUpdate,
+            CanInstall = !revoked && hostOk && runtimeOk && hasUpdate,
             CanUninstall = installed is not null,
-            ActionText = installed is null ? "安装" : $"更新到 {entry.Version}",
-            InstallStateText = installed is null
-                ? "未安装"
-                : hasUpdate ? $"已安装 {installedVersion} · 可更新到 {entry.Version}" : $"已安装 {installedVersion}",
+            ActionText = !runtimeOk ? "暂不支持" : installed is null ? "安装" : $"更新到 {entry.Version}",
+            InstallStateText = installed is not null
+                ? hasUpdate ? $"已安装 {installedVersion} · 可更新到 {entry.Version}" : $"已安装 {installedVersion}"
+                : !runtimeOk ? $"暂不支持（{entry.Runtime} 运行时）" : "未安装",
         };
 
         if (revoked)
         {
             item.HasError = true;
             item.ErrorText = "该插件已下架";
+        }
+        else if (!runtimeOk)
+        {
+            item.HasError = true;
+            item.ErrorText = $"当前版本暂不支持 {entry.Runtime} 插件";
         }
         else if (!hostOk)
         {

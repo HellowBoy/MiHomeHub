@@ -28,6 +28,7 @@ public sealed class PluginIndexEntry
     public string Version { get; set; } = "";
     public string License { get; set; } = "";
     public string MinHostVersion { get; set; } = "";
+    public string Runtime { get; set; } = "csharp";
     public string SdkVersion { get; set; } = "";
     public string DidPrefix { get; set; } = "";
     public List<string> Categories { get; set; } = new();
@@ -53,6 +54,7 @@ public sealed class PluginManifest
     public string Version { get; set; } = "";
     public string License { get; set; } = "";
     public string MinHostVersion { get; set; } = "";
+    public string Runtime { get; set; } = "csharp";
     public string SdkVersion { get; set; } = "";
     public string DidPrefix { get; set; } = "";
     public string Assembly { get; set; } = "";

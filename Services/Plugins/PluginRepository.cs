@@ -243,6 +243,9 @@ public static class PluginRepository
     public static async Task InstallAsync(PluginIndexEntry entry, IProgress<string>? progress, CancellationToken ct)
     {
         if (IsRevoked(entry.Id)) throw new InvalidOperationException("该插件已被下架");
+        if (!string.IsNullOrWhiteSpace(entry.Runtime)
+            && !string.Equals(entry.Runtime, "csharp", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"当前版本暂不支持 {entry.Runtime} 运行时插件");
         if (string.IsNullOrWhiteSpace(entry.DownloadUrl) || string.IsNullOrWhiteSpace(entry.Sha256))
             throw new InvalidOperationException("插件清单缺少下载地址或校验值");
 

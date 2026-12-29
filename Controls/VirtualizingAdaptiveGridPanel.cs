@@ -136,8 +136,16 @@ public sealed class VirtualizingAdaptiveGridPanel : VirtualizingPanel
 
         var previous = _viewport;
         var hadViewport = _hasViewport;
-        _hasViewport = true;
+        var hasValidViewport = e.EffectiveViewport.Width > 0 && e.EffectiveViewport.Height > 0;
+        _hasViewport = hasValidViewport;
         _viewport = e.EffectiveViewport;
+
+        // 视口仍为 0x0（页面未真正展示/未挂载完）时不置 _hasViewport=true，避免触发首屏全量实体化卡顿
+        if (!hasValidViewport)
+        {
+            if (hadViewport) InvalidateMeasure();
+            return;
+        }
 
         // 拖滚动条时视口每帧都在平移，可见的卡片索引却往往没变（缓冲半屏，跨一行才换一批）。
         // 范围没变时 Measure 结果与上次完全一样，再重排一次只是把整屏卡片白算一遍 ——

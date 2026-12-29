@@ -441,7 +441,7 @@ public partial class MainViewModel
     partial void OnSelectedGuizhouGasLoginKeyChanged(string value)
     {
         if (_rebuildingUtilityAccounts || string.IsNullOrWhiteSpace(value)) return;
-        if (!string.Equals(value, _selectedGuizhouGasLoginKey, StringComparison.Ordinal)) return;
+        if (!string.Equals(value, SelectedGuizhouGasLoginKey, StringComparison.Ordinal)) return;
         RebuildUtilityAccounts();
     }
 
@@ -455,14 +455,14 @@ public partial class MainViewModel
     partial void OnSelectedSgccLoginKeyChanged(string value)
     {
         if (_rebuildingUtilityAccounts || string.IsNullOrWhiteSpace(value)) return;
-        if (!string.Equals(value, _selectedSgccLoginKey, StringComparison.Ordinal)) return;
+        if (!string.Equals(value, SelectedSgccLoginKey, StringComparison.Ordinal)) return;
         RebuildUtilityAccounts();
     }
 
     partial void OnSelectedCsgLoginKeyChanged(string value)
     {
         if (_rebuildingUtilityAccounts || string.IsNullOrWhiteSpace(value)) return;
-        if (!string.Equals(value, _selectedCsgLoginKey, StringComparison.Ordinal)) return;
+        if (!string.Equals(value, SelectedCsgLoginKey, StringComparison.Ordinal)) return;
         RebuildUtilityAccounts();
     }
 
@@ -708,10 +708,10 @@ public partial class MainViewModel
         var selectedRuntime = providerRuntimes.FirstOrDefault(r =>
             string.Equals(r.Account.Id, selectedAccountId, StringComparison.Ordinal));
         var requestedKey = manualOnly ? "" : providerId == StateGridUtilityProvider.ProviderId
-            ? _selectedSgccLoginKey
+            ? SelectedSgccLoginKey
             : providerId == GuizhouGasUtilityProvider.ProviderId
-                ? _selectedGuizhouGasLoginKey
-                : _selectedCsgLoginKey;
+                ? SelectedGuizhouGasLoginKey
+                : SelectedCsgLoginKey;
         var selectedKey = groups.Any(g => string.Equals(g.Key, requestedKey, StringComparison.Ordinal))
             ? requestedKey
             : selectedRuntime is not null ? ResolveLoginAccountKey(selectedRuntime.Account) : groups[0].Key;
@@ -802,12 +802,21 @@ public partial class MainViewModel
         _utilityBillYear = null;
         _utilityBillLoadedYears.Clear();
         var loginKey = ResolveLoginAccountKey(runtime.Account);
-        if (string.Equals(runtime.Account.ProviderId, StateGridUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase))
-            _selectedSgccLoginKey = loginKey;
-        else if (string.Equals(runtime.Account.ProviderId, CsgUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase))
-            _selectedCsgLoginKey = loginKey;
-        else if (string.Equals(runtime.Account.ProviderId, GuizhouGasUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase))
-            _selectedGuizhouGasLoginKey = loginKey;
+        var prevRebuilding = _rebuildingUtilityAccounts;
+        _rebuildingUtilityAccounts = true;
+        try
+        {
+            if (string.Equals(runtime.Account.ProviderId, StateGridUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase))
+                SelectedSgccLoginKey = loginKey;
+            else if (string.Equals(runtime.Account.ProviderId, CsgUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase))
+                SelectedCsgLoginKey = loginKey;
+            else if (string.Equals(runtime.Account.ProviderId, GuizhouGasUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase))
+                SelectedGuizhouGasLoginKey = loginKey;
+        }
+        finally
+        {
+            _rebuildingUtilityAccounts = prevRebuilding;
+        }
         var tab = PanelTabForProvider(runtime.Account.ProviderId);
         if (tab is 0 or 1 or 2) UtilityPanelTab = tab;
         UtilityCalendarLoading = false;
@@ -1891,7 +1900,10 @@ public partial class MainViewModel
             }
 
             _logins?.Remember(CsgUtilityProvider.ProviderId, phone);
-            _selectedCsgLoginKey = phone;
+            var prevCsgRebuilding = _rebuildingUtilityAccounts;
+            _rebuildingUtilityAccounts = true;
+            try { SelectedCsgLoginKey = phone; }
+            finally { _rebuildingUtilityAccounts = prevCsgRebuilding; }
             if (firstAddedId.Length > 0)
             {
                 _selectedUtilityAccountId = firstAddedId;
@@ -1996,7 +2008,10 @@ public partial class MainViewModel
             _logins?.Remember(StateGridUtilityProvider.ProviderId, account, password);
             if (!fromAuto)
             {
-                _selectedSgccLoginKey = account;
+                var prevSgccRebuilding = _rebuildingUtilityAccounts;
+                _rebuildingUtilityAccounts = true;
+                try { SelectedSgccLoginKey = account; }
+                finally { _rebuildingUtilityAccounts = prevSgccRebuilding; }
                 if (firstAddedId.Length > 0)
             {
                 _selectedUtilityAccountId = firstAddedId;
@@ -2004,9 +2019,12 @@ public partial class MainViewModel
             }
                 SgccAddingAccount = false;
             }
-            else if (_selectedSgccLoginKey.Length == 0)
+            else if (SelectedSgccLoginKey.Length == 0)
             {
-                _selectedSgccLoginKey = account;
+                var prevSgccRebuilding = _rebuildingUtilityAccounts;
+                _rebuildingUtilityAccounts = true;
+                try { SelectedSgccLoginKey = account; }
+                finally { _rebuildingUtilityAccounts = prevSgccRebuilding; }
             }
             SgccPassword = "";
             SgccLoginStatus = "";
@@ -2095,7 +2113,10 @@ public partial class MainViewModel
             }
 
             _logins?.Remember(GuizhouGasUtilityProvider.ProviderId, loginKey);
-            _selectedGuizhouGasLoginKey = loginKey;
+            var prevGasRebuilding = _rebuildingUtilityAccounts;
+            _rebuildingUtilityAccounts = true;
+            try { SelectedGuizhouGasLoginKey = loginKey; }
+            finally { _rebuildingUtilityAccounts = prevGasRebuilding; }
             if (firstAddedId.Length > 0)
             {
                 _selectedUtilityAccountId = firstAddedId;
@@ -2133,7 +2154,7 @@ public partial class MainViewModel
         var isSgcc = string.Equals(providerId, StateGridUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase);
         var isCsg = string.Equals(providerId, CsgUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase);
         var isGas = string.Equals(providerId, GuizhouGasUtilityProvider.ProviderId, StringComparison.OrdinalIgnoreCase);
-        var key = isSgcc ? _selectedSgccLoginKey : isCsg ? _selectedCsgLoginKey : isGas ? _selectedGuizhouGasLoginKey : "";
+        var key = isSgcc ? SelectedSgccLoginKey : isCsg ? SelectedCsgLoginKey : isGas ? SelectedGuizhouGasLoginKey : "";
         if (key.Length == 0) key = _logins?.GetAccount(providerId) ?? "";
 
         // 先按当前登录账号归属挑出要移除的户号，再清登录记录（旧数据没有 LoginAccount 时依赖记住的账号推断）
@@ -2151,9 +2172,18 @@ public partial class MainViewModel
         {
             foreach (var id in ids) _utilitySync.RemoveAccount(id);
 
-            if (isSgcc) _selectedSgccLoginKey = "";
-            else if (isCsg) _selectedCsgLoginKey = "";
-            else if (isGas) _selectedGuizhouGasLoginKey = "";
+            var prevRebuilding = _rebuildingUtilityAccounts;
+            _rebuildingUtilityAccounts = true;
+            try
+            {
+                if (isSgcc) SelectedSgccLoginKey = "";
+                else if (isCsg) SelectedCsgLoginKey = "";
+                else if (isGas) SelectedGuizhouGasLoginKey = "";
+            }
+            finally
+            {
+                _rebuildingUtilityAccounts = prevRebuilding;
+            }
 
             stillHasAccounts = _utilitySync.Runtimes.Any(r =>
                 string.Equals(r.Account.ProviderId, providerId, StringComparison.OrdinalIgnoreCase));
