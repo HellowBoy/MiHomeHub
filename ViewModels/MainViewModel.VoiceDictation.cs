@@ -71,7 +71,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(IsVoiceBarsActive));
     }
 
-    private VolcAsrSession? _voiceDictation;
+    private ISpeechSession? _voiceDictation;
     private bool _voiceConnecting;
     private bool _voiceStopPending;
     private bool _autoSendVoiceOnComplete;
@@ -269,7 +269,10 @@ public partial class MainViewModel
         _routeVoiceToAi = false;
         _voicePlayBeep = playBeep;
 
-        var session = new VolcAsrSession(SpeechConfigStore.Current, CollectVoiceHotwords());
+        var config = SpeechConfigStore.Current;
+        ISpeechSession session = config.IsLocal
+            ? new SherpaOnnxSpeechSession(config)
+            : new VolcAsrSession(config, CollectVoiceHotwords());
         session.PartialText += text => Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(_voiceDictation, session)) VoiceText = text;
@@ -352,7 +355,7 @@ public partial class MainViewModel
         await session.StopAsync();
     }
 
-    private void FinishVoiceDictation(VolcAsrSession session, string? text)
+    private void FinishVoiceDictation(ISpeechSession session, string? text)
     {
         if (!ReferenceEquals(_voiceDictation, session)) return;
 

@@ -2093,6 +2093,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             <Button Grid.Column="1" Classes="BtnGhost" Height="28" Padding="12,0"
                                     VerticalAlignment="Center" Margin="12,0,0,0"
                                     Content="获取密钥"
+                                    IsVisible="{Binding Speech.IsCloudEngine}"
                                     ToolTip.Tip="打开引擎控制台，应用详情里能直接看到 Access Token"
                                     Command="{Binding Speech.OpenConsoleCommand}" />
                         </Grid>
@@ -2119,7 +2120,41 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                        Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
                         </StackPanel>
 
-                        <Grid ColumnDefinitions="Auto,Auto,*">
+                        <!-- 本地离线模型管理（仅选本地 Sherpa-ONNX 引擎时显示） -->
+                        <StackPanel Spacing="10" IsVisible="{Binding Speech.IsLocalEngine}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Border Classes="SetIc" Background="{DynamicResource GreenSoftBrush}"
+                                        VerticalAlignment="Center">
+                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Panel Width="24" Height="24">
+                                            <Path Stroke="{DynamicResource GreenBrush}" StrokeThickness="1.7"
+                                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                                  Data="{StaticResource GeoMic}" />
+                                        </Panel>
+                                    </Viewbox>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="本地语音模型" FontSize="13" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="{Binding Speech.ModelStatusText}" Classes="Hint Sub" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Classes="BtnPrimary" Height="30" Padding="14,0" Content="一键下载"
+                                            IsVisible="{Binding Speech.ShowLocalDownloadBtn}"
+                                            Command="{Binding Speech.DownloadLocalModelCommand}" />
+                                    <Button Classes="BtnGhost" Height="30" Padding="14,0" Content="取消"
+                                            IsVisible="{Binding Speech.IsDownloadingModel}"
+                                            Command="{Binding Speech.CancelModelDownloadCommand}" />
+                                    <Button Classes="BtnGhost" Height="30" Padding="14,0" Content="卸载"
+                                            IsVisible="{Binding Speech.ShowLocalDeleteBtn}"
+                                            Command="{Binding Speech.DeleteLocalModelCommand}" />
+                                </StackPanel>
+                            </Grid>
+                            <ProgressBar Margin="46,0,0,0" Height="6" Minimum="0" Maximum="100"
+                                         Value="{Binding Speech.ModelDownloadPercent}"
+                                         IsVisible="{Binding Speech.IsDownloadingModel}" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding Speech.IsCloudEngine}">
                             <Border Classes="SetIc" Background="{DynamicResource GreenSoftBrush}"
                                     VerticalAlignment="Center">
                                 <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -2155,6 +2190,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                         </Grid>
 
                         <Button Classes="LinkBtn" Margin="46,0,0,0" Content="{Binding Speech.ConsoleUrlText}"
+                                IsVisible="{Binding Speech.IsCloudEngine}"
                                 Command="{Binding Speech.OpenConsoleCommand}"
                                 ToolTip.Tip="打开引擎控制台获取 Access Token" />
 
@@ -2177,6 +2213,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             </StackPanel>
                             <Button Grid.Column="1" Classes="BtnGhost" Height="32" Padding="14,0"
                                     Content="测试" Margin="12,0,0,0"
+                                    IsVisible="{Binding Speech.IsCloudEngine}"
                                     Command="{Binding Speech.TestCommand}"
                                     IsEnabled="{Binding !Speech.IsTesting}" />
                         </Grid>

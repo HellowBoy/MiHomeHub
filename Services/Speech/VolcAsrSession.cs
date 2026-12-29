@@ -25,7 +25,7 @@ public sealed class SpeechException(string message) : Exception(message);
 /// 事件都在后台线程触发，界面侧自行切回 UI 线程。
 /// </para>
 /// </summary>
-public sealed class VolcAsrSession : IDisposable
+public sealed class VolcAsrSession : ISpeechSession
 {
     private const int SampleRate = 16000;
 

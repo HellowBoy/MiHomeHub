@@ -20,7 +20,12 @@ public sealed class SpeechConfig
     public string Engine { get; set; } = SpeechEngines.DefaultKey;
 
     [JsonIgnore]
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(Token);
+    public bool IsLocal => LocalAsrModelManager.IsLocalEngine(Engine);
+
+    [JsonIgnore]
+    public bool IsConfigured => IsLocal
+        ? LocalAsrModelManager.IsInstalled(Engine)
+        : !string.IsNullOrWhiteSpace(Token);
 
     [JsonIgnore]
     public SpeechEngine SelectedEngine => SpeechEngines.Find(Engine);
@@ -43,6 +48,8 @@ public static class SpeechEngines
 {
     public const string DurationKey = "volc.sauc.duration";
     public const string ConcurrentKey = "volc.sauc.concurrent";
+    public const string LocalParaformerKey = LocalAsrModelManager.ParaformerStreamingKey;
+    public const string LocalSenseVoiceKey = LocalAsrModelManager.SenseVoiceKey;
 
     public const string DefaultKey = DurationKey;
 
@@ -55,6 +62,10 @@ public static class SpeechEngines
             VolcAsrProtocol.UrlAsync, VolcConsole, "按小时计费，每月有免费额度，个人日常用这个"),
         new(ConcurrentKey, "豆包流式 2.0 · 并发版", "volc.seedasr.sauc.concurrent",
             VolcAsrProtocol.UrlAsync, VolcConsole, "按并发路数计费，多人同时说话才需要"),
+        new(LocalParaformerKey, "本地离线 · Paraformer 流式", "sherpa-onnx/paraformer-zh-en",
+            "", "", "完全离线、免 Token、边说边出字（需在下方一键下载模型，约 200 MB）"),
+        new(LocalSenseVoiceKey, "本地离线 · SenseVoice 高精度", "sherpa-onnx/sensevoice-int8",
+            "", "", "完全离线、免 Token、中英短指令准确率极高（需一键下载模型，约 155 MB）"),
     ];
 
     /// <summary>按 key 找；旧版本存过 duration / concurrent 这种短名，一并兼容。</summary>

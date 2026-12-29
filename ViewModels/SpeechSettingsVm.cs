@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -31,6 +32,18 @@ public partial class SpeechSettingsVm : ObservableObject
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _statusIsError;
     [ObservableProperty] private bool _isTesting;
+    [ObservableProperty] private bool _isDownloadingModel;
+    [ObservableProperty] private double _modelDownloadPercent;
+    [ObservableProperty] private string _modelStatusText = "";
+    private CancellationTokenSource? _downloadCts;
+
+    public bool IsLocalEngine => LocalAsrModelManager.IsLocalEngine(EngineKey);
+    public bool IsCloudEngine => !IsLocalEngine;
+    public bool IsLocalModelInstalled => LocalAsrModelManager.IsInstalled(EngineKey);
+    public string LocalModelSizeText => LocalAsrModelManager.GetInstalledSizeText(EngineKey);
+    public string LocalModelApproxSize => LocalAsrModelManager.Find(EngineKey)?.ApproxSizeText ?? "";
+    public bool ShowLocalDownloadBtn => IsLocalEngine && !IsLocalModelInstalled && !IsDownloadingModel;
+    public bool ShowLocalDeleteBtn => IsLocalEngine && IsLocalModelInstalled && !IsDownloadingModel;
 
     /// <summary>AI 管家窗口里的语音设置浮层是否展开；主设置里不用这个状态。</summary>
     [ObservableProperty] private bool _isConfigOpen;
@@ -122,6 +135,7 @@ public partial class SpeechSettingsVm : ObservableObject
         OnPropertyChanged(nameof(ConsoleUrlText));
         OnPropertyChanged(nameof(SpeechUrl));
         OnPropertyChanged(nameof(ResourceId));
+        RefreshLocalModelState();
     }
 
     partial void OnEngineKeyChanged(string value)
@@ -131,7 +145,96 @@ public partial class SpeechSettingsVm : ObservableObject
         OnPropertyChanged(nameof(ConsoleUrlText));
         OnPropertyChanged(nameof(SpeechUrl));
         OnPropertyChanged(nameof(ResourceId));
+        RefreshLocalModelState();
         Persist();
+    }
+
+    partial void OnIsDownloadingModelChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowLocalDownloadBtn));
+        OnPropertyChanged(nameof(ShowLocalDeleteBtn));
+    }
+
+    private void RefreshLocalModelState()
+    {
+        OnPropertyChanged(nameof(IsLocalEngine));
+        OnPropertyChanged(nameof(IsCloudEngine));
+        OnPropertyChanged(nameof(IsLocalModelInstalled));
+        OnPropertyChanged(nameof(LocalModelSizeText));
+        OnPropertyChanged(nameof(LocalModelApproxSize));
+        OnPropertyChanged(nameof(ShowLocalDownloadBtn));
+        OnPropertyChanged(nameof(ShowLocalDeleteBtn));
+        if (IsLocalEngine && !IsDownloadingModel)
+        {
+            ModelStatusText = IsLocalModelInstalled
+                ? $"已下载（{LocalModelSizeText}），离线可用"
+                : $"未下载（约 {LocalModelApproxSize.Replace("约 ", "")}），点击右侧一键下载";
+        }
+        else if (!IsLocalEngine)
+        {
+            ModelStatusText = "";
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadLocalModelAsync()
+    {
+        if (IsDownloadingModel || !IsLocalEngine) return;
+        IsDownloadingModel = true;
+        ModelDownloadPercent = 0;
+        StatusIsError = false;
+        _downloadCts = new CancellationTokenSource();
+        var key = EngineKey;
+        try
+        {
+            var progress = new Progress<(double Percent, string Status)>(p =>
+            {
+                ModelDownloadPercent = p.Percent;
+                ModelStatusText = p.Status;
+            });
+            await LocalAsrModelManager.DownloadAndInstallAsync(key, progress, _downloadCts.Token);
+            StatusIsError = false;
+            StatusText = "本地模型已就绪";
+        }
+        catch (OperationCanceledException)
+        {
+            ModelStatusText = "已取消下载";
+        }
+        catch (Exception ex)
+        {
+            StatusIsError = true;
+            ModelStatusText = $"下载失败：{ex.Message}";
+        }
+        finally
+        {
+            _downloadCts?.Dispose();
+            _downloadCts = null;
+            IsDownloadingModel = false;
+            RefreshLocalModelState();
+            OnPropertyChanged(nameof(IsConfigured));
+        }
+    }
+
+    [RelayCommand]
+    private void CancelModelDownload() => _downloadCts?.Cancel();
+
+    [RelayCommand]
+    private void DeleteLocalModel()
+    {
+        if (!IsLocalEngine || IsDownloadingModel) return;
+        try
+        {
+            LocalAsrModelManager.Delete(EngineKey);
+            StatusIsError = false;
+            StatusText = "已卸载本地模型";
+        }
+        catch (Exception ex)
+        {
+            StatusIsError = true;
+            StatusText = $"卸载失败：{ex.Message}";
+        }
+        RefreshLocalModelState();
+        OnPropertyChanged(nameof(IsConfigured));
     }
 
     partial void OnTokenChanged(string value) => Persist();
