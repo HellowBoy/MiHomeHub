@@ -45,6 +45,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private bool _syncingAutoSpeakSlider;
     private int _pendingVolume;
     private DispatcherTimer? _volSaveTimer;
+    private DispatcherTimer? _replaySpinTimer;
+    private long _replaySpinStartMs;
     private TimeSpan? _pendingDismiss;
     private Action? _actionCallback;
     private CaptionBubbleMode _mode = CaptionBubbleMode.Listening;
@@ -502,12 +504,43 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private void OnReplayClick(object? sender, RoutedEventArgs e)
     {
         if (_mode != CaptionBubbleMode.AiResult || string.IsNullOrWhiteSpace(CaptionText.Text)) return;
+        StartReplaySpin();
         if (!Services.AppSettingsStore.AiFloatAutoSpeak)
         {
             Services.AppSettingsStore.SetAiFloatAutoSpeak(true);
             UpdateAutoSpeakVisual();
         }
         SpeakCurrentReply(CaptionText.Text);
+    }
+
+    private void StartReplaySpin()
+    {
+        _replaySpinStartMs = Environment.TickCount64;
+        if (ReplayIcon.RenderTransform is not RotateTransform rot)
+        {
+            rot = new RotateTransform(0);
+            ReplayIcon.RenderTransform = rot;
+        }
+        rot.Angle = 0;
+        if (_replaySpinTimer is null)
+        {
+            _replaySpinTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+            _replaySpinTimer.Tick += (_, _) =>
+            {
+                const double durationMs = 420.0;
+                var t = Math.Clamp((Environment.TickCount64 - _replaySpinStartMs) / durationMs, 0.0, 1.0);
+                var eased = 1.0 - Math.Pow(1.0 - t, 3.0);
+                if (ReplayIcon.RenderTransform is RotateTransform r)
+                    r.Angle = 360.0 * eased;
+                if (t >= 1.0)
+                {
+                    _replaySpinTimer?.Stop();
+                    if (ReplayIcon.RenderTransform is RotateTransform doneRot)
+                        doneRot.Angle = 0;
+                }
+            };
+        }
+        _replaySpinTimer.Start();
     }
 
     private void OnAutoSpeakClick(object? sender, RoutedEventArgs e)

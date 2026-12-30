@@ -173,9 +173,11 @@
                                     Width="16" Height="16"
                                     Click="OnReplayClick"
                                     ToolTip.Tip="重新播放">
-                                <Path Width="10" Height="10" Stretch="Uniform"
+                                <Path x:Name="ReplayIcon"
+                                      Width="10" Height="10" Stretch="Uniform"
                                       Stroke="{DynamicResource Text2Brush}"
                                       StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                      RenderTransformOrigin="50%,50%"
                                       Data="{StaticResource GeoRefresh}" />
                             </Button>
                             <Button x:Name="AutoSpeakBtn" Classes="CapClose"

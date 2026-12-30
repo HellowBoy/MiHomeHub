@@ -131,6 +131,7 @@ public static partial class LocalTtsPlayer
         object? voice = null;
         int activeGen = 0;
         bool isPaused = false;
+        int savedVolume = Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100);
         Action? activeCompleted = null;
 
         try
@@ -166,6 +167,9 @@ public static partial class LocalTtsPlayer
                             case CmdKind.Pause:
                                 if (!isPaused && activeCompleted is not null)
                                 {
+                                    // 先将音量置 0 立即消除 ~1s 已缓冲尾音，再 Pause 冻结朗读进度
+                                    try { savedVolume = Math.Clamp((int)com.Volume, 0, 100); } catch { }
+                                    com.Volume = 0;
                                     com.Pause();
                                     isPaused = true;
                                 }
@@ -174,6 +178,7 @@ public static partial class LocalTtsPlayer
                             case CmdKind.Resume:
                                 if (isPaused)
                                 {
+                                    com.Volume = savedVolume;
                                     com.Resume();
                                     isPaused = false;
                                 }
@@ -184,6 +189,7 @@ public static partial class LocalTtsPlayer
                                 activeCompleted = null;
                                 if (isPaused)
                                 {
+                                    com.Volume = savedVolume;
                                     com.Resume();
                                     isPaused = false;
                                 }
@@ -191,7 +197,9 @@ public static partial class LocalTtsPlayer
                                 break;
 
                             case CmdKind.SetVolume:
-                                com.Volume = cmd.Volume;
+                                savedVolume = cmd.Volume;
+                                if (!isPaused)
+                                    com.Volume = cmd.Volume;
                                 break;
 
                             case CmdKind.Speak:
@@ -204,6 +212,7 @@ public static partial class LocalTtsPlayer
                                     com.Resume();
                                     isPaused = false;
                                 }
+                                savedVolume = cmd.Volume;
                                 activeGen = cmd.Generation;
                                 activeCompleted = cmd.OnCompleted;
                                 com.Volume = cmd.Volume;
