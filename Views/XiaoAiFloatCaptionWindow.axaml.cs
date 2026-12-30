@@ -40,6 +40,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private long _outsideWatchStartMs;
     private int _waitStep;
     private bool _isHovered;
+    private bool _isSpeaking;
     private TimeSpan? _pendingDismiss;
     private Action? _actionCallback;
     private CaptionBubbleMode _mode = CaptionBubbleMode.Listening;
@@ -61,6 +62,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
             StopDismissTimer();
             StopWaitAnimation();
             StopOutsideClickWatch();
+            Services.Speech.LocalTtsPlayer.Stop();
         };
     }
 
@@ -79,6 +81,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopDismissTimer();
         StopWaitAnimation();
         StopOutsideClickWatch();
+        Services.Speech.LocalTtsPlayer.Stop();
+        _isSpeaking = false;
         _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
@@ -86,6 +90,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = false;
         CloseBtn.IsVisible = false;
+        AutoSpeakBtn.IsVisible = false;
         QuoteText.IsVisible = false;
         WaitingRow.IsVisible = false;
         ActionBtn.IsVisible = false;
@@ -125,11 +130,14 @@ public partial class XiaoAiFloatCaptionWindow : Window
     public void ShowAiWaiting(Window anchor, string userQuery)
     {
         StopDismissTimer();
+        Services.Speech.LocalTtsPlayer.Stop();
+        _isSpeaking = false;
         _actionCallback = null;
         _mode = CaptionBubbleMode.AiWaiting;
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
+        AutoSpeakBtn.IsVisible = false;
         HintText.IsVisible = false;
         ActionBtn.IsVisible = false;
         BodyScroll.IsVisible = false;
@@ -158,12 +166,15 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
+        AutoSpeakBtn.IsVisible = true;
+        UpdateAutoSpeakVisual();
         HintText.IsVisible = false;
         WaitingRow.IsVisible = false;
         QuoteText.IsVisible = !string.IsNullOrWhiteSpace(userQuery);
         QuoteText.Text = userQuery;
         BodyScroll.IsVisible = true;
-        CaptionText.Text = string.IsNullOrWhiteSpace(replyText) ? "已完成" : replyText.Trim();
+        var bodyText = string.IsNullOrWhiteSpace(replyText) ? "已完成" : replyText.Trim();
+        CaptionText.Text = bodyText;
         CaptionText.TextAlignment = TextAlignment.Left;
         BadgeText.Text = "AI 小爱管家";
         ActionBtn.IsVisible = onAction is not null;
@@ -171,18 +182,31 @@ public partial class XiaoAiFloatCaptionWindow : Window
         ApplyTheme("ai");
 
         ShowAt(anchor);
-        ScheduleDismiss(autoDismiss);
+        _pendingDismiss = autoDismiss > TimeSpan.Zero ? autoDismiss : null;
+        if (Services.AppSettingsStore.AiFloatAutoSpeak)
+        {
+            SpeakCurrentReply(bodyText);
+        }
+        else
+        {
+            _isSpeaking = false;
+            Services.Speech.LocalTtsPlayer.Stop();
+            ScheduleDismiss(autoDismiss);
+        }
         StartOutsideClickWatch();
     }
 
     public void ShowSpeakerSent(Window anchor, string message, TimeSpan autoDismiss)
     {
         StopWaitAnimation();
+        Services.Speech.LocalTtsPlayer.Stop();
+        _isSpeaking = false;
         _actionCallback = null;
         _mode = CaptionBubbleMode.SpeakerSent;
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
+        AutoSpeakBtn.IsVisible = false;
         HintText.IsVisible = false;
         WaitingRow.IsVisible = false;
         QuoteText.IsVisible = false;
@@ -201,11 +225,14 @@ public partial class XiaoAiFloatCaptionWindow : Window
     public void ShowError(Window anchor, string message, TimeSpan autoDismiss)
     {
         StopWaitAnimation();
+        Services.Speech.LocalTtsPlayer.Stop();
+        _isSpeaking = false;
         _actionCallback = null;
         _mode = CaptionBubbleMode.Error;
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
+        AutoSpeakBtn.IsVisible = false;
         HintText.IsVisible = false;
         WaitingRow.IsVisible = false;
         QuoteText.IsVisible = false;
@@ -226,6 +253,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopDismissTimer();
         StopWaitAnimation();
         StopOutsideClickWatch();
+        Services.Speech.LocalTtsPlayer.Stop();
+        _isSpeaking = false;
         _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
@@ -370,10 +399,49 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private void OnPillPointerExited(object? sender, PointerEventArgs e)
     {
         _isHovered = false;
-        if (_pendingDismiss is { } delay && IsVisible
+        if (!_isSpeaking && _pendingDismiss is { } delay && IsVisible
             && _mode is CaptionBubbleMode.AiResult or CaptionBubbleMode.SpeakerSent or CaptionBubbleMode.Error)
         {
             ScheduleDismiss(delay);
+        }
+    }
+
+    private void UpdateAutoSpeakVisual()
+    {
+        var on = Services.AppSettingsStore.AiFloatAutoSpeak;
+        AutoSpeakSlash.IsVisible = !on;
+        if (this.TryFindResource(on ? "Accent2Brush" : "Text3Brush", out var res) && res is IBrush brush)
+            AutoSpeakIcon.Stroke = brush;
+        AutoSpeakBtn.SetValue(ToolTip.TipProperty, on ? "自动播报回复：已开启（点击关闭）" : "自动播报回复：已关闭（点击开启）");
+    }
+
+    private void SpeakCurrentReply(string text)
+    {
+        StopDismissTimer();
+        _isSpeaking = true;
+        Services.Speech.LocalTtsPlayer.Speak(text, () => Dispatcher.UIThread.Post(() =>
+        {
+            _isSpeaking = false;
+            if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
+                ScheduleDismiss(delay);
+        }));
+    }
+
+    private void OnAutoSpeakClick(object? sender, RoutedEventArgs e)
+    {
+        var next = !Services.AppSettingsStore.AiFloatAutoSpeak;
+        Services.AppSettingsStore.SetAiFloatAutoSpeak(next);
+        UpdateAutoSpeakVisual();
+        if (!next)
+        {
+            _isSpeaking = false;
+            Services.Speech.LocalTtsPlayer.Stop();
+            if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
+                ScheduleDismiss(delay);
+        }
+        else if (_mode == CaptionBubbleMode.AiResult && !string.IsNullOrWhiteSpace(CaptionText.Text))
+        {
+            SpeakCurrentReply(CaptionText.Text);
         }
     }
 
