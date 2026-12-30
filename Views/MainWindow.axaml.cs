@@ -1004,8 +1004,19 @@ public partial class MainWindow : SurfaceWindow
     /// 只动窗体（卡片透明度 / 缩放），里面的页面另有各自的入场动画。
     /// 收起态当场摆好，淡入排到这一帧渲染之前 —— 先 Show 再归零的话第一帧会整块亮一遍。
     /// </summary>
+    private bool _coldEntrancePlayed;
+
     private void QueueWindowEntrance()
     {
+        if (!_coldEntrancePlayed)
+        {
+            // 首次冷启动不做 0→1 淡入缩放：此时正处于设备列表首屏测量高峰（~375ms），
+            // 动画会被主线程阻塞在中途并直接跳变到终态，肉眼就是「卡顿闪一下再出数据」。
+            // 等 ReleaseStartupCloak 解除隐身后直接以完整清晰的首帧亮出；后续从托盘唤回仍保留淡入动画。
+            _coldEntrancePlayed = true;
+            ResetSurfaceEntrance();
+            return;
+        }
         SnapSurfaceToEnter();
         PrepareShadowEntrance();
         // 玻璃宿主不收起：收起会让窗口先以实色缩小 / 淡入，落定后再突然变回毛玻璃；

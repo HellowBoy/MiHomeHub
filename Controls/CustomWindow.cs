@@ -363,8 +363,9 @@ public class CustomWindow : Window
         }
         if (_startupCloaked || _startupOpacityGuarded)
         {
-            // 等剥边框、挂影子窗、落点校正与首帧布局完成后再一起亮出主窗和影子窗，避免闪烁
-            Dispatcher.UIThread.Post(ReleaseStartupCloak, DispatcherPriority.Loaded);
+            // 等剥边框、挂影子窗、落点校正与首帧 Render 提交完成后再一起亮出主窗和影子窗，
+            // 避免在 Loaded 阶段（GPU/软件首帧尚未绘制完成）提前解隐身导致闪一下。
+            Dispatcher.UIThread.Post(ReleaseStartupCloak, DispatcherPriority.Background);
             DispatcherTimer.RunOnce(ReleaseStartupCloak, TimeSpan.FromMilliseconds(2500));
         }
         if (UseShadowHost && OperatingSystem.IsWindows() && _shadowWindow is null)
