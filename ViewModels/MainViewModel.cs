@@ -3159,12 +3159,10 @@ HomeWatchTick();
                             if (map.TryGetValue((d.TargetDid, ch.PositionSiid, ch.PositionPiid), out var cpos) &&
                                 cpos != null)
                             {
-                                // 目标滑杆与实际开度解耦：仅在本机指令停稳收口（CurtainHoldUntilMs > 0）且用户没在拖动时对齐滑杆，
-                                // 外部操作或中间回读只更新画面与实际读数，不让滑杆跟着跳
-                                var dragging = _curtainChannelTimers.ContainsKey(ch);
-                                var syncTarget = !dragging && ((ICurtainMotorState)ch).CurtainHoldUntilMs > 0;
+                                // 目标滑杆与实际开度完全解耦：后台轮询永远不改写滑杆值（syncTarget: false），
+                                // 滑杆仅在打开详情初始化、用户拖动、点击按钮或失败回滚时变化
                                 if (CurtainSettle.Apply(ch, Math.Clamp(ToInt(cpos), 0, 100), now,
-                                        syncTarget: syncTarget)) changed = true;
+                                        syncTarget: false)) changed = true;
                             }
                             else if (CurtainSettle.Expire(ch, now))
                             {
@@ -3183,12 +3181,10 @@ HomeWatchTick();
                         {
                             // 一机多扇窗（易慧家系统窗）：几路位置的均值就是整窗开度
                             var position = (int)Math.Round(readings.Average());
-                            // 目标滑杆与实际开度解耦：仅在本机指令停稳收口（CurtainHoldUntilMs > 0）且用户没在拖动时对齐滑杆，
-                            // 外部操作或中间回读只更新画面与实际读数，不让滑杆跟着跳
-                            var dragging = _curtainTargetTimer != null && ReferenceEquals(DrawerDevice, d);
-                            var syncTarget = !dragging && d.CurtainHoldUntilMs > 0;
+                            // 目标滑杆与实际开度完全解耦：后台轮询永远不改写滑杆值（syncTarget: false），
+                            // 滑杆仅在打开详情初始化、用户拖动、点击按钮或失败回滚时变化
                             if (CurtainSettle.Apply(d, position, now,
-                                    syncTarget: syncTarget)) changed = true;
+                                    syncTarget: false)) changed = true;
                         }
                         else if (CurtainSettle.Expire(d, now))
                         {

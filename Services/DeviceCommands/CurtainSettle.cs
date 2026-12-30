@@ -106,13 +106,16 @@ public static class CurtainSettle
         }
 
         motor.CurtainPositionInitialized = true;
-        if (Math.Abs(position - prev) >= 1)
+        // 外部同步（无本机指令等待）：过滤 ±1% 的编码器回读抖动（0/100 两端仍精确到 1%）；
+        // 绝大多数窗帘停稳后才上报位置，直接收口成已开/已关/半开，避免虚挂 10–30 秒「关闭中 / 打开中」。
+        var diff = Math.Abs(position - prev);
+        var atEndpoint = position is 0 or 100;
+        if (diff >= 2 || (atEndpoint && diff >= 1))
         {
             motor.CurtainPosition = position;
-            motor.CurtainMotion = position > prev ? 1 : 2;
             changed = true;
         }
-        else if (motor.CurtainMotion is 1 or 2)
+        if (motor.CurtainMotion is 1 or 2)
         {
             motor.CurtainMotion = 0;
             changed = true;

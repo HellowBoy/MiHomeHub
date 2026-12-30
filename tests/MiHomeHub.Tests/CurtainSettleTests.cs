@@ -98,17 +98,34 @@ public class CurtainSettleTests
     }
 
     [Fact]
-    public void NoHold_FollowsCloudReading()
+    public void NoHold_FollowsCloudReadingWithoutStuckMotion()
     {
         var d = Curtain(100);
 
-        Assert.True(CurtainSettle.Apply(d, 0, 1000));
+        Assert.True(CurtainSettle.Apply(d, 0, 1000, syncTarget: false));
         Assert.Equal(0, d.CurtainPosition, 3);
-        Assert.Equal(2, d.CurtainMotion);          // 关闭中，下一拍停稳后归零
+        Assert.Equal(0, d.CurtainMotion);          // 外部停稳上报直接收口，不虚挂「关闭中」
+        Assert.Equal(100, d.CurtainTarget, 3);     // 滑杆保持不动
         Assert.False(d.IsOn);
+    }
 
-        Assert.True(CurtainSettle.Apply(d, 0, 2000));
-        Assert.Equal(0, d.CurtainMotion);
+    [Fact]
+    public void NoHold_FiltersOnePercentJitterExceptEndpoints()
+    {
+        var d = Curtain(50);
+
+        // ±1% 抖动忽略
+        Assert.False(CurtainSettle.Apply(d, 49, 1000, syncTarget: false));
+        Assert.Equal(50, d.CurtainPosition, 3);
+
+        // >=2% 变化正常跟随
+        Assert.True(CurtainSettle.Apply(d, 48, 2000, syncTarget: false));
+        Assert.Equal(48, d.CurtainPosition, 3);
+
+        // 到达端点 0 / 100 时即使只差 1% 也精确跟随
+        d.CurtainPosition = 1;
+        Assert.True(CurtainSettle.Apply(d, 0, 3000, syncTarget: false));
+        Assert.Equal(0, d.CurtainPosition, 3);
     }
 
     [Fact]
