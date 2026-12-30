@@ -409,6 +409,28 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     /// 6 秒只是默认值；每台单独调，按本机偏好保存。</summary>
     [property: JsonIgnore] [ObservableProperty] private double _curtainTravelSeconds = 6.0;
 
+    /// <summary>窗帘可视化样式键名（double / single-left / single-right / roller / venetian / dream）。</summary>
+    [property: JsonIgnore] [ObservableProperty] private string _curtainStyleKey = Controls.CurtainStyleKeys.DoubleOpen;
+
+    [JsonIgnore] public Controls.CurtainStyle CurtainStyle => Controls.CurtainStyleKeys.Parse(CurtainStyleKey);
+    [JsonIgnore] public bool IsCurtainDoubleOpen => CurtainStyle == Controls.CurtainStyle.DoubleOpen;
+    [JsonIgnore] public bool IsCurtainSingleLeft => CurtainStyle == Controls.CurtainStyle.SingleLeft;
+    [JsonIgnore] public bool IsCurtainSingleRight => CurtainStyle == Controls.CurtainStyle.SingleRight;
+    [JsonIgnore] public bool IsCurtainRoller => CurtainStyle == Controls.CurtainStyle.Roller;
+    [JsonIgnore] public bool IsCurtainVenetian => CurtainStyle == Controls.CurtainStyle.Venetian;
+    [JsonIgnore] public bool IsCurtainDream => CurtainStyle == Controls.CurtainStyle.Dream;
+
+    partial void OnCurtainStyleKeyChanged(string value)
+    {
+        OnPropertyChanged(nameof(CurtainStyle));
+        OnPropertyChanged(nameof(IsCurtainDoubleOpen));
+        OnPropertyChanged(nameof(IsCurtainSingleLeft));
+        OnPropertyChanged(nameof(IsCurtainSingleRight));
+        OnPropertyChanged(nameof(IsCurtainRoller));
+        OnPropertyChanged(nameof(IsCurtainVenetian));
+        OnPropertyChanged(nameof(IsCurtainDream));
+    }
+
     /// <summary>
     /// 下发开合指令后的「等停稳」截止时刻（TickCount64）：云端只在电机停稳后上报当前位置，
     /// 这段时间里读到的仍是出发前的位置，不能拿来覆盖画面。

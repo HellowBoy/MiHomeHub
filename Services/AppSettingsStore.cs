@@ -873,6 +873,7 @@ public static class AppSettingsStore
     /// 轨道长度差别大，统一 6 秒经常对不上；没设过的按 6 秒。
     /// </summary>
     private static Dictionary<string, double> _curtainTravel = new(StringComparer.Ordinal);
+    private static Dictionary<string, string> _curtainStyles = new(StringComparer.Ordinal);
 
     /// <summary>窗帘满程动画的默认时长（秒）。</summary>
     public const double DefaultCurtainTravelSeconds = 6.0;
@@ -1380,6 +1381,12 @@ public static class AppSettingsStore
                 foreach (var item in ctv.EnumerateObject())
                     if (item.Value.ValueKind == JsonValueKind.Number)
                         _curtainTravel[item.Name] = NormalizeCurtainTravel(item.Value.GetDouble());
+            }
+            if (root.TryGetProperty("curtainStyles", out var cst) && cst.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var item in cst.EnumerateObject())
+                    if (item.Value.ValueKind == JsonValueKind.String && item.Value.GetString() is { Length: > 0 } sv)
+                        _curtainStyles[item.Name] = Controls.CurtainStyleKeys.ToKey(Controls.CurtainStyleKeys.Parse(sv));
             }
         }
         catch
@@ -2584,6 +2591,27 @@ public static class AppSettingsStore
     }
 
     /// <summary>这台窗帘满程开合的动画时长（秒）；没设过返回默认 6 秒。</summary>
+    /// <summary>读取这台窗帘的可视化样式键名，默认双开布帘。</summary>
+    public static string GetCurtainStyle(string did)
+        => !string.IsNullOrEmpty(did) && _curtainStyles.TryGetValue(did, out var found)
+            ? Controls.CurtainStyleKeys.ToKey(Controls.CurtainStyleKeys.Parse(found))
+            : Controls.CurtainStyleKeys.DoubleOpen;
+
+    /// <summary>记下这台窗帘的可视化样式；写默认值等于清掉这条记录。</summary>
+    public static void SetCurtainStyle(string did, string? styleKey)
+    {
+        if (string.IsNullOrWhiteSpace(did)) return;
+        var value = Controls.CurtainStyleKeys.ToKey(Controls.CurtainStyleKeys.Parse(styleKey));
+        if (string.Equals(value, Controls.CurtainStyleKeys.DoubleOpen, StringComparison.Ordinal))
+        {
+            if (_curtainStyles.Remove(did)) Save();
+            return;
+        }
+        if (_curtainStyles.TryGetValue(did, out var old) && string.Equals(old, value, StringComparison.Ordinal)) return;
+        _curtainStyles[did] = value;
+        Save();
+    }
+
     public static double GetCurtainTravelSeconds(string did)
         => !string.IsNullOrEmpty(did) && _curtainTravel.TryGetValue(did, out var found)
             ? found
@@ -2620,6 +2648,7 @@ public static class AppSettingsStore
                || _lightRanges.ContainsKey(did)
                || _lightMarks.ContainsKey(did)
                || _curtainTravel.ContainsKey(did)
+               || _curtainStyles.ContainsKey(did)
                || _cameraPtz.ContainsKey(did)
                || _cameraZoom.ContainsKey(did)
                || _cameraWallMuted.ContainsKey(did)
@@ -2652,6 +2681,7 @@ public static class AppSettingsStore
         foreach (var key in _lightRanges.Keys) set.Add(key);
         foreach (var key in _lightMarks.Keys) set.Add(key);
         foreach (var key in _curtainTravel.Keys) set.Add(key);
+        foreach (var key in _curtainStyles.Keys) set.Add(key);
         foreach (var key in _cameraPtz.Keys) set.Add(key);
         foreach (var key in _cameraZoom.Keys) set.Add(key);
         foreach (var key in _cameraWallMuted.Keys) set.Add(key);
@@ -2705,6 +2735,7 @@ public static class AppSettingsStore
             RenameKey(_lightRanges, oldDid, newDid);
             RenameKey(_lightMarks, oldDid, newDid);
             RenameKey(_curtainTravel, oldDid, newDid);
+            RenameKey(_curtainStyles, oldDid, newDid);
             RenameKey(_switchSplit, oldDid, newDid);
             RenameKey(_channelNames, oldDid, newDid);
             RenameKey(_channelRooms, oldDid, newDid);
@@ -2874,7 +2905,8 @@ public static class AppSettingsStore
             deviceNames = _deviceNames,
             lightMarks = _lightMarks,
             lightMarksSyncedWithMijia = LightMarksSyncedWithMijia,
-            curtainTravel = _curtainTravel
+            curtainTravel = _curtainTravel,
+            curtainStyles = _curtainStyles
         });
         // 写盘出 UI 线程；进程被强杀时可能丢最后一次偏好，可接受
         _ = Task.Run(() => JsonFile.TryWriteAllText(FilePath, payload));

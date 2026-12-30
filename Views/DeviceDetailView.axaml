@@ -3505,11 +3505,11 @@
                                    Foreground="{DynamicResource TextBrush}" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="7"
                                     VerticalAlignment="Center">
-                            <!-- 动画时长是本机偏好：收成标题行一枚小钮，点开气泡再调，不占卡片正文；
+                            <!-- 窗帘样式与动画时长是本机偏好：收成标题行一枚小钮，点开气泡再调，不占卡片正文；
                                  开窗器没有帘子动画，这枚钮不出现 -->
                             <Button Classes="WinBtn" Width="24" Height="24" Padding="0"
                                     IsVisible="{Binding !DrawerDevice.IsWindowOpener}"
-                                    ToolTip.Tip="动画时长">
+                                    ToolTip.Tip="窗帘样式与动画">
                                 <Path Width="13" Height="13" Stretch="None"
                                       Data="M1,4 H5 M8,4 H12 M1,9 H3.5 M6.5,9 H12 M6.5,2 A2,2 0 1 1 6.5,6 A2,2 0 1 1 6.5,2 M4.5,7 A2,2 0 1 1 4.5,11 A2,2 0 1 1 4.5,7"
                                       Stroke="{DynamicResource Text2Brush}" StrokeThickness="1.1"
@@ -3523,20 +3523,47 @@
                                         <Border Background="{DynamicResource MenuBgBrush}"
                                                 BorderBrush="{DynamicResource MenuLineBrush}"
                                                 BorderThickness="1" CornerRadius="14" Padding="14,12"
-                                                Width="228" BoxShadow="{DynamicResource CardShadowHover}">
-                                            <StackPanel Spacing="9">
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBlock Text="动画时长" FontSize="12.5"
-                                                               VerticalAlignment="Center"
+                                                Width="252" BoxShadow="{DynamicResource CardShadowHover}">
+                                            <StackPanel Spacing="10">
+                                                <StackPanel Spacing="6">
+                                                    <TextBlock Text="窗帘样式" FontSize="12.5"
                                                                Foreground="{DynamicResource Text2Brush}" />
-                                                    <TextBlock Grid.Column="1" FontSize="12.5" FontWeight="SemiBold"
-                                                               VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource Accent2Brush}"
-                                                               Text="{Binding DrawerDevice.CurtainTravelSeconds, StringFormat='{}{0:0.#} 秒'}" />
-                                                </Grid>
-                                                <Slider Classes="PillSlider" Minimum="2" Maximum="20"
-                                                        TickFrequency="0.5" IsSnapToTickEnabled="True"
-                                                        Value="{Binding DrawerDevice.CurtainTravelSeconds, Mode=TwoWay}" />
+                                                    <UniformGrid Columns="2" Margin="-3,0,-3,0">
+                                                        <Button Classes="DayChip" Classes.is-on="{Binding DrawerDevice.IsCurtainDoubleOpen}"
+                                                                Margin="3" Height="28" FontSize="12" Content="双开布帘"
+                                                                Command="{Binding SetCurtainStyleCommand}" CommandParameter="double" />
+                                                        <Button Classes="DayChip" Classes.is-on="{Binding DrawerDevice.IsCurtainSingleLeft}"
+                                                                Margin="3" Height="28" FontSize="12" Content="单开左收"
+                                                                Command="{Binding SetCurtainStyleCommand}" CommandParameter="single-left" />
+                                                        <Button Classes="DayChip" Classes.is-on="{Binding DrawerDevice.IsCurtainSingleRight}"
+                                                                Margin="3" Height="28" FontSize="12" Content="单开右收"
+                                                                Command="{Binding SetCurtainStyleCommand}" CommandParameter="single-right" />
+                                                        <Button Classes="DayChip" Classes.is-on="{Binding DrawerDevice.IsCurtainRoller}"
+                                                                Margin="3" Height="28" FontSize="12" Content="卷帘"
+                                                                Command="{Binding SetCurtainStyleCommand}" CommandParameter="roller" />
+                                                        <Button Classes="DayChip" Classes.is-on="{Binding DrawerDevice.IsCurtainVenetian}"
+                                                                Margin="3" Height="28" FontSize="12" Content="百叶帘"
+                                                                Command="{Binding SetCurtainStyleCommand}" CommandParameter="venetian" />
+                                                        <Button Classes="DayChip" Classes.is-on="{Binding DrawerDevice.IsCurtainDream}"
+                                                                Margin="3" Height="28" FontSize="12" Content="梦幻帘"
+                                                                Command="{Binding SetCurtainStyleCommand}" CommandParameter="dream" />
+                                                    </UniformGrid>
+                                                </StackPanel>
+                                                <Border Height="1" Background="{DynamicResource LineBrush}" Opacity="0.6" />
+                                                <StackPanel Spacing="7">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock Text="动画时长" FontSize="12.5"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource Text2Brush}" />
+                                                        <TextBlock Grid.Column="1" FontSize="12.5" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource Accent2Brush}"
+                                                                   Text="{Binding DrawerDevice.CurtainTravelSeconds, StringFormat='{}{0:0.#} 秒'}" />
+                                                    </Grid>
+                                                    <Slider Classes="PillSlider" Minimum="2" Maximum="20"
+                                                            TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                                            Value="{Binding DrawerDevice.CurtainTravelSeconds, Mode=TwoWay}" />
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                     </Flyout>
@@ -3547,10 +3574,11 @@
                                        Text="{Binding DrawerDevice.CurtainStateText}" />
                         </StackPanel>
                     </Grid>
-                    <!-- 两片帘子随本地动画对开：点打开 / 关闭后按固定时长走完，暂停就停在当前位置。
-                         开窗器是单扇外开窗，两片帘子对开画不对，只留下面的开度读数和三枚按键 -->
+                    <!-- 窗帘动画按用户配置的样式绘制（双开/单开/卷帘/百叶/梦幻帘）；
+                         开窗器是单扇外开窗，只留下面的开度读数和三枚按键 -->
                     <ctl:CurtainVisual Height="150"
                                        IsVisible="{Binding !DrawerDevice.IsWindowOpener}"
+                                       CurtainStyle="{Binding DrawerDevice.CurtainStyle}"
                                        Position="{Binding DrawerDevice.CurtainPosition}" />
                     <!-- 指定开合度：只有规格里带可写 target-position 的型号才出现；
                          拖完松手 500ms 提交一次，别在拖动过程中连发请求 -->

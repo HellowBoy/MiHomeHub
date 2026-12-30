@@ -6139,6 +6139,17 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>切换当前窗帘的可视化样式并写入本机偏好（仅影响动画表现，不发云端指令）。</summary>
+    [RelayCommand]
+    private void SetCurtainStyle(string? styleKey)
+    {
+        if (DrawerDevice is not { IsCurtainLike: true } device) return;
+        var normalized = Controls.CurtainStyleKeys.ToKey(Controls.CurtainStyleKeys.Parse(styleKey));
+        device.CurtainStyleKey = normalized;
+        if (!string.IsNullOrEmpty(device.Did))
+            AppSettingsStore.SetCurtainStyle(device.Did, normalized);
+    }
+
     /// <summary>动画时长只存本机：停 400ms 写一次偏好，拖动过程中不连续落盘。</summary>
     private void ScheduleCurtainTravelSave(MijiaDevice device)
     {

@@ -11,16 +11,67 @@ using Avalonia.VisualTree;
 
 namespace MiHomeHub.Controls;
 
+/// <summary>窗帘可视化样式。</summary>
+public enum CurtainStyle
+{
+    /// <summary>双开布帘（默认）：左右对开。</summary>
+    DoubleOpen,
+    /// <summary>单开 · 左收：整片帘布向左收起。</summary>
+    SingleLeft,
+    /// <summary>单开 · 右收：整片帘布向右收起。</summary>
+    SingleRight,
+    /// <summary>卷帘：自上而下卷放。</summary>
+    Roller,
+    /// <summary>百叶帘：水平叶片升降 + 翻转。</summary>
+    Venetian,
+    /// <summary>梦幻帘：竖向帘片同步开合。</summary>
+    Dream,
+}
+
+/// <summary>窗帘样式键名与解析辅助（供持久化与 XAML 命令参数共用）。</summary>
+public static class CurtainStyleKeys
+{
+    public const string DoubleOpen = "double";
+    public const string SingleLeft = "single-left";
+    public const string SingleRight = "single-right";
+    public const string Roller = "roller";
+    public const string Venetian = "venetian";
+    public const string Dream = "dream";
+
+    public static CurtainStyle Parse(string? key) => key?.Trim().ToLowerInvariant() switch
+    {
+        SingleLeft => CurtainStyle.SingleLeft,
+        SingleRight => CurtainStyle.SingleRight,
+        Roller => CurtainStyle.Roller,
+        Venetian => CurtainStyle.Venetian,
+        Dream => CurtainStyle.Dream,
+        _ => CurtainStyle.DoubleOpen,
+    };
+
+    public static string ToKey(CurtainStyle style) => style switch
+    {
+        CurtainStyle.SingleLeft => SingleLeft,
+        CurtainStyle.SingleRight => SingleRight,
+        CurtainStyle.Roller => Roller,
+        CurtainStyle.Venetian => Venetian,
+        CurtainStyle.Dream => Dream,
+        _ => DoubleOpen,
+    };
+}
+
 /// <summary>
-/// 窗帘开合的可视化：一扇窗、两片对开的纱帘，<see cref="Position"/> 是开合度
-/// （0 全关、100 全开）。数值变化时帘子自己滑过去；折痕按固定间距跟着帘边走，
-/// 不会因为帘宽变化整排重排而跳动。开合度只负责展示，控制仍走详情页的打开 / 暂停 / 关闭。
+/// 窗帘开合的可视化：支持双开布帘、单开（左收/右收）、卷帘、百叶帘与梦幻帘 6 种样式，
+/// <see cref="Position"/> 是开合度（0 全关、100 全开）。数值变化时动画平滑追赶。
 /// </summary>
 public sealed class CurtainVisual : Control
 {
     /// <summary>开合度 0–100（可带小数），超出自动夹紧。</summary>
     public static readonly StyledProperty<double> PositionProperty =
         AvaloniaProperty.Register<CurtainVisual, double>(nameof(Position));
+
+    /// <summary>窗帘样式。</summary>
+    public static readonly StyledProperty<CurtainStyle> CurtainStyleProperty =
+        AvaloniaProperty.Register<CurtainVisual, CurtainStyle>(nameof(CurtainStyle), CurtainStyle.DoubleOpen);
 
     /// <summary>每帧追当前值的比例：大跳变约 0.3 秒贴合，连续小步更新时跟手不拖尾。</summary>
     private const double FollowRate = 0.24;
@@ -49,7 +100,7 @@ public sealed class CurtainVisual : Control
 
     static CurtainVisual()
     {
-        AffectsRender<CurtainVisual>(PositionProperty);
+        AffectsRender<CurtainVisual>(PositionProperty, CurtainStyleProperty);
         PositionProperty.Changed.AddClassHandler<CurtainVisual>((c, _) => c.OnPositionChanged());
     }
 
@@ -58,6 +109,13 @@ public sealed class CurtainVisual : Control
     {
         get => GetValue(PositionProperty);
         set => SetValue(PositionProperty, value);
+    }
+
+    /// <summary>当前展示的窗帘样式。</summary>
+    public CurtainStyle CurtainStyle
+    {
+        get => GetValue(CurtainStyleProperty);
+        set => SetValue(CurtainStyleProperty, value);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -159,19 +217,147 @@ public sealed class CurtainVisual : Control
             context.DrawEllipse(_frameHi, null, new Point(12, rodY), 3.6, 3.6);
             context.DrawEllipse(_frameHi, null, new Point(w - 12, rodY), 3.6, 3.6);
 
-            // 两片帘：完全关闭时在中线合拢，完全打开时各自收成一小束
             var open = _shown / 100.0;
             var panelTop = rodY + 2;
             var panelBottom = h - 3.5;
-            var half = (win.Right - win.Left) / 2 + 3;
-            var gathered = Math.Min(22, half * 0.24);
-            var panelW = gathered + (1 - open) * (half - gathered);
+            var fullLeft = win.Left - 4;
+            var fullRight = win.Right + 4;
+            var fullW = fullRight - fullLeft;
+            var fullH = panelBottom - panelTop;
 
-            var leftX = win.Left - 4;
-            var rightX = win.Right + 4 - panelW;
-            DrawPanel(context, new Rect(leftX, panelTop, panelW, panelBottom - panelTop), innerOnRight: true);
-            DrawPanel(context, new Rect(rightX, panelTop, panelW, panelBottom - panelTop), innerOnRight: false);
+            switch (CurtainStyle)
+            {
+                case CurtainStyle.SingleLeft:
+                {
+                    var gathered = Math.Min(26, fullW * 0.16);
+                    var panelW = gathered + (1 - open) * (fullW - gathered);
+                    DrawPanel(context, new Rect(fullLeft, panelTop, panelW, fullH), innerOnRight: true);
+                    break;
+                }
+                case CurtainStyle.SingleRight:
+                {
+                    var gathered = Math.Min(26, fullW * 0.16);
+                    var panelW = gathered + (1 - open) * (fullW - gathered);
+                    DrawPanel(context, new Rect(fullRight - panelW, panelTop, panelW, fullH), innerOnRight: false);
+                    break;
+                }
+                case CurtainStyle.Roller:
+                {
+                    DrawRoller(context, new Rect(fullLeft + 2, panelTop, fullW - 4, fullH), open);
+                    break;
+                }
+                case CurtainStyle.Venetian:
+                {
+                    DrawVenetian(context, new Rect(fullLeft + 2, panelTop, fullW - 4, fullH), open);
+                    break;
+                }
+                case CurtainStyle.Dream:
+                {
+                    DrawDream(context, new Rect(fullLeft, panelTop, fullW, fullH), open);
+                    break;
+                }
+                default:
+                {
+                    // 两片对开：完全关闭时在中线合拢，完全打开时各自收成一小束
+                    var half = (win.Right - win.Left) / 2 + 3;
+                    var gathered = Math.Min(22, half * 0.24);
+                    var panelW = gathered + (1 - open) * (half - gathered);
+                    DrawPanel(context, new Rect(fullLeft, panelTop, panelW, fullH), innerOnRight: true);
+                    DrawPanel(context, new Rect(fullRight - panelW, panelTop, panelW, fullH), innerOnRight: false);
+                    break;
+                }
+            }
         }
+    }
+
+    private void DrawRoller(DrawingContext context, Rect area, double open)
+    {
+        // 顶部卷轴筒
+        var drumH = 8.5;
+        var drumRect = new Rect(area.Left - 2, area.Top - 1, area.Width + 4, drumH);
+        context.DrawRectangle(_frameHi, null, drumRect, 4, 4);
+        context.DrawLine(_pleatLight,
+            new Point(drumRect.Left + 4, drumRect.Top + 2.2),
+            new Point(drumRect.Right - 4, drumRect.Top + 2.2));
+
+        // 垂下的帘面：open=0 拉到底，open=1 收到卷轴下沿
+        var shadeTop = drumRect.Bottom - 2;
+        var maxH = Math.Max(6, area.Bottom - shadeTop);
+        var shadeH = Math.Max(4, (1 - open) * maxH);
+        var shadeRect = new Rect(area.Left, shadeTop, area.Width, shadeH);
+
+        using (context.PushClip(new RoundedRect(shadeRect, 1.5)))
+        {
+            context.DrawRectangle(_panel, null, shadeRect);
+            // 极淡横纹增加布感
+            for (var y = shadeRect.Top + 14; y < shadeRect.Bottom - 6; y += 16)
+                context.DrawLine(_pleatLight, new Point(shadeRect.Left, y), new Point(shadeRect.Right, y));
+        }
+
+        // 底部配重杆
+        var barY = shadeRect.Bottom;
+        context.DrawLine(_rodPen, new Point(area.Left - 1, barY), new Point(area.Right + 1, barY));
+        context.DrawLine(_hemPen, new Point(area.Left, barY + 1.4), new Point(area.Right, barY + 1.4));
+    }
+
+    private void DrawVenetian(DrawingContext context, Rect area, double open)
+    {
+        const int slatCount = 12;
+        var maxH = Math.Max(14, area.Height - 4);
+        var currentH = Math.Max(16, (1 - open) * maxH + open * 18);
+        var step = currentH / slatCount;
+        // 叶片厚度随开合度变薄，体现「收拢 + 翻转透光」
+        var thickness = Math.Max(1.8, (1 - open * 0.62) * Math.Min(7.5, step * 0.72));
+
+        // 左右两根拉绳
+        var cord1X = area.Left + area.Width * 0.22;
+        var cord2X = area.Right - area.Width * 0.22;
+        var bottomY = area.Top + currentH;
+        context.DrawLine(_sashPen, new Point(cord1X, area.Top), new Point(cord1X, bottomY));
+        context.DrawLine(_sashPen, new Point(cord2X, area.Top), new Point(cord2X, bottomY));
+
+        for (var i = 0; i < slatCount; i++)
+        {
+            var y = area.Top + i * step + 1.5;
+            var slat = new Rect(area.Left, y, area.Width, thickness);
+            context.DrawRectangle(_panel, null, slat, 1.2, 1.2);
+            context.DrawLine(_pleatLight, new Point(slat.Left + 2, slat.Top + 0.8), new Point(slat.Right - 2, slat.Top + 0.8));
+            context.DrawLine(_pleatShade, new Point(slat.Left + 2, slat.Bottom - 0.6), new Point(slat.Right - 2, slat.Bottom - 0.6));
+        }
+
+        // 底轨
+        context.DrawLine(_rodPen, new Point(area.Left - 1, bottomY), new Point(area.Right + 1, bottomY));
+    }
+
+    private void DrawDream(DrawingContext context, Rect area, double open)
+    {
+        // 梦幻帘：两侧各一组竖向柔纱帘片，关闭时均匀铺满、打开时向两侧压缩收拢
+        const int vanesPerSide = 8;
+        var halfW = area.Width / 2.0;
+        var sideGather = Math.Min(26, halfW * 0.24);
+        var sideSpan = sideGather + (1 - open) * (halfW - sideGather);
+        var vaneStep = sideSpan / vanesPerSide;
+        var vaneW = Math.Max(3.2, vaneStep * (0.86 - open * 0.28));
+
+        for (var i = 0; i < vanesPerSide; i++)
+        {
+            // 左侧组
+            var lx = area.Left + i * vaneStep;
+            var lRect = new Rect(lx, area.Top, vaneW, area.Height);
+            context.DrawRectangle(_panel, null, lRect, 1.5, 1.5);
+            context.DrawLine(_pleatLight, new Point(lRect.Left + 0.9, lRect.Top + 2), new Point(lRect.Left + 0.9, lRect.Bottom - 2));
+            context.DrawLine(_pleatShade, new Point(lRect.Right - 0.7, lRect.Top + 2), new Point(lRect.Right - 0.7, lRect.Bottom - 2));
+
+            // 右侧组
+            var rx = area.Right - (i + 1) * vaneStep + (vaneStep - vaneW);
+            var rRect = new Rect(rx, area.Top, vaneW, area.Height);
+            context.DrawRectangle(_panel, null, rRect, 1.5, 1.5);
+            context.DrawLine(_pleatLight, new Point(rRect.Right - 0.9, rRect.Top + 2), new Point(rRect.Right - 0.9, rRect.Bottom - 2));
+            context.DrawLine(_pleatShade, new Point(rRect.Left + 0.7, rRect.Top + 2), new Point(rRect.Left + 0.7, rRect.Bottom - 2));
+        }
+
+        // 顶部统一帘轨装饰线
+        context.DrawLine(_gatherPen, new Point(area.Left + 1, area.Top + 4), new Point(area.Right - 1, area.Top + 4));
     }
 
     private void DrawPanel(DrawingContext context, Rect rect, bool innerOnRight)

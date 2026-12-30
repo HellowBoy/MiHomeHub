@@ -4702,7 +4702,11 @@ HomeWatchTick();
         // 窗帘动画时长同样只认 did：每家轨道长度不一样，刷新 / 换代后按本机设置重新挂钩
         foreach (var d in _allDevices)
         {
-            if (d.IsCurtainLike) d.CurtainTravelSeconds = AppSettingsStore.GetCurtainTravelSeconds(d.Did);
+            if (d.IsCurtainLike)
+            {
+                d.CurtainTravelSeconds = AppSettingsStore.GetCurtainTravelSeconds(d.Did);
+                d.CurtainStyleKey = AppSettingsStore.GetCurtainStyle(d.Did);
+            }
         }
 
         // 多键子设备可能被单独放到桌面：把父卡这一路的标注也贴到子卡上，两处角标一致
