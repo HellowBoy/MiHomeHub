@@ -14,8 +14,8 @@ public class CloudServiceConfigTests
     {
         var defaults = CloudServiceConfigStore.CreateDefaults();
 
-        Assert.Equal("https://github.com/Feiyudevs/MiHomeHub", defaults.UpdateRepoBase);
-        Assert.Equal("https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub@main/update.json", defaults.UpdateMirrorUrl);
+        Assert.Equal("https://github.com/HellowBoy/MiHomeHub", defaults.UpdateRepoBase);
+        Assert.Equal("https://cdn.jsdelivr.net/gh/HellowBoy/MiHomeHub@main/update.json", defaults.UpdateMirrorUrl);
         Assert.Equal("https://raw.githubusercontent.com/Feiyudevs/MiHomeHub-Plugins/main/index.json", defaults.PluginIndexRawUrl);
         Assert.Equal("https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub-Plugins@main/index.json", defaults.PluginIndexMirrorUrl);
     }

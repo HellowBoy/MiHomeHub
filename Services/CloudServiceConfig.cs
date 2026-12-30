@@ -14,8 +14,8 @@ namespace MiHomeHub.Services;
 /// </summary>
 public sealed class CloudServiceConfig
 {
-    public const string DefaultUpdateRepoBase = "https://github.com/Feiyudevs/MiHomeHub";
-    public const string DefaultUpdateMirrorUrl = "https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub@main/update.json";
+    public const string DefaultUpdateRepoBase = "https://github.com/HellowBoy/MiHomeHub";
+    public const string DefaultUpdateMirrorUrl = "https://cdn.jsdelivr.net/gh/HellowBoy/MiHomeHub@main/update.json";
     public const string DefaultPluginIndexRawUrl = "https://raw.githubusercontent.com/Feiyudevs/MiHomeHub-Plugins/main/index.json";
     public const string DefaultPluginIndexMirrorUrl = "https://cdn.jsdelivr.net/gh/Feiyudevs/MiHomeHub-Plugins@main/index.json";
 

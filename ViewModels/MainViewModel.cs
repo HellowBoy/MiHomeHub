@@ -9977,21 +9977,21 @@ var keyNames = DeviceActionKeys.ChannelNames(_actionDevice, _actionSpec);
             var label = no.Length > 0 ? $"{stage}.{no}" : stage;
             return $"版本 {version}-{label} · by Feiyu";
         }
-        return $"版本 {version} · by Feiyu";
+        return $"版本 {version} · HellowBoy (based on Feiyu)";
     }
 
     /// <summary>关于页「开源仓库」链接：两个平台都指向本仓库
     /// （GPL-3.0 第 6 节要求能拿到与二进制对应的完整源码，macOS 移植分支也在本仓库）。</summary>
-    public string RepoUrl { get; } = "https://github.com/Feiyudevs/MiHomeHub";
+    public string RepoUrl { get; } = "https://github.com/HellowBoy/MiHomeHub";
 
-    /// <summary>关于页「作者网站」链接。</summary>
-    public string AuthorUrl { get; } = "https://feiyux.cn/";
+    /// <summary>关于页「上游项目」链接：保留对原仓库 Feiyudevs/MiHomeHub 的署名与跳转。</summary>
+    public string AuthorUrl { get; } = "https://github.com/Feiyudevs/MiHomeHub";
 
-    /// <summary>关于页「哔哩哔哩」链接：作者 B 站主页。</summary>
+    /// <summary>上游作者哔哩哔哩主页（仅保留属性兼容，界面不再展示）。</summary>
     public string BilibiliUrl { get; } = "https://space.bilibili.com/3546951903611444";
 
-    /// <summary>官网更新日志：更新弹窗里「更新日志」一键跳转（每个版本写在这里）。</summary>
-    public string ChangelogUrl { get; } = "https://feiyux.cn/app/mihomehub/changelog";
+    /// <summary>更新日志链接：指向本仓库 GitHub Releases。</summary>
+    public string ChangelogUrl { get; } = "https://github.com/HellowBoy/MiHomeHub/releases";
 
     /// <summary>用系统默认浏览器打开外链（官网 / 开源仓库等）。</summary>
     [RelayCommand]

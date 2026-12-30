@@ -24,44 +24,22 @@
 
         <StackPanel Spacing="16">
             <StackPanel Spacing="7">
-                <TextBlock Text="MiHomeHub 一直免费、开源，没有广告，也没有收费版本。"
+                <TextBlock Text="本版本为 HellowBoy 维护的 GPL-3.0-only 分支修改版。"
                            FontSize="14.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
-                <TextBlock Text="如果它帮你省下了一点折腾的时间，可以扫码请作者喝杯咖啡；赞赏只是心意，不换任何功能。"
+                <TextBlock Text="为避免混淆，此修改版不内嵌原作者收款码；如需支持上游原作者，请访问 Feiyudevs/MiHomeHub。"
                            FontSize="13" LineHeight="20" Foreground="{DynamicResource Text2Brush}"
                            TextWrapping="Wrap" />
             </StackPanel>
 
-            <!-- 两张收款码并排：微信赞赏码（左）与支付宝收款码（右），手机扫屏幕上的码即可 -->
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
-                <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" CornerRadius="14"
-                        Padding="14">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <Border Width="244" Height="244" CornerRadius="12" ClipToBounds="True">
-                            <Image Width="244" Height="244" Stretch="UniformToFill"
-                                   RenderOptions.BitmapInterpolationMode="MediumQuality"
-                                   Source="avares://MiHomeHub/Assets/support/wechat.png" />
-                        </Border>
-                        <TextBlock Text="微信扫一扫" FontSize="12.5"
-                                   Foreground="{DynamicResource TextSubBrush}" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" CornerRadius="14"
-                        Padding="14">
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <Border Width="244" Height="244" CornerRadius="12" ClipToBounds="True">
-                            <Image Width="244" Height="244" Stretch="UniformToFill"
-                                   RenderOptions.BitmapInterpolationMode="MediumQuality"
-                                   Source="avares://MiHomeHub/Assets/support/alipay.jpg" />
-                        </Border>
-                        <TextBlock Text="支付宝扫一扫" FontSize="12.5"
-                                   Foreground="{DynamicResource TextSubBrush}" HorizontalAlignment="Center" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <TextBlock Text="二维码不会收集任何信息，金额随意；不打赏也照旧用全部功能，作者不会少做一寸。"
-                       Classes="Hint Sub" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="BtnGhost" Height="34" Content="打开本仓库"
+                        Command="{Binding OpenUrlCommand}"
+                        CommandParameter="{Binding RepoUrl}" />
+                <Button Classes="BtnGhost" Height="34" Content="访问上游项目"
+                        Command="{Binding OpenUrlCommand}"
+                        CommandParameter="{Binding AuthorUrl}" />
+            </StackPanel>
         </StackPanel>
     </ctl:DialogPopup>
 </UserControl>
