@@ -73,10 +73,12 @@ public sealed class CurtainVisual : Control
     public static readonly StyledProperty<CurtainStyle> CurtainStyleProperty =
         AvaloniaProperty.Register<CurtainVisual, CurtainStyle>(nameof(CurtainStyle), CurtainStyle.DoubleOpen);
 
-    /// <summary>每帧追当前值的比例：大跳变约 0.3 秒贴合，连续小步更新时跟手不拖尾。</summary>
-    private const double FollowRate = 0.24;
+    /// <summary>满程动画时长（秒，2–20）：按剩余开合度比例匀速推进，避免点开/关时瞬间闪完。</summary>
+    public static readonly StyledProperty<double> TravelSecondsProperty =
+        AvaloniaProperty.Register<CurtainVisual, double>(nameof(TravelSeconds), 6.0);
 
     private double _shown;
+    private long _lastTickMs;
     private bool _ready;
     private bool _paletteReady;
     private DispatcherTimer? _timer;
@@ -118,6 +120,13 @@ public sealed class CurtainVisual : Control
         set => SetValue(CurtainStyleProperty, value);
     }
 
+    /// <summary>满程开合动画时长（秒）。</summary>
+    public double TravelSeconds
+    {
+        get => GetValue(TravelSecondsProperty);
+        set => SetValue(TravelSecondsProperty, value);
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -155,21 +164,32 @@ public sealed class CurtainVisual : Control
 
         _timer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(16),
             DispatcherPriority.Render, (_, _) => Tick());
-        if (!_timer.IsEnabled) _timer.Start();
+        if (!_timer.IsEnabled)
+        {
+            _lastTickMs = Environment.TickCount64;
+            _timer.Start();
+        }
     }
 
     private void Tick()
     {
+        var now = Environment.TickCount64;
+        var dtSec = Math.Clamp((now - _lastTickMs) / 1000.0, 0.001, 0.1);
+        _lastTickMs = now;
+
         var target = Clamp(Position);
         var diff = target - _shown;
-        if (Math.Abs(diff) <= 0.05)
+        var travel = double.IsFinite(TravelSeconds) ? Math.Clamp(TravelSeconds, 2.0, 20.0) : 6.0;
+        var maxStep = (100.0 / travel) * dtSec;
+
+        if (Math.Abs(diff) <= Math.Max(0.05, maxStep))
         {
             _shown = target;
             _timer?.Stop();
             InvalidateVisual();
             return;
         }
-        _shown += diff * FollowRate;
+        _shown += Math.Sign(diff) * maxStep;
         InvalidateVisual();
     }
 

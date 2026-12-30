@@ -3579,6 +3579,7 @@
                     <ctl:CurtainVisual Height="150"
                                        IsVisible="{Binding !DrawerDevice.IsWindowOpener}"
                                        CurtainStyle="{Binding DrawerDevice.CurtainStyle}"
+                                       TravelSeconds="{Binding DrawerDevice.CurtainTravelSeconds}"
                                        Position="{Binding DrawerDevice.CurtainTarget}" />
                     <!-- 指定开合度：滑杆表达「目标」，左侧「实际」与上方动画表达真实回读，避免轮询同步把滑杆拽走；
                          拖完松手 500ms 提交一次，别在拖动过程中连发请求 -->
