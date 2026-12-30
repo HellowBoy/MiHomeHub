@@ -20,10 +20,6 @@ namespace MiHomeHub.Services.Speech;
 /// </summary>
 public static class EdgeTtsPlayer
 {
-    private const string TrustedClientToken = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-    private const string SecMsGecVersion = "1-130.0.2849.68";
-    private const long WinEpochTicks = 11644473600L * 10_000_000L;
-
     private static readonly object Gate = new();
     private static CancellationTokenSource? _cts;
     private static WaveOutEvent? _waveOut;
@@ -208,16 +204,18 @@ public static class EdgeTtsPlayer
     private static async Task<byte[]> SynthesizeAsync(string text, string voiceShortName, CancellationToken ct)
     {
         var connId = Guid.NewGuid().ToString("N");
-        var gec = GenerateSecMsGec();
+        var gec = EdgeTtsDrm.GenerateSecMsGecV2();
         var url =
             $"wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1" +
-            $"?TrustedClientToken={TrustedClientToken}&ConnectionId={connId}" +
-            $"&Sec-MS-GEC={gec}&Sec-MS-GEC-Version={SecMsGecVersion}";
+            $"?TrustedClientToken={EdgeTtsDrm.TrustedClientToken}&ConnectionId={connId}" +
+            $"&Sec-MS-GEC={gec}&Sec-MS-GEC-Version={EdgeTtsDrm.SecMsGecVersion}";
 
         using var ws = new ClientWebSocket();
         ws.Options.SetRequestHeader("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold");
-        ws.Options.SetRequestHeader("User-Agent",
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0");
+        ws.Options.SetRequestHeader("Pragma", "no-cache");
+        ws.Options.SetRequestHeader("Cache-Control", "no-cache");
+        ws.Options.SetRequestHeader("User-Agent", EdgeTtsDrm.EdgeUserAgent);
+        ws.Options.SetRequestHeader("Cookie", $"muid={EdgeTtsDrm.GenerateMuid()};");
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
@@ -280,14 +278,5 @@ public static class EdgeTtsPlayer
         }
 
         return audioOut.ToArray();
-    }
-
-    private static string GenerateSecMsGec()
-    {
-        var ticks = DateTime.UtcNow.ToFileTimeUtc();
-        ticks -= ticks % (300L * 10_000_000L);
-        var strToHash = $"{ticks}{TrustedClientToken}";
-        var hash = SHA256.HashData(Encoding.ASCII.GetBytes(strToHash));
-        return Convert.ToHexString(hash);
     }
 }
