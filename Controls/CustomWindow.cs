@@ -297,6 +297,18 @@ public class CustomWindow : Window
         SurfaceResizeEdge edge) => false;
 
     private bool _startupCloaked;
+    private bool _startupOpacityGuarded;
+
+    protected bool IsStartupCloaked => _startupCloaked;
+
+    /// <summary>在首次 base.Show() 之前把外层 Window.Opacity 置 0，封死 ShowWindow → OnOpened 的 1 帧闪烁。</summary>
+    protected void BeginStartupOpacityGuard()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        if (_hwnd != nint.Zero || (TryGetPlatformHandle()?.Handle ?? nint.Zero) != nint.Zero) return;
+        _startupOpacityGuarded = true;
+        Opacity = 0d;
+    }
 
     private static void SetDwmCloak(nint hwnd, bool cloak)
     {
@@ -311,10 +323,19 @@ public class CustomWindow : Window
 
     private void ReleaseStartupCloak()
     {
-        if (!_startupCloaked) return;
+        var hadCloak = _startupCloaked;
+        var hadOpacity = _startupOpacityGuarded;
+        if (!hadCloak && !hadOpacity) return;
         _startupCloaked = false;
-        var hwnd = _hwnd != nint.Zero ? _hwnd : (TryGetPlatformHandle()?.Handle ?? nint.Zero);
-        SetDwmCloak(hwnd, false);
+        _startupOpacityGuarded = false;
+        if (hadCloak)
+        {
+            var hwnd = _hwnd != nint.Zero ? _hwnd : (TryGetPlatformHandle()?.Handle ?? nint.Zero);
+            SetDwmCloak(hwnd, false);
+        }
+        if (hadOpacity)
+            Opacity = 1d;
+        UpdateShadowVisibility();
     }
 
     protected override void OnOpened(EventArgs e)
@@ -340,11 +361,11 @@ public class CustomWindow : Window
             ReleaseStartupCloak();
             throw;
         }
-        if (_startupCloaked)
+        if (_startupCloaked || _startupOpacityGuarded)
         {
-            // 等剥边框、挂影子窗、落点校正与首帧布局完成后再解除 DWM 隐身，避免闪烁
+            // 等剥边框、挂影子窗、落点校正与首帧布局完成后再一起亮出主窗和影子窗，避免闪烁
             Dispatcher.UIThread.Post(ReleaseStartupCloak, DispatcherPriority.Loaded);
-            DispatcherTimer.RunOnce(ReleaseStartupCloak, TimeSpan.FromMilliseconds(160));
+            DispatcherTimer.RunOnce(ReleaseStartupCloak, TimeSpan.FromMilliseconds(2500));
         }
         if (UseShadowHost && OperatingSystem.IsWindows() && _shadowWindow is null)
             DispatcherTimer.RunOnce(() =>
@@ -1416,6 +1437,14 @@ public class CustomWindow : Window
         if (TryGetShadowRect(out var x, out var y, out _, out _))
             shadow.Position = new PixelPoint(x, y);
 
+        if (_startupCloaked || _startupOpacityGuarded)
+        {
+            // 主窗尚在启动隐身期：先只登记句柄准备，等 ReleaseStartupCloak 时与主窗同步 Show
+            _shadowWindow = shadow;
+            shadow.ScalingChanged += OnShadowScalingChanged;
+            return;
+        }
+
         try { shadow.Show(); }
         catch
         {
@@ -1465,6 +1494,11 @@ public class CustomWindow : Window
     private void UpdateShadowVisibility()
     {
         if (!UseShadowHost || !OperatingSystem.IsWindows() || _shadowWindow is null) return;
+        if (_startupCloaked || _startupOpacityGuarded)
+        {
+            HideShadow();
+            return;
+        }
         var show = IsVisible && WindowState != WindowState.Minimized && !IsSurfaceMaximized
                    && !DesktopNative.IsIconic(_hwnd);
         if (show) ShowShadow();
@@ -1473,7 +1507,15 @@ public class CustomWindow : Window
 
     private void ShowShadow()
     {
-        if (_shadowWindow is null || _shadowHwnd == nint.Zero) return;
+        if (_shadowWindow is null) return;
+        if (_shadowHwnd == nint.Zero)
+        {
+            try { _shadowWindow.Show(); }
+            catch { return; }
+            _shadowHwnd = _shadowWindow.TryGetPlatformHandle()?.Handle ?? nint.Zero;
+            if (_shadowHwnd == nint.Zero) return;
+            ResetShadowRepinGuard();
+        }
         if (!_shadowWindow.IsVisible)
         {
             // 先把 Avalonia 侧的尺寸 / 位置摆到目标值，再 Show：否则隐藏期间换过缩放档，

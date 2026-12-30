@@ -87,7 +87,11 @@ public partial class MainWindow
             // 这时再把卡片摆回透明重放一次入场，看起来就是窗口亮一下又消失再淡入（闪一下）。
             var entrance = !OperatingSystem.IsMacOS() && !IsVisible && !_deferInitialContent && !_presentingHiddenFrame
                            && WindowState != WindowState.Minimized;
-            if (entrance) QueueWindowEntrance();
+            if (entrance)
+            {
+                BeginStartupOpacityGuard();
+                QueueWindowEntrance();
+            }
             base.Show();
             MiHomeHub.Services.DesktopLog.Write(
                 $"[show] after base.Show() visible={IsVisible} opacity={Opacity} contentLoaded={IsMainContentLoaded} size={Width}x{Height} pos={Position}");
