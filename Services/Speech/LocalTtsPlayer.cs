@@ -2,24 +2,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace MiHomeHub.Services.Speech;
 
 /// <summary>
-/// 零依赖本地语音播报（Windows SAPI.SpVoice COM）：
-/// - 不新增 NuGet 包、不增加安装包体积；
-/// - 异步后台线程播放，新回复 / 关闭气泡 / 关闭开关均可即时打断；
+/// 零依赖本地语音播报（Windows SAPI.SpVoice COM，单 STA 线程 + 异步标志）：
+/// - 所有 COM 创建与调用（Speak / Stop / SetVolume / WaitUntilDone）严格限制在同一个常驻 STA 线程；
+/// - 彻底杜绝跨线程调用、已退出 STA 公寓指针失效与 UI 线程阻塞/崩溃；
+/// - 使用 SVSFlagsAsync | SVSFPurgeBeforeSpeak 实现毫秒级打断与无缝重播；
 /// - 朗读前自动清理常见 Markdown 标记，播报完成后回调通知调用方恢复倒计时。
 /// </summary>
 public static partial class LocalTtsPlayer
 {
-    private const int SvsfDefault = 0;
+    private const int SvsFlagsAsync = 1;
     private const int SvsfPurgeBeforeSpeak = 2;
+    private const int PollIntervalMs = 120;
+
+    private enum CmdKind { Speak, Stop, SetVolume }
+    private readonly record struct TtsCommand(CmdKind Kind, string Text, int Volume, int Generation, Action? OnCompleted);
 
     private static readonly object Gate = new();
-    private static object? _voice;
+    private static readonly Queue<TtsCommand> Queue = new();
+    private static Thread? _worker;
     private static int _generation;
 
     /// <summary>清洗 Markdown、多余空白与链接标记，返回适合朗读的纯文本。</summary>
@@ -34,42 +41,30 @@ public static partial class LocalTtsPlayer
         return s;
     }
 
-    /// <summary>立即中断当前正在播报的语音。</summary>
+    /// <summary>立即中断当前正在播报的语音（非阻塞入队到 STA 线程）。</summary>
     public static void Stop()
     {
-        object? voice;
+        if (!OperatingSystem.IsWindows()) return;
         lock (Gate)
         {
-            _generation++;
-            voice = _voice;
-        }
-        if (voice is null || !OperatingSystem.IsWindows()) return;
-        try
-        {
-            dynamic com = voice;
-            com.Speak("", SvsfPurgeBeforeSpeak);
-        }
-        catch
-        {
-            // 已释放或系统语音服务异常时静默忽略
+            var gen = ++_generation;
+            // 未启动过工作线程时直接返回，避免为一次 Stop 白起线程
+            if (_worker is null) return;
+            Queue.Enqueue(new TtsCommand(CmdKind.Stop, "", 0, gen, null));
+            Monitor.Pulse(Gate);
         }
     }
 
-    /// <summary>实时更新已创建语音实例的音量（0～100）。</summary>
+    /// <summary>实时更新音量（0～100，非阻塞入队到 STA 线程）。</summary>
     public static void SetVolume(int volume)
     {
+        if (!OperatingSystem.IsWindows()) return;
         var clamped = Math.Clamp(volume, 0, 100);
-        object? voice;
-        lock (Gate) voice = _voice;
-        if (voice is null || !OperatingSystem.IsWindows()) return;
-        try
+        lock (Gate)
         {
-            dynamic com = voice;
-            com.Volume = clamped;
-        }
-        catch
-        {
-            // 忽略 COM 实例异常
+            if (_worker is null) return;
+            Queue.Enqueue(new TtsCommand(CmdKind.SetVolume, "", clamped, _generation, null));
+            Monitor.Pulse(Gate);
         }
     }
 
@@ -86,70 +81,143 @@ public static partial class LocalTtsPlayer
             return;
         }
 
-        int myGen;
         lock (Gate)
         {
-            myGen = ++_generation;
-            if (_voice is not null)
-            {
-                try
-                {
-                    dynamic existing = _voice;
-                    existing.Speak("", SvsfPurgeBeforeSpeak);
-                }
-                catch { }
-            }
+            var gen = ++_generation;
+            EnsureWorkerLocked();
+            Queue.Enqueue(new TtsCommand(CmdKind.Speak, clean, Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100), gen, onCompleted));
+            Monitor.Pulse(Gate);
         }
+    }
 
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                object? voice;
-                lock (Gate)
-                {
-                    if (myGen != _generation) return;
-                    if (_voice is null)
-                    {
-                        var progType = Type.GetTypeFromProgID("SAPI.SpVoice");
-                        if (progType is null)
-                        {
-                            onCompleted?.Invoke();
-                            return;
-                        }
-                        _voice = Activator.CreateInstance(progType);
-                    }
-                    voice = _voice;
-                }
-                if (voice is null)
-                {
-                    onCompleted?.Invoke();
-                    return;
-                }
-
-                dynamic com = voice;
-                com.Volume = Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100);
-                com.Speak(clean, SvsfDefault);
-            }
-            catch (Exception ex)
-            {
-                DesktopLog.Write($"[TTS] 本地播报失败：{ex.Message}");
-            }
-            finally
-            {
-                bool completedNormally;
-                lock (Gate) completedNormally = myGen == _generation;
-                if (completedNormally) onCompleted?.Invoke();
-            }
-        })
+    private static void EnsureWorkerLocked()
+    {
+        if (_worker is { IsAlive: true }) return;
+        _worker = new Thread(WorkerLoop)
         {
             IsBackground = true,
             Name = "MiHomeHub-LocalTts",
         };
-
         if (OperatingSystem.IsWindows())
-            thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
+            _worker.SetApartmentState(ApartmentState.STA);
+        _worker.Start();
+    }
+
+    private static void WorkerLoop()
+    {
+        object? voice = null;
+        int activeGen = 0;
+        Action? activeCompleted = null;
+
+        try
+        {
+            var progType = Type.GetTypeFromProgID("SAPI.SpVoice");
+            if (progType is null) return;
+            voice = Activator.CreateInstance(progType);
+            if (voice is null) return;
+
+            while (true)
+            {
+                TtsCommand? next = null;
+                lock (Gate)
+                {
+                    if (Queue.Count == 0)
+                    {
+                        if (activeCompleted is not null)
+                            Monitor.Wait(Gate, PollIntervalMs);
+                        else
+                            Monitor.Wait(Gate);
+                    }
+                    if (Queue.Count > 0)
+                        next = Queue.Dequeue();
+                }
+
+                if (next is { } cmd)
+                {
+                    try
+                    {
+                        dynamic com = voice;
+                        switch (cmd.Kind)
+                        {
+                            case CmdKind.Stop:
+                                activeGen = cmd.Generation;
+                                activeCompleted = null;
+                                com.Speak("", SvsFlagsAsync | SvsfPurgeBeforeSpeak);
+                                break;
+
+                            case CmdKind.SetVolume:
+                                com.Volume = cmd.Volume;
+                                break;
+
+                            case CmdKind.Speak:
+                                // 队列里若已积压了更新的 Speak/Stop，直接跳过过期指令
+                                int latestGen;
+                                lock (Gate) latestGen = _generation;
+                                if (cmd.Generation != latestGen) break;
+
+                                activeGen = cmd.Generation;
+                                activeCompleted = cmd.OnCompleted;
+                                com.Volume = cmd.Volume;
+                                com.Speak(cmd.Text, SvsFlagsAsync | SvsfPurgeBeforeSpeak);
+                                break;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        DesktopLog.Write($"[TTS] 指令执行失败 ({cmd.Kind})：{ex.Message}");
+                        if (cmd.Kind == CmdKind.Speak)
+                        {
+                            var cb = activeCompleted;
+                            activeCompleted = null;
+                            cb?.Invoke();
+                        }
+                    }
+                }
+
+                if (activeCompleted is not null)
+                {
+                    bool done = false;
+                    try
+                    {
+                        dynamic com = voice;
+                        done = (bool)com.WaitUntilDone(0);
+                    }
+                    catch
+                    {
+                        done = true;
+                    }
+
+                    if (done)
+                    {
+                        var cb = activeCompleted;
+                        var completedGen = activeGen;
+                        activeCompleted = null;
+                        int latestGen;
+                        lock (Gate) latestGen = _generation;
+                        if (completedGen == latestGen)
+                            cb?.Invoke();
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DesktopLog.Write($"[TTS] STA 工作线程异常退出：{ex.Message}");
+            activeCompleted?.Invoke();
+        }
+        finally
+        {
+            lock (Gate)
+            {
+                _worker = null;
+                while (Queue.Count > 0)
+                {
+                    var dropped = Queue.Dequeue();
+                    if (dropped.Kind == CmdKind.Speak)
+                        dropped.OnCompleted?.Invoke();
+                }
+            }
+        }
     }
 
     [GeneratedRegex(@"```[\s\S]*?```")]
