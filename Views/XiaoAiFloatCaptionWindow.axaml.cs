@@ -42,6 +42,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private bool _isHovered;
     private bool _isSpeaking;
     private bool _syncingAutoSpeakSlider;
+    private int _pendingVolume;
+    private DispatcherTimer? _volSaveTimer;
     private TimeSpan? _pendingDismiss;
     private Action? _actionCallback;
     private CaptionBubbleMode _mode = CaptionBubbleMode.Listening;
@@ -63,6 +65,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
             StopDismissTimer();
             StopWaitAnimation();
             StopOutsideClickWatch();
+            FlushPendingVolume();
             Services.Speech.LocalTtsPlayer.Stop();
         };
     }
@@ -411,6 +414,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     {
         var on = Services.AppSettingsStore.AiFloatAutoSpeak;
         var vol = Services.AppSettingsStore.AiFloatAutoSpeakVolume;
+        _pendingVolume = vol;
         _syncingAutoSpeakSlider = true;
         AutoSpeakSlider.Value = vol;
         _syncingAutoSpeakSlider = false;
@@ -434,9 +438,33 @@ public partial class XiaoAiFloatCaptionWindow : Window
     {
         if (_syncingAutoSpeakSlider) return;
         var nextVol = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
-        Services.AppSettingsStore.SetAiFloatAutoSpeakVolume(nextVol);
-        Services.Speech.LocalTtsPlayer.SetVolume(nextVol);
-        UpdateAutoSpeakVisual();
+        if (nextVol == _pendingVolume) return;
+        _pendingVolume = nextVol;
+        // 拖动期间只做节流与后台 COM 更新，避免每像素同步写 settings.json / 阻塞 UI 线程
+        AutoSpeakSlider.SetValue(ToolTip.TipProperty, $"播报音量：{nextVol}%");
+        ScheduleVolumeCommit();
+    }
+
+    private void ScheduleVolumeCommit()
+    {
+        if (_volSaveTimer is null)
+        {
+            _volSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
+            _volSaveTimer.Tick += (_, _) => FlushPendingVolume();
+        }
+        _volSaveTimer.Stop();
+        _volSaveTimer.Start();
+    }
+
+    private void FlushPendingVolume()
+    {
+        if (_volSaveTimer is not null) _volSaveTimer.Stop();
+        var vol = _pendingVolume;
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            Services.AppSettingsStore.SetAiFloatAutoSpeakVolume(vol);
+            Services.Speech.LocalTtsPlayer.SetVolume(vol);
+        });
     }
 
     private void OnAutoSpeakWheel(object? sender, PointerWheelEventArgs e)
