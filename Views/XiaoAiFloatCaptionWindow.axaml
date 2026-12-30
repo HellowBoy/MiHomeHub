@@ -14,7 +14,7 @@
 
     <Window.Styles>
         <Style Selector="Border.CaptionPill">
-            <Setter Property="Background" Value="#EE171D2C" />
+            <Setter Property="Background" Value="{DynamicResource DrawerBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource WindowLineBrush}" />
             <Setter Property="BorderThickness" Value="1.2" />
             <Setter Property="CornerRadius" Value="14" />
@@ -24,19 +24,19 @@
             <Setter Property="BoxShadow" Value="{DynamicResource WindowMenuShadow}" />
         </Style>
         <Style Selector="Border.CaptionPill.ai">
-            <Setter Property="Background" Value="#F01A1730" />
+            <Setter Property="Background" Value="{DynamicResource DrawerBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
         </Style>
         <Style Selector="Border.CaptionPill.send">
-            <Setter Property="Background" Value="#F0132520" />
+            <Setter Property="Background" Value="{DynamicResource DrawerBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource GreenBrush}" />
         </Style>
         <Style Selector="Border.CaptionPill.cancel">
-            <Setter Property="Background" Value="#EE1F222B" />
-            <Setter Property="BorderBrush" Value="#6694A3B8" />
+            <Setter Property="Background" Value="{DynamicResource DrawerBgBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
         </Style>
         <Style Selector="Border.CaptionPill.error">
-            <Setter Property="Background" Value="#F02A171B" />
+            <Setter Property="Background" Value="{DynamicResource DrawerBgBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
         </Style>
         <Style Selector="Ellipse.StatusDot">
@@ -62,14 +62,14 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="#99CBD5E1" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
             <Setter Property="CornerRadius" Value="9" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.CapClose:pointerover">
-            <Setter Property="Background" Value="#26FFFFFF" />
-            <Setter Property="Foreground" Value="#FFFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         </Style>
         <Style Selector="Button.CapAction">
             <Setter Property="Padding" Value="8,3" />

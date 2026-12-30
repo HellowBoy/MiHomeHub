@@ -46,6 +46,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
     public XiaoAiFloatCaptionWindow()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, (_, _) => Services.AuxiliaryWindowFocus.NoteInteraction(),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
         SizeChanged += (_, _) =>
         {
             if (_anchor is { } anchor && IsVisible)
@@ -62,6 +64,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
     {
         StopDismissTimer();
         StopWaitAnimation();
+        _isHovered = false;
+        _pendingDismiss = null;
         _actionCallback = null;
         _mode = mode;
 
@@ -203,8 +207,10 @@ public partial class XiaoAiFloatCaptionWindow : Window
     {
         StopDismissTimer();
         StopWaitAnimation();
+        _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
+        _anchor = null;
         _mode = CaptionBubbleMode.Listening;
         if (IsVisible) Hide();
     }

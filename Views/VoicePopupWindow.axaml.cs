@@ -28,6 +28,7 @@ public partial class VoicePopupWindow : Window
             // 等真正亮起来之后再听失焦，避免开场那一下自己把自己关掉
             Deactivated += OnDeactivated;
         };
+        Closed += (_, _) => Deactivated -= OnDeactivated;
     }
 
     /// <summary>点弹窗外面（桌面或其他窗口）= 失焦，直接收起，和轻量浮层一致。</summary>

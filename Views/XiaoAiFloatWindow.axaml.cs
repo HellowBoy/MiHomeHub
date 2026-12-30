@@ -41,6 +41,8 @@ public partial class XiaoAiFloatWindow : Window
     {
         InitializeComponent();
 
+        AddHandler(PointerPressedEvent, (_, _) => AuxiliaryWindowFocus.NoteInteraction(),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnRingPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnRingPointerMoved, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnRingPointerReleased, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -59,9 +61,18 @@ public partial class XiaoAiFloatWindow : Window
             AttachViewModel();
             EnsureTopmost();
         };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && !IsVisible)
+            {
+                CancelHoldTimer();
+                _captionWindow?.Dismiss();
+            }
+        };
         DataContextChanged += (_, _) => AttachViewModel();
         Closed += (_, _) =>
         {
+            CancelHoldTimer();
             DetachViewModel();
             CloseCaption();
         };
@@ -105,7 +116,8 @@ public partial class XiaoAiFloatWindow : Window
                     _captionWindow.ShowAiWaiting(this, ev.TitleOrQuery);
                     break;
                 case FloatingCaptionKind.AiResult:
-                    var aiDismiss = TimeSpan.FromSeconds(Math.Max(6, AppSettingsStore.EffectiveVoiceToastDismissSeconds));
+                    var aiSec = AppSettingsStore.EffectiveVoiceToastDismissSeconds;
+                    var aiDismiss = aiSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Math.Max(6, aiSec));
                     _captionWindow.ShowAiResult(
                         this,
                         ev.TitleOrQuery,
@@ -120,7 +132,9 @@ public partial class XiaoAiFloatWindow : Window
                     _captionWindow.ShowSpeakerSent(this, ev.Message, spkDismiss);
                     break;
                 case FloatingCaptionKind.Error:
-                    _captionWindow.ShowError(this, ev.Message, TimeSpan.FromSeconds(3.0));
+                    var errSec = AppSettingsStore.EffectiveVoiceToastDismissSeconds;
+                    var errDismiss = errSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Math.Max(3, errSec));
+                    _captionWindow.ShowError(this, ev.Message, errDismiss);
                     break;
                 case FloatingCaptionKind.Dismiss:
                     _captionWindow.Dismiss();
@@ -193,11 +207,28 @@ public partial class XiaoAiFloatWindow : Window
         var h = Math.Max(80, (int)Math.Ceiling(Height * scale));
 
         int x, y;
-        if (!double.IsNaN(savedLeft) && !double.IsNaN(savedTop)
-            && IsOnAnyScreen((int)savedLeft, (int)savedTop, w, h))
+        if (!double.IsNaN(savedLeft) && !double.IsNaN(savedTop))
         {
-            x = (int)Math.Round(savedLeft);
-            y = (int)Math.Round(savedTop);
+            var savedX = (int)Math.Round(savedLeft);
+            var savedY = (int)Math.Round(savedTop);
+            var savedScreen = Screens.ScreenFromPoint(new PixelPoint(savedX, savedY));
+            var savedScale = savedScreen is { Scaling: > 0 } ? savedScreen.Scaling : scale;
+            var sw = Math.Max(80, (int)Math.Ceiling(Width * savedScale));
+            var sh = Math.Max(80, (int)Math.Ceiling(Height * savedScale));
+            if (IsOnAnyScreen(savedX, savedY, sw, sh))
+            {
+                x = savedX;
+                y = savedY;
+                w = sw;
+                h = sh;
+                scale = savedScale;
+            }
+            else
+            {
+                var margin = (int)Math.Round(12 * scale);
+                x = work.Right - w - margin;
+                y = work.Bottom - h - margin;
+            }
         }
         else
         {
