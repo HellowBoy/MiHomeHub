@@ -2183,6 +2183,28 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                        Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
                         </StackPanel>
 
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                <Border Classes="SetIc" Background="{DynamicResource BlueSoftBrush}"
+                                        VerticalAlignment="Center">
+                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Panel Width="24" Height="24">
+                                            <Path Stroke="{DynamicResource BlueBrush}" StrokeThickness="1.7"
+                                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                                  Data="{StaticResource GeoVolume}" />
+                                        </Panel>
+                                    </Viewbox>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="麦克风" Margin="12,0" FontSize="13"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                                <ctl:OptionPicker Grid.Column="3" VerticalAlignment="Center" MaxWidth="220"
+                                                  Options="{Binding Speech.MicDeviceOptions}"
+                                                  SelectedValue="{Binding Speech.MicDeviceKey, Mode=TwoWay}" />
+                            </Grid>
+                            <TextBlock Text="多麦克风或有虚拟声卡时，请手动指定实际说话的输入设备；切换后下次说话生效"
+                                       Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+
                         <!-- 本地离线模型管理（仅选本地 Sherpa-ONNX 引擎时显示） -->
                         <StackPanel Spacing="10" IsVisible="{Binding Speech.IsLocalEngine}">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">

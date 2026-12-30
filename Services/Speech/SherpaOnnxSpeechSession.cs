@@ -296,23 +296,21 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             {
                 if (_offlineSamples.Count > maxPreviewSamples)
                     break;
-                // 至少有 0.3s 音频且有新数据才解码
-                if (_offlineSamples.Count < SampleRate * 30 / 100 || _offlineSamples.Count == lastCount)
+                // 至少有 0.45s 音频且有新数据才检查停顿预览，避免半个音节就被截断成乱码
+                if (_offlineSamples.Count < SampleRate * 45 / 100 || _offlineSamples.Count == lastCount)
                     continue;
-                // 新增片段几乎全静音时跳过重解，减少 CPU 占用与松手锁竞争
-                double energy = 0;
-                var delta = _offlineSamples.Count - lastCount;
-                for (var i = lastCount; i < _offlineSamples.Count; i++)
+                // 仅在检测到短停顿（末尾 0.25s RMS < 0.009）时刷新 SenseVoice 预览，彻底消除「打开卧fi。」半截幻觉
+                var tailLen = Math.Min(_offlineSamples.Count, SampleRate * 25 / 100);
+                double tailEnergy = 0;
+                for (var i = _offlineSamples.Count - tailLen; i < _offlineSamples.Count; i++)
                 {
                     var s = _offlineSamples[i];
-                    energy += s * s;
+                    tailEnergy += s * s;
                 }
-                var rms = Math.Sqrt(energy / Math.Max(1, delta));
-                if (hasPreviewText && rms < 0.006)
-                {
-                    lastCount = _offlineSamples.Count;
+                var tailRms = Math.Sqrt(tailEnergy / Math.Max(1, tailLen));
+                if (tailRms >= 0.009)
                     continue;
-                }
+
                 lastCount = _offlineSamples.Count;
                 snapshot = _offlineSamples.ToArray();
             }
@@ -379,6 +377,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             lock (_onlineStreamLock)
             {
                 if (_aborted || !ReferenceEquals(_onlineStream, stream)) return;
+                // 流式 Paraformer 有分块前瞻窗口，收尾前补 0.66s 静音帧，避免吞掉或误判最后 1～2 个字
+                stream.AcceptWaveform(SampleRate, new float[SampleRate * 66 / 100]);
                 stream.InputFinished();
                 while (recognizer.IsReady(stream))
                     recognizer.Decode(stream);
@@ -401,14 +401,17 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
     {
         try
         {
+            var device = MicInputHelper.ClampDeviceNumber(_config.MicDeviceNumber);
             _mic = new WaveInEvent
             {
+                DeviceNumber = device,
                 WaveFormat = new WaveFormat(SampleRate, 16, 1),
                 BufferMilliseconds = 50,
                 NumberOfBuffers = 6,
             };
             _mic.DataAvailable += OnMicData;
             _mic.StartRecording();
+            DesktopLog.Write($"[ASR-Local] 引擎={_spec.EngineKey}，麦克风={MicInputHelper.DescribeDevice(device)}");
         }
         catch (Exception ex)
         {
@@ -432,16 +435,14 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
         if (e.BytesRecorded <= 1 || _aborted) return;
         var count = e.BytesRecorded / 2;
         var samples = new float[count];
-        double sum = 0;
         for (var i = 0; i < count; i++)
         {
             var s = (short)((e.Buffer[i * 2] & 0xFF) | (e.Buffer[i * 2 + 1] << 8));
-            var f = s / 32768f;
-            samples[i] = f;
-            sum += f * f;
+            samples[i] = s / 32768f;
         }
 
-        var rms = Math.Sqrt(sum / Math.Max(1, count));
+        // 轻度自动增益：拉升偏低的 USB 麦语音电平，避免底噪放大与削顶
+        var rms = MicInputHelper.ApplySoftAgc(samples);
         Level?.Invoke((float)Math.Clamp(rms * 3.5, 0, 1));
 
         if (_spec.IsStreaming)

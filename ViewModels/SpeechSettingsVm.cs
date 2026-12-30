@@ -27,7 +27,13 @@ public partial class SpeechSettingsVm : ObservableObject
     public IReadOnlyList<OptionItem> EngineOptions { get; } =
         SpeechEngines.All.Select(e => new OptionItem { Label = e.Label, Value = e.Key }).ToList();
 
+    public IReadOnlyList<OptionItem> MicDeviceOptions { get; private set; } =
+        MicInputHelper.ListInputDevices()
+            .Select(d => new OptionItem { Label = d.Name, Value = d.DeviceNumber.ToString() })
+            .ToList();
+
     [ObservableProperty] private string _engineKey = SpeechEngines.DefaultKey;
+    [ObservableProperty] private string _micDeviceKey = MicInputHelper.SystemDefaultDevice.ToString();
     [ObservableProperty] private string _token = "";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _statusIsError;
@@ -119,10 +125,16 @@ public partial class SpeechSettingsVm : ObservableObject
     /// <summary>打开设置页时重读磁盘，别让两个实例各写各的。</summary>
     public void Reload()
     {
+        MicDeviceOptions = MicInputHelper.ListInputDevices()
+            .Select(d => new OptionItem { Label = d.Name, Value = d.DeviceNumber.ToString() })
+            .ToList();
+        OnPropertyChanged(nameof(MicDeviceOptions));
         SpeechConfigStore.RefreshFromDisk();
         var config = SpeechConfigStore.Current;
         _loading = true;
         EngineKey = SpeechEngines.Find(config.Engine).Key;
+        var validMic = MicInputHelper.ClampDeviceNumber(config.MicDeviceNumber);
+        MicDeviceKey = validMic.ToString();
         Token = config.Token;
         _loading = false;
         ShowToken = false;
@@ -148,6 +160,8 @@ public partial class SpeechSettingsVm : ObservableObject
         RefreshLocalModelState();
         Persist();
     }
+
+    partial void OnMicDeviceKeyChanged(string value) => Persist();
 
     partial void OnIsDownloadingModelChanged(bool value)
     {
@@ -279,6 +293,7 @@ public partial class SpeechSettingsVm : ObservableObject
             {
                 Token = Token,
                 Engine = EngineKey,
+                MicDeviceNumber = int.TryParse(MicDeviceKey, out var micIdx) ? micIdx : MicInputHelper.SystemDefaultDevice,
             });
             StatusIsError = false;
             StatusText = Token?.Trim().Length > 0 ? "已保存" : "";

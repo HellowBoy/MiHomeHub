@@ -181,8 +181,10 @@ public sealed class VolcAsrSession : ISpeechSession
     {
         try
         {
+            var device = MicInputHelper.ClampDeviceNumber(_config.MicDeviceNumber);
             _mic = new WaveInEvent
             {
+                DeviceNumber = device,
                 WaveFormat = new WaveFormat(SampleRate, 16, 1),
                 // 降低首包采集延迟（100ms → 50ms），保持 300ms 总缓冲避免丢帧
                 BufferMilliseconds = 50,
@@ -190,6 +192,7 @@ public sealed class VolcAsrSession : ISpeechSession
             };
             _mic.DataAvailable += OnMicData;
             _mic.StartRecording();
+            DesktopLog.Write($"[ASR-Volc] 引擎={_config.Engine}，麦克风={MicInputHelper.DescribeDevice(device)}");
         }
         catch (Exception ex)
         {
@@ -213,8 +216,9 @@ public sealed class VolcAsrSession : ISpeechSession
     {
         if (e.BytesRecorded <= 0 || _audio is null) return;
 
+        var rms = MicInputHelper.ApplySoftAgc(e.Buffer, e.BytesRecorded);
         Append(e.Buffer, e.BytesRecorded);
-        Level?.Invoke(ComputeLevel(e.Buffer, e.BytesRecorded));
+        Level?.Invoke((float)Math.Clamp(rms * 3.5, 0, 1));
     }
 
     /// <summary>攒够 200ms 就整包发出去：碎包会让服务端反复等，延迟也高。</summary>

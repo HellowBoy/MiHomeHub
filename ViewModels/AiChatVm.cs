@@ -1229,7 +1229,7 @@ public partial class AiChatVm : ObservableObject
     /// <summary>实时麦克风音量 0–1，驱动麦克风按钮里的流式声波动画。</summary>
     [ObservableProperty] private double _dictationLevel;
 
-    private VolcAsrSession? _dictation;
+    private ISpeechSession? _dictation;
     private bool _dictationConnecting;
     private bool _dictationStopPending;
 
@@ -1289,7 +1289,10 @@ public partial class AiChatVm : ObservableObject
             return;
         }
 
-        var session = new VolcAsrSession(SpeechConfigStore.Current);
+        var speechConfig = SpeechConfigStore.Current;
+        ISpeechSession session = speechConfig.IsLocal
+            ? new SherpaOnnxSpeechSession(speechConfig)
+            : new VolcAsrSession(speechConfig);
         _dictationBase = (Input ?? "").Trim();
         session.PartialText += text => Dispatcher.UIThread.Post(() =>
         {
@@ -1364,7 +1367,7 @@ public partial class AiChatVm : ObservableObject
         await session.StopAsync();
     }
 
-    private void FinishDictation(VolcAsrSession session, string? text)
+    private void FinishDictation(ISpeechSession session, string? text)
     {
         if (!ReferenceEquals(_dictation, session)) return;
 

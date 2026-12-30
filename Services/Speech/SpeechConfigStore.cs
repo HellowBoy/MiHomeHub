@@ -19,6 +19,9 @@ public sealed class SpeechConfig
     /// <summary>引擎 key，见 <see cref="SpeechEngines.All"/>。</summary>
     public string Engine { get; set; } = SpeechEngines.DefaultKey;
 
+    /// <summary>麦克风输入设备编号（-1 = 跟随系统默认）。</summary>
+    public int MicDeviceNumber { get; set; } = MicInputHelper.SystemDefaultDevice;
+
     [JsonIgnore]
     public bool IsLocal => LocalAsrModelManager.IsLocalEngine(Engine);
 
@@ -87,6 +90,7 @@ public static class SpeechConfigStore
 {
     private const string MetaToken = "speech.token";
     private const string MetaEngine = "speech.engine";
+    private const string MetaMicDevice = "speech.micDevice";
 
     private static SpeechConfig? _current;
 
@@ -107,6 +111,7 @@ public static class SpeechConfigStore
         {
             AiDatabase.SetMeta(conn, tx, MetaToken, config.Token);
             AiDatabase.SetMeta(conn, tx, MetaEngine, config.Engine);
+            AiDatabase.SetMeta(conn, tx, MetaMicDevice, config.MicDeviceNumber.ToString());
             tx.Commit();
         }
         _current = config;
@@ -117,10 +122,12 @@ public static class SpeechConfigStore
         try
         {
             using var conn = AiDatabase.Open();
+            var micRaw = AiDatabase.GetMeta(conn, null, MetaMicDevice);
             var config = new SpeechConfig
             {
                 Token = AiDatabase.GetMeta(conn, null, MetaToken) ?? "",
                 Engine = AiDatabase.GetMeta(conn, null, MetaEngine) ?? SpeechEngines.DefaultKey,
+                MicDeviceNumber = int.TryParse(micRaw, out var micIdx) ? micIdx : MicInputHelper.SystemDefaultDevice,
             };
             config.Engine = SpeechEngines.Find(config.Engine).Key;
             return config;
