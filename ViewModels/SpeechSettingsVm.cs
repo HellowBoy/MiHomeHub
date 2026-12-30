@@ -64,7 +64,15 @@ public partial class SpeechSettingsVm : ObservableObject
     }
 
     [RelayCommand]
-    private void PreviewAutoSpeak() => TtsService.Speak("你好，当前播报音色和音量已就绪");
+    private void PreviewAutoSpeak()
+    {
+        var sample = AutoSpeakVoiceKey.Contains("Zira", StringComparison.OrdinalIgnoreCase)
+                     || AutoSpeakVoiceKey.Contains("en-US", StringComparison.OrdinalIgnoreCase)
+                     || AutoSpeakVoiceKey.Contains("en-GB", StringComparison.OrdinalIgnoreCase)
+            ? "Hello, the current voice and volume are ready."
+            : "你好，当前播报音色和音量已就绪";
+        TtsService.Speak(sample);
+    }
     [ObservableProperty] private string _token = "";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _statusIsError;
