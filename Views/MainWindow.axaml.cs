@@ -1010,11 +1010,12 @@ public partial class MainWindow : SurfaceWindow
         PrepareShadowEntrance();
         // 玻璃宿主不收起：收起会让窗口先以实色缩小 / 淡入，落定后再突然变回毛玻璃；
         // PlaySurfaceEntrance 会让宿主跟着卡片同一缩放一起放大（见 SurfaceWindow）。
+        // 等 Loaded（剥边框、落点校正与首帧测量完成）后再淡入，避开未初始化交换链的 1~2 帧闪烁。
         Dispatcher.UIThread.Post(() =>
         {
             PlaySurfaceEntrance();
             PlayShadowEntrance();
-        }, DispatcherPriority.Render);
+        }, DispatcherPriority.Loaded);
     }
 
     // ================= 窗体收起动画（关窗进托盘 / 最小化） =================

@@ -274,13 +274,14 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
 
     private async Task OfflinePreviewLoopAsync(string modelDir, CancellationToken ct)
     {
-        // 每 550ms 尝试用当前已录音频做一次快速离线预览解码，让 SenseVoice 也能在说话期间实时显示字幕
+        // 每 800ms 尝试用当前已录音频做一次离线预览解码（超过 8 秒停止预览，避免长句反复重解拖慢松手出字）
+        const int maxPreviewSamples = SampleRate * 8;
         var lastCount = 0;
-        while (!ct.IsCancellationRequested && !_stopping && !_aborted)
+        while (!ct.IsCancellationRequested && !_stopping && !_aborted && !_disposed)
         {
             try
             {
-                await Task.Delay(550, ct).ConfigureAwait(false);
+                await Task.Delay(800, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -290,6 +291,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             float[] snapshot;
             lock (_offlineLock)
             {
+                if (_offlineSamples.Count > maxPreviewSamples)
+                    break;
                 // 至少有 0.35s 音频且有新数据才解码
                 if (_offlineSamples.Count < SampleRate * 35 / 100 || _offlineSamples.Count == lastCount)
                     continue;
@@ -297,12 +300,12 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
                 snapshot = _offlineSamples.ToArray();
             }
 
-            if (ct.IsCancellationRequested || _stopping || _aborted) break;
+            if (ct.IsCancellationRequested || _stopping || _aborted || _disposed) break;
             try
             {
                 var text = TryDecodeOfflinePreview(modelDir, snapshot);
                 if (text is null) continue;
-                if (!ct.IsCancellationRequested && !_stopping && !_aborted
+                if (!ct.IsCancellationRequested && !_stopping && !_aborted && !_disposed
                     && text.Length > 0 && !string.Equals(text, _lastPartial, StringComparison.Ordinal))
                 {
                     _lastPartial = text;

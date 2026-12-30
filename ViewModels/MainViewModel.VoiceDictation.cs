@@ -290,10 +290,15 @@ public partial class MainViewModel
         {
             _voiceConnecting = false;
             if (!ReferenceEquals(_voiceDictation, session)) return;   // 连接期间已被取消/关闭
+            var fromFloat = _voiceFromFloatingRing;
+            _voiceFromFloatingRing = false;
             _voiceDictation = null;
             ClearListeningState();
             session.Dispose();
-            SetVoiceHint(ex is SpeechException ? ex.Message : $"语音输入起不来：{ex.Message}", true);
+            var message = ex is SpeechException ? ex.Message : $"语音输入起不来：{ex.Message}";
+            SetVoiceHint(message, true);
+            if (fromFloat)
+                FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", message));
             if (_autoSendVoiceOnComplete)
                 ShowVoiceToast(ex is SpeechException ? ex.Message : "语音输入启动失败", isError: true);
             _autoSendVoiceOnComplete = false;
@@ -346,7 +351,6 @@ public partial class MainViewModel
         var fromFloat = _voiceFromFloatingRing;
         _autoSendVoiceOnComplete = false;
         _routeVoiceToAi = false;
-        _voiceFromFloatingRing = false;
         _voiceFromFloatingRing = false;
         _voiceDictation = null;
         _voiceConnecting = false;

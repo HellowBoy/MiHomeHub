@@ -56,7 +56,7 @@ public sealed class VolcAsrSession : ISpeechSession
     private int _sequence = VolcAsrProtocol.FirstAudioSequence - 1;
     private string _definite = "";
     private string _partial = "";
-    private bool _stopping;
+    private int _stopping;
     private bool _disposed;
     private int _completionRaised;
 
@@ -105,6 +105,8 @@ public sealed class VolcAsrSession : ISpeechSession
             using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, connectTimeout.Token);
             await _ws.ConnectAsync(new Uri(_config.Url), linked.Token).ConfigureAwait(false);
+            _receiver = Task.Run(ReceiveLoopAsync);
+            await SendTextAsync(BuildStartRequest()).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -117,8 +119,6 @@ public sealed class VolcAsrSession : ISpeechSession
             throw new SpeechException($"连不上云识别：{ex.Message}");
         }
 
-        _receiver = Task.Run(ReceiveLoopAsync);
-        await SendTextAsync(BuildStartRequest()).ConfigureAwait(false);
         _sender = Task.Run(SendAudioLoopAsync);
         _ = WatchdogAsync(_cts.Token);
     }
@@ -126,8 +126,7 @@ public sealed class VolcAsrSession : ISpeechSession
     /// <summary>停：不再采集，冲刷尾帧并把尾包发出去，等服务端给最终结果。</summary>
     public async Task StopAsync()
     {
-        if (!IsRunning || _stopping) return;
-        _stopping = true;
+        if (!IsRunning || Interlocked.Exchange(ref _stopping, 1) != 0) return;
         // 停止并释放 Windows 麦克风驱动（waveInStop/Close）放到后台线程，避免松手瞬间卡住 UI 线程
         await Task.Run(StopMicrophone).ConfigureAwait(false);
         FlushCarry();
@@ -362,13 +361,13 @@ public sealed class VolcAsrSession : ISpeechSession
 
         _done.TrySetResult(FullText());
         // 服务端说完了：发尾包之前先让 StopAsync 走完剩余流程
-        if (!_stopping) _ = StopAsync();
+        if (Volatile.Read(ref _stopping) == 0) _ = StopAsync();
     }
 
     private async Task StopAfterErrorAsync()
     {
         await Task.Delay(50).ConfigureAwait(false);
-        Release();
+        if (!_disposed) Release();
     }
 
     private string FullText() => (_definite + _partial).Trim();
