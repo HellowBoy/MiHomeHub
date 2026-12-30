@@ -102,20 +102,22 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             var modelDir = LocalAsrModelManager.GetModelDir(_spec);
             if (_spec.IsStreaming)
             {
+                _audio = Channel.CreateUnbounded<float[]>(new UnboundedChannelOptions { SingleReader = true });
+                // 先开麦预缓冲，再加载 ONNX 模型：首次冷启动也不丢开头几个字
+                await Task.Run(StartMicrophone).ConfigureAwait(false);
                 var recognizer = await Task.Run(() => EnsureOnlineRecognizer(modelDir)).ConfigureAwait(false);
                 _onlineStream = recognizer.CreateStream();
-                _audio = Channel.CreateUnbounded<float[]>(new UnboundedChannelOptions { SingleReader = true });
                 _worker = Task.Run(() => StreamingDecodeLoopAsync(recognizer, _onlineStream));
             }
             else
             {
-                await Task.Run(() => EnsureOfflineRecognizer(modelDir)).ConfigureAwait(false);
                 lock (_offlineLock) _offlineSamples.Clear();
+                // 先开麦预缓冲，再加载 ONNX 模型：首次冷启动也不丢开头几个字
+                await Task.Run(StartMicrophone).ConfigureAwait(false);
+                await Task.Run(() => EnsureOfflineRecognizer(modelDir)).ConfigureAwait(false);
                 _offlinePreviewCts = new CancellationTokenSource();
                 _offlinePreviewTask = Task.Run(() => OfflinePreviewLoopAsync(modelDir, _offlinePreviewCts.Token));
             }
-
-            await Task.Run(StartMicrophone).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -205,7 +207,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             config.ModelConfig.Paraformer.Encoder = Path.Combine(modelDir, "encoder.int8.onnx");
             config.ModelConfig.Paraformer.Decoder = Path.Combine(modelDir, "decoder.int8.onnx");
             config.ModelConfig.Tokens = Path.Combine(modelDir, "tokens.txt");
-            config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+            config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
             config.ModelConfig.Provider = "cpu";
             config.ModelConfig.Debug = 0;
             config.DecodingMethod = "greedy_search";
@@ -232,7 +234,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             config.ModelConfig.SenseVoice.Language = "zh";
             config.ModelConfig.SenseVoice.UseInverseTextNormalization = 1;
             config.ModelConfig.Tokens = Path.Combine(modelDir, "tokens.txt");
-            config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+            config.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
             config.ModelConfig.Provider = "cpu";
             config.ModelConfig.Debug = 0;
             config.DecodingMethod = "greedy_search";
@@ -297,6 +299,20 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
                 // 至少有 0.3s 音频且有新数据才解码
                 if (_offlineSamples.Count < SampleRate * 30 / 100 || _offlineSamples.Count == lastCount)
                     continue;
+                // 新增片段几乎全静音时跳过重解，减少 CPU 占用与松手锁竞争
+                double energy = 0;
+                var delta = _offlineSamples.Count - lastCount;
+                for (var i = lastCount; i < _offlineSamples.Count; i++)
+                {
+                    var s = _offlineSamples[i];
+                    energy += s * s;
+                }
+                var rms = Math.Sqrt(energy / Math.Max(1, delta));
+                if (hasPreviewText && rms < 0.006)
+                {
+                    lastCount = _offlineSamples.Count;
+                    continue;
+                }
                 lastCount = _offlineSamples.Count;
                 snapshot = _offlineSamples.ToArray();
             }

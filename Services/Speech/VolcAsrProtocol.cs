@@ -60,8 +60,8 @@ internal static class VolcAsrProtocol
         options.SetRequestHeader("X-Api-Key", config.Token);
     }
 
-    /// <summary>单次请求最多下发的热词数量，避免首包过重。</summary>
-    public const int MaxHotwords = 60;
+    /// <summary>单次请求最多下发的热词数量，覆盖全屋房间、场景与较多设备。</summary>
+    public const int MaxHotwords = 100;
 
     /// <summary>会话首包：声明 16k / 16bit / 单声道 PCM，开启二遍识别精修，并可选注入家庭热词上下文。</summary>
     public static string BuildStartRequest(System.Collections.Generic.IReadOnlyList<string>? hotwords = null)

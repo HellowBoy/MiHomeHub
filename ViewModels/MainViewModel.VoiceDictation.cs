@@ -276,6 +276,7 @@ public partial class MainViewModel
         _voiceConnecting = true;
         _voiceStopPending = false;
         IsVoiceListening = true;
+        VoiceText = "";
         VoiceLevel = 0;
         SetVoiceHint("", false);
 
