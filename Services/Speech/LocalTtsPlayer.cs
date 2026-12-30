@@ -55,6 +55,24 @@ public static partial class LocalTtsPlayer
         }
     }
 
+    /// <summary>实时更新已创建语音实例的音量（0～100）。</summary>
+    public static void SetVolume(int volume)
+    {
+        var clamped = Math.Clamp(volume, 0, 100);
+        object? voice;
+        lock (Gate) voice = _voice;
+        if (voice is null || !OperatingSystem.IsWindows()) return;
+        try
+        {
+            dynamic com = voice;
+            com.Volume = clamped;
+        }
+        catch
+        {
+            // 忽略 COM 实例异常
+        }
+    }
+
     /// <summary>
     /// 异步朗读文本；先中断上一段正在播报的内容。
     /// <paramref name="onCompleted"/> 会在本段自然播完（未被新语音或 Stop 打断）时在后台线程触发。
@@ -110,6 +128,7 @@ public static partial class LocalTtsPlayer
                 }
 
                 dynamic com = voice;
+                com.Volume = Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100);
                 com.Speak(clean, SvsfDefault);
             }
             catch (Exception ex)

@@ -409,10 +409,24 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private void UpdateAutoSpeakVisual()
     {
         var on = Services.AppSettingsStore.AiFloatAutoSpeak;
+        var vol = Services.AppSettingsStore.AiFloatAutoSpeakVolume;
         AutoSpeakSlash.IsVisible = !on;
         if (this.TryFindResource(on ? "Accent2Brush" : "Text3Brush", out var res) && res is IBrush brush)
             AutoSpeakIcon.Stroke = brush;
-        AutoSpeakBtn.SetValue(ToolTip.TipProperty, on ? "自动播报回复：已开启（点击关闭）" : "自动播报回复：已关闭（点击开启）");
+        AutoSpeakBtn.SetValue(ToolTip.TipProperty, on
+            ? $"自动播报回复：已开启 · 音量 {vol}%（点击关闭，滚轮调音量）"
+            : $"自动播报回复：已关闭 · 音量 {vol}%（点击开启，滚轮调音量）");
+    }
+
+    private void OnAutoSpeakWheel(object? sender, PointerWheelEventArgs e)
+    {
+        var delta = e.Delta.Y > 0 ? 10 : e.Delta.Y < 0 ? -10 : 0;
+        if (delta == 0) return;
+        var nextVol = Math.Clamp(Services.AppSettingsStore.AiFloatAutoSpeakVolume + delta, 0, 100);
+        Services.AppSettingsStore.SetAiFloatAutoSpeakVolume(nextVol);
+        Services.Speech.LocalTtsPlayer.SetVolume(nextVol);
+        UpdateAutoSpeakVisual();
+        e.Handled = true;
     }
 
     private void SpeakCurrentReply(string text)

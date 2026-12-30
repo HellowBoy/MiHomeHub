@@ -34,6 +34,26 @@ public partial class SpeechSettingsVm : ObservableObject
 
     [ObservableProperty] private string _engineKey = SpeechEngines.DefaultKey;
     [ObservableProperty] private string _micDeviceKey = MicInputHelper.SystemDefaultDevice.ToString();
+    [ObservableProperty] private int _autoSpeakVolume = AppSettingsStore.AiFloatAutoSpeakVolume;
+
+    public string AutoSpeakVolumeText => $"{AutoSpeakVolume}%";
+
+    partial void OnAutoSpeakVolumeChanged(int value)
+    {
+        var clamped = Math.Clamp(value, 0, 100);
+        if (clamped != value)
+        {
+            AutoSpeakVolume = clamped;
+            return;
+        }
+        OnPropertyChanged(nameof(AutoSpeakVolumeText));
+        if (_loading) return;
+        AppSettingsStore.SetAiFloatAutoSpeakVolume(clamped);
+        LocalTtsPlayer.SetVolume(clamped);
+    }
+
+    [RelayCommand]
+    private void PreviewAutoSpeak() => LocalTtsPlayer.Speak("你好，当前播报音量已就绪");
     [ObservableProperty] private string _token = "";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _statusIsError;
@@ -135,6 +155,7 @@ public partial class SpeechSettingsVm : ObservableObject
         EngineKey = SpeechEngines.Find(config.Engine).Key;
         var validMic = MicInputHelper.ClampDeviceNumber(config.MicDeviceNumber);
         MicDeviceKey = validMic.ToString();
+        AutoSpeakVolume = AppSettingsStore.AiFloatAutoSpeakVolume;
         Token = config.Token;
         _loading = false;
         ShowToken = false;

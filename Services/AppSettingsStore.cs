@@ -367,6 +367,8 @@ public static class AppSettingsStore
     };
     /// <summary>小爱管家悬浮气泡回复是否自动用电脑本机语音朗读（默认开启）。</summary>
     public static bool AiFloatAutoSpeak { get; private set; } = true;
+    /// <summary>小爱管家悬浮气泡本机语音播报音量（0～100，默认 100）。</summary>
+    public static int AiFloatAutoSpeakVolume { get; private set; } = 100;
     /// <summary>右下角提示最多同时叠几张，默认 5；超过上限先挤掉最上面那张。</summary>
     public static int ToastStackLimit { get; private set; } = 5;
     /// <summary>消息通知默认固定在主界面右下角；取消后可自由拖动或使用屏幕角落。</summary>
@@ -981,6 +983,8 @@ public static class AppSettingsStore
                 VoiceToastDismissCustomSeconds = Math.Clamp(vtCustom.GetInt32(), 1, 3600);
             if (root.TryGetProperty("aiFloatAutoSpeak", out var autoSpeak))
                 AiFloatAutoSpeak = autoSpeak.ValueKind != JsonValueKind.False;
+            if (root.TryGetProperty("aiFloatAutoSpeakVolume", out var autoSpeakVol) && autoSpeakVol.ValueKind == JsonValueKind.Number)
+                AiFloatAutoSpeakVolume = Math.Clamp(autoSpeakVol.GetInt32(), 0, 100);
             if (root.TryGetProperty("toastStackLimit", out var toastStack) && toastStack.ValueKind == JsonValueKind.Number)
                 ToastStackLimit = Math.Clamp(toastStack.GetInt32(), 1, 10);
             if (root.TryGetProperty("toastPinToAppCorner", out var toastPinApp))
@@ -1611,6 +1615,14 @@ public static class AppSettingsStore
     {
         if (AiFloatAutoSpeak == on) return;
         AiFloatAutoSpeak = on;
+        Save();
+    }
+
+    public static void SetAiFloatAutoSpeakVolume(int volume)
+    {
+        var clamped = Math.Clamp(volume, 0, 100);
+        if (AiFloatAutoSpeakVolume == clamped) return;
+        AiFloatAutoSpeakVolume = clamped;
         Save();
     }
 
@@ -2794,6 +2806,7 @@ public static class AppSettingsStore
             voiceToastDismissSeconds = VoiceToastDismissSeconds,
             voiceToastDismissCustomSeconds = VoiceToastDismissCustomSeconds,
             aiFloatAutoSpeak = AiFloatAutoSpeak,
+            aiFloatAutoSpeakVolume = AiFloatAutoSpeakVolume,
             toastStackLimit = ToastStackLimit,
             toastPinToAppCorner = ToastPinToAppCorner,
             toastPauseFullscreen = ToastPauseFullscreen,

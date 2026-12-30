@@ -2205,6 +2205,35 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                        Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
                         </StackPanel>
 
+                        <!-- 播报音量：控制小爱管家悬浮气泡本机 TTS 朗读音量 -->
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10">
+                                <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}"
+                                        VerticalAlignment="Center">
+                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Panel Width="24" Height="24">
+                                            <Path Stroke="{DynamicResource PurpleBrush}" StrokeThickness="1.7"
+                                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                                  Data="{StaticResource GeoVolume}" />
+                                        </Panel>
+                                    </Viewbox>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="播报音量" FontSize="13"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                                <Slider Grid.Column="2" Minimum="0" Maximum="100" TickFrequency="5"
+                                        VerticalAlignment="Center" Margin="6,0"
+                                        Value="{Binding Speech.AutoSpeakVolume, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="3" Text="{Binding Speech.AutoSpeakVolumeText}"
+                                           Width="36" TextAlignment="Right" FontSize="12"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource Text2Brush}" />
+                                <Button Grid.Column="4" Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
+                                        Content="试听" VerticalAlignment="Center"
+                                        Command="{Binding Speech.PreviewAutoSpeakCommand}" />
+                            </Grid>
+                            <TextBlock Text="调节悬浮气泡自动朗读音量；也可在气泡喇叭按钮上滚动鼠标滚轮快速调整"
+                                       Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+
                         <!-- 本地离线模型管理（仅选本地 Sherpa-ONNX 引擎时显示） -->
                         <StackPanel Spacing="10" IsVisible="{Binding Speech.IsLocalEngine}">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
