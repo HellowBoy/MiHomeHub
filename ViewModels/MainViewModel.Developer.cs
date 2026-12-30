@@ -22,6 +22,7 @@ public partial class MainViewModel
 
         if (!visible)
         {
+            CancelFloatingVoiceHold();
             CloseUserDataImport();
             AlertInbox.RemoveDeveloperOnly();
             ResetHotkeyEditor();

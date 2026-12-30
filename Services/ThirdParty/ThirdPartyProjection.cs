@@ -87,8 +87,10 @@ internal static class ThirdPartyProjection
         var isRoborock = string.Equals(device.Brand, "roborock", System.StringComparison.OrdinalIgnoreCase);
         var isTuya = string.Equals(device.Brand, "tuya", System.StringComparison.OrdinalIgnoreCase);
         var isHaier = string.Equals(device.Brand, "haier", System.StringComparison.OrdinalIgnoreCase);
-        // 社区插件品牌：manifest 里声明的中文名；内置品牌返回 null
-        var pluginName = PluginRuntime.DisplayNameOf(device.Brand);
+        var isGree = string.Equals(device.Brand, "gree", System.StringComparison.OrdinalIgnoreCase);
+        var isBuiltin = isMidea || isRoborock || isTuya || isHaier || isGree;
+        // 社区插件品牌：manifest 里声明的中文名；内置品牌（如 tuya）不受同名插件清单干扰
+        var pluginName = isBuiltin ? null : PluginRuntime.DisplayNameOf(device.Brand);
         var isPlugin = pluginName is not null;
         // 格力 / 早期设备沿用短品类码 ac：统一成 air-conditioner，后面所有分流（空调面板 / 伪 spec_type）只认一种写法
         var category = NormalizeCategory(device.Category);

@@ -1360,6 +1360,11 @@ public partial class MainViewModel
             HasPluginMarketItems = false;
             _pluginIndexLoaded = false;
             _allDevices = _allDevices.Where(d => !ThirdPartyHub.Instance.Handles(d.Did)).ToList();
+            if (IsDrawerOpen && DrawerDevice is { } drawer && ThirdPartyHub.Instance.Handles(drawer.Did))
+            {
+                IsDrawerOpen = false;
+                DrawerDevice = null;
+            }
             OnPropertyChanged(nameof(HasThirdPartyDevices));
             OnPropertyChanged(nameof(HasThirdPartyPendingItems));
             OnPropertyChanged(nameof(CanScanThirdParty));

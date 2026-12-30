@@ -126,12 +126,30 @@ public partial class SettingsDialogView : UserControl
         ShowDevPwdOverlay();
     }
 
+    private bool _devPwdRevealed;
+
+    private void SetDevPwdRevealed(bool revealed)
+    {
+        _devPwdRevealed = revealed;
+        DevPwdBox.PasswordChar = revealed ? '\0' : '●';
+        DevPwdRevealBtn.SetValue(ToolTip.TipProperty, revealed ? "隐藏密码" : "显示密码");
+        if (this.TryFindResource(revealed ? "GeoEyeOff" : "GeoEye", out var res) && res is Avalonia.Media.Geometry geo)
+            DevPwdEyeIcon.Data = geo;
+    }
+
+    private void OnDevPwdRevealClick(object? sender, RoutedEventArgs e)
+    {
+        SetDevPwdRevealed(!_devPwdRevealed);
+        DevPwdBox.Focus();
+    }
+
     private void ShowDevPwdOverlay()
     {
         _devPwdOpenedAtMs = Environment.TickCount64;
         DevPwdBox.Text = "";
         DevPwdError.Text = "";
-        DevPwdError.IsVisible = false;
+        DevPwdErrorBanner.IsVisible = false;
+        SetDevPwdRevealed(false);
         DevPwdOverlay.IsVisible = true;
         Dispatcher.UIThread.Post(() => DevPwdBox.Focus(), DispatcherPriority.Input);
     }
@@ -142,7 +160,8 @@ public partial class SettingsDialogView : UserControl
             DevPwdOverlay.IsVisible = false;
         DevPwdBox.Text = "";
         DevPwdError.Text = "";
-        DevPwdError.IsVisible = false;
+        DevPwdErrorBanner.IsVisible = false;
+        SetDevPwdRevealed(false);
     }
 
     private void TryUnlockDeveloperMode()
@@ -156,7 +175,7 @@ public partial class SettingsDialogView : UserControl
         }
 
         DevPwdError.Text = "密码错误，请重试";
-        DevPwdError.IsVisible = true;
+        DevPwdErrorBanner.IsVisible = true;
         DevPwdBox.Focus();
         DevPwdBox.SelectAll();
     }
