@@ -414,11 +414,17 @@ public partial class XiaoAiFloatCaptionWindow : Window
         _syncingAutoSpeakSlider = true;
         AutoSpeakSlider.Value = vol;
         _syncingAutoSpeakSlider = false;
-        AutoSpeakSlider.Opacity = on ? 1.0 : 0.38;
+        AutoSpeakSlider.Opacity = on ? 1.0 : 0.45;
         AutoSpeakSlider.SetValue(ToolTip.TipProperty, $"播报音量：{vol}%");
         AutoSpeakSlash.IsVisible = !on;
-        if (this.TryFindResource(on ? "Accent2Brush" : "Text3Brush", out var res) && res is IBrush brush)
-            AutoSpeakIcon.Stroke = brush;
+        var mutedBrush = Application.Current?.TryFindResource("Text3Brush", ActualThemeVariant, out var mr) == true && mr is IBrush mb
+            ? mb : Brushes.Gray;
+        var activeIconBrush = Application.Current?.TryFindResource("Accent2Brush", ActualThemeVariant, out var ar) == true && ar is IBrush ab
+            ? ab : Brushes.MediumPurple;
+        var activeTrackBrush = Application.Current?.TryFindResource("AccentBrush", ActualThemeVariant, out var tr) == true && tr is IBrush tb
+            ? tb : activeIconBrush;
+        AutoSpeakIcon.Stroke = on ? activeIconBrush : mutedBrush;
+        AutoSpeakSlider.Foreground = on ? activeTrackBrush : mutedBrush;
         AutoSpeakBtn.SetValue(ToolTip.TipProperty, on
             ? $"自动播报回复：已开启 · 音量 {vol}%（点击关闭，滚轮调音量）"
             : $"自动播报回复：已关闭 · 音量 {vol}%（点击开启，滚轮调音量）");

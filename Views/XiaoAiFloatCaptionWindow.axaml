@@ -84,6 +84,61 @@
         <Style Selector="Button.CapAction:pointerover">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
         </Style>
+
+        <!-- 紧凑音量条：细轨道（3px）+ 小圆滑块（10px），与 11px 顶部状态栏比例协调 -->
+        <Style Selector="Slider.MiniVol">
+            <Setter Property="Height" Value="14" />
+            <Setter Property="MinHeight" Value="14" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid VerticalAlignment="Center" Height="14" Background="Transparent">
+                        <Track x:Name="PART_Track"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}"
+                               Orientation="Horizontal">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_DecreaseButton"
+                                              Background="Transparent" BorderThickness="0" Padding="0">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Height="3" CornerRadius="1.5"
+                                                    VerticalAlignment="Center"
+                                                    Background="{TemplateBinding Foreground}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_IncreaseButton"
+                                              Background="Transparent" BorderThickness="0" Padding="0">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Height="3" CornerRadius="1.5"
+                                                    VerticalAlignment="Center"
+                                                    Background="{DynamicResource LineBrush}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseButton>
+                            <Thumb Name="thumb" Width="10" Height="10">
+                                <Thumb.Template>
+                                    <ControlTemplate>
+                                        <Border Width="10" Height="10" CornerRadius="5"
+                                                Background="#FFFFFF"
+                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1.5"
+                                                BoxShadow="0 1 4 0 #66000000" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
     </Window.Styles>
 
     <!-- 四周留 10px 透明边距用于投影，不裁切圆角与阴影 -->
@@ -99,38 +154,45 @@
                                FontSize="11" FontWeight="SemiBold"
                                Foreground="{DynamicResource DskText2Brush}"
                                Text="正在聆听" VerticalAlignment="Center" />
-                    <!-- AI 回复态：紧凑音量栏（滑块 + 喇叭开关） -->
-                    <StackPanel x:Name="AutoSpeakBar" Grid.Column="2"
-                                Orientation="Horizontal" Spacing="5"
-                                VerticalAlignment="Center"
-                                IsVisible="False">
-                        <Slider x:Name="AutoSpeakSlider"
-                                Width="74"
-                                Minimum="0" Maximum="100"
-                                TickFrequency="5"
-                                VerticalAlignment="Center"
-                                Cursor="Hand"
-                                ValueChanged="OnAutoSpeakSliderChanged"
-                                ToolTip.Tip="播报音量" />
-                        <Button x:Name="AutoSpeakBtn" Classes="CapClose"
-                                Click="OnAutoSpeakClick"
-                                PointerWheelChanged="OnAutoSpeakWheel"
-                                ToolTip.Tip="自动播报回复：已开启">
-                            <Panel Width="12" Height="12">
-                                <Path x:Name="AutoSpeakIcon"
-                                      Width="12" Height="12" Stretch="Uniform"
-                                      Stroke="{DynamicResource Accent2Brush}"
-                                      StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round"
-                                      Data="{StaticResource GeoVolume}" />
-                                <Path x:Name="AutoSpeakSlash"
-                                      Width="12" Height="12" Stretch="Uniform"
-                                      Stroke="{DynamicResource Text3Brush}"
-                                      StrokeThickness="2" StrokeLineCap="Round"
-                                      IsVisible="False"
-                                      Data="M4,4 L20,20" />
-                            </Panel>
-                        </Button>
-                    </StackPanel>
+                    <!-- AI 回复态：紧凑音量栏（喇叭图标在左 + 美化细滑块在右） -->
+                    <Border x:Name="AutoSpeakBar" Grid.Column="2"
+                            CornerRadius="9"
+                            Padding="4,1,7,1"
+                            Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="1"
+                            VerticalAlignment="Center"
+                            IsVisible="False">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Button x:Name="AutoSpeakBtn" Classes="CapClose"
+                                    Width="16" Height="16"
+                                    Click="OnAutoSpeakClick"
+                                    PointerWheelChanged="OnAutoSpeakWheel"
+                                    ToolTip.Tip="自动播报回复：已开启">
+                                <Panel Width="11" Height="11">
+                                    <Path x:Name="AutoSpeakIcon"
+                                          Width="11" Height="11" Stretch="Uniform"
+                                          Stroke="{DynamicResource Accent2Brush}"
+                                          StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round"
+                                          Data="{StaticResource GeoVolume}" />
+                                    <Path x:Name="AutoSpeakSlash"
+                                          Width="11" Height="11" Stretch="Uniform"
+                                          Stroke="{DynamicResource Text3Brush}"
+                                          StrokeThickness="2" StrokeLineCap="Round"
+                                          IsVisible="False"
+                                          Data="M4,4 L20,20" />
+                                </Panel>
+                            </Button>
+                            <Slider x:Name="AutoSpeakSlider" Classes="MiniVol"
+                                    Width="64"
+                                    Minimum="0" Maximum="100"
+                                    TickFrequency="5"
+                                    Foreground="{DynamicResource AccentBrush}"
+                                    Cursor="Hand"
+                                    ValueChanged="OnAutoSpeakSliderChanged"
+                                    ToolTip.Tip="播报音量" />
+                        </StackPanel>
+                    </Border>
                     <Button x:Name="CloseBtn" Grid.Column="3" Classes="CapClose"
                             Content="×" IsVisible="False"
                             Click="OnCloseClick"
