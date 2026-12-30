@@ -108,7 +108,7 @@ public partial class OnboardingDialogView : UserControl
         Canvas.SetTop(OuterPulseRing, _spotY - expand);
 
         // 手指图标柔和浮动指向高亮按钮
-        var bob = wave * 7.0;
+        var bob = wave * 5.0;
         if (_fingerHorizontal)
         {
             Canvas.SetLeft(FingerPointer, _fingerBaseLeft + bob);
@@ -155,31 +155,7 @@ public partial class OnboardingDialogView : UserControl
 
     private void ApplyStepVisuals()
     {
-        if (_boundVm is not { } vm) return;
-        var step = vm.CurrentOnboardingStep;
-
-        if (this.TryFindResource(step.IconKey, ActualThemeVariant, out var geoObj) && geoObj is Geometry geo)
-            StepIcon.Data = geo;
-
-        if (this.TryFindResource(step.BadgeBrushKey, ActualThemeVariant, out var bgObj) && bgObj is IBrush bg)
-            StepBadge.Background = bg;
-
-        if (this.TryFindResource(step.AccentBrushKey, ActualThemeVariant, out var fgObj) && fgObj is IBrush fg)
-            StepIcon.Stroke = fg;
-
-        var activeBrush = this.TryFindResource("Accent2Brush", ActualThemeVariant, out var ab) ? ab as IBrush : null;
-        var idleBrush = this.TryFindResource("Text3Brush", ActualThemeVariant, out var ib) ? ib as IBrush : null;
-        var idx = 0;
-        foreach (var child in StepDots.GetVisualDescendants())
-        {
-            if (child is not Border dot) continue;
-            var isCurrent = idx == vm.OnboardingStepIndex;
-            dot.Width = isCurrent ? 16 : 6;
-            dot.Opacity = isCurrent ? 1.0 : 0.35;
-            if (isCurrent && activeBrush != null) dot.Background = activeBrush;
-            else if (!isCurrent && idleBrush != null) dot.Background = idleBrush;
-            idx++;
-        }
+        // driver.js 极简卡片：内容全部由数据绑定驱动，无需手动刷图标/指示点
     }
 
     private void PositionSpotlight()
@@ -225,10 +201,10 @@ public partial class OnboardingDialogView : UserControl
             Canvas.SetTop(OuterPulseRing, ry - 4);
 
             // 自动选择说明卡与手指指针方向
-            const double fingerW = 44;
-            const double fingerH = 48;
-            const double fingerGap = 8;
-            const double cardGap = 64;
+            const double fingerW = 30;
+            const double fingerH = 34;
+            const double fingerGap = 6;
+            const double cardGap = 44;
             const double margin = 16;
             double cx, cy;
 
