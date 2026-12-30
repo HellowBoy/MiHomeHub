@@ -41,6 +41,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private int _waitStep;
     private bool _isHovered;
     private bool _isSpeaking;
+    private bool _syncingAutoSpeakSlider;
     private TimeSpan? _pendingDismiss;
     private Action? _actionCallback;
     private CaptionBubbleMode _mode = CaptionBubbleMode.Listening;
@@ -90,7 +91,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = false;
         CloseBtn.IsVisible = false;
-        AutoSpeakBtn.IsVisible = false;
+        AutoSpeakBar.IsVisible = false;
         QuoteText.IsVisible = false;
         WaitingRow.IsVisible = false;
         ActionBtn.IsVisible = false;
@@ -137,7 +138,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
-        AutoSpeakBtn.IsVisible = false;
+        AutoSpeakBar.IsVisible = false;
         HintText.IsVisible = false;
         ActionBtn.IsVisible = false;
         BodyScroll.IsVisible = false;
@@ -166,7 +167,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
-        AutoSpeakBtn.IsVisible = true;
+        AutoSpeakBar.IsVisible = true;
         UpdateAutoSpeakVisual();
         HintText.IsVisible = false;
         WaitingRow.IsVisible = false;
@@ -206,7 +207,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
-        AutoSpeakBtn.IsVisible = false;
+        AutoSpeakBar.IsVisible = false;
         HintText.IsVisible = false;
         WaitingRow.IsVisible = false;
         QuoteText.IsVisible = false;
@@ -232,7 +233,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         IsHitTestVisible = true;
         CloseBtn.IsVisible = true;
-        AutoSpeakBtn.IsVisible = false;
+        AutoSpeakBar.IsVisible = false;
         HintText.IsVisible = false;
         WaitingRow.IsVisible = false;
         QuoteText.IsVisible = false;
@@ -410,12 +411,26 @@ public partial class XiaoAiFloatCaptionWindow : Window
     {
         var on = Services.AppSettingsStore.AiFloatAutoSpeak;
         var vol = Services.AppSettingsStore.AiFloatAutoSpeakVolume;
+        _syncingAutoSpeakSlider = true;
+        AutoSpeakSlider.Value = vol;
+        _syncingAutoSpeakSlider = false;
+        AutoSpeakSlider.Opacity = on ? 1.0 : 0.38;
+        AutoSpeakSlider.SetValue(ToolTip.TipProperty, $"播报音量：{vol}%");
         AutoSpeakSlash.IsVisible = !on;
         if (this.TryFindResource(on ? "Accent2Brush" : "Text3Brush", out var res) && res is IBrush brush)
             AutoSpeakIcon.Stroke = brush;
         AutoSpeakBtn.SetValue(ToolTip.TipProperty, on
             ? $"自动播报回复：已开启 · 音量 {vol}%（点击关闭，滚轮调音量）"
             : $"自动播报回复：已关闭 · 音量 {vol}%（点击开启，滚轮调音量）");
+    }
+
+    private void OnAutoSpeakSliderChanged(object? sender, Avalonia.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_syncingAutoSpeakSlider) return;
+        var nextVol = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
+        Services.AppSettingsStore.SetAiFloatAutoSpeakVolume(nextVol);
+        Services.Speech.LocalTtsPlayer.SetVolume(nextVol);
+        UpdateAutoSpeakVisual();
     }
 
     private void OnAutoSpeakWheel(object? sender, PointerWheelEventArgs e)
