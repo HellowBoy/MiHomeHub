@@ -109,10 +109,10 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
         <Style Selector="Button.TClose:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1FFFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource Surface5Brush}"/>
         </Style>
         <Style Selector="Button.TClose:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="#33FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource LineBrush}"/>
         </Style>
 
         <!-- 一键清空：一叠两条以上才露出来，点一下屏幕上的提示全收掉 -->
@@ -137,22 +137,22 @@
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
         <Style Selector="Button.TClear:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#1FFFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource Surface5Brush}"/>
         </Style>
         <Style Selector="Button.TClear:pressed /template/ ContentPresenter">
-            <Setter Property="Background" Value="#33FFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource LineBrush}"/>
         </Style>
 
         <!-- 底部进度条：提示停留倒计时，用 ScaleX 从右往左收；只有会自动消失的卡才有 -->
         <Style Selector="Border.TProgTrack">
-            <Setter Property="Height" Value="2"/>
-            <Setter Property="Margin" Value="0,11,0,0"/>
-            <Setter Property="CornerRadius" Value="1"/>
+            <Setter Property="Height" Value="3"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+            <Setter Property="CornerRadius" Value="1.5"/>
             <Setter Property="Background" Value="{DynamicResource LineBrush}"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
         </Style>
         <Style Selector="Border.TProgFill">
-            <Setter Property="CornerRadius" Value="1"/>
+            <Setter Property="CornerRadius" Value="1.5"/>
             <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="RenderTransformOrigin" Value="0%,50%"/>
         </Style>
@@ -277,15 +277,32 @@
                     <Image x:Name="ThumbImage" Stretch="UniformToFill" />
                 </Border>
 
-                <Grid Grid.Column="1" Margin="11,1,4,0" RowDefinitions="Auto,Auto">
-                    <!-- 标题右侧留出关闭钮的宽度，避免被压字 -->
-                    <TextBlock x:Name="HeadText" Grid.Row="0" Classes="THead" Text="快捷键"
-                               Margin="0,0,22,0"/>
-                    <!-- 正文与「点击查看」同排：徽标固定右下角 -->
-                    <Grid Grid.Row="1" Margin="0,3,0,0">
-                        <TextBlock x:Name="BodyText" Classes="TBody" Text="已执行"
-                                   Margin="0,0,62,0"/>
-                        <Border Classes="TPill" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                <Grid Grid.Column="1" Margin="11,0,0,0" RowDefinitions="Auto,Auto" RowSpacing="4">
+                    <!-- 顶行：标题与操作按钮分列排布，避免长标题或「全部关闭」压字 -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="2">
+                        <TextBlock x:Name="HeadText" Grid.Column="0" Classes="THead" Text="快捷键"
+                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <!-- 一键清空：叠了两条以上才出现 -->
+                        <Button x:Name="ClearAllButton" Grid.Column="1" Classes="TClear" Content="全部关闭"
+                                IsVisible="False" VerticalAlignment="Center" />
+                        <!-- 固定/取消固定按钮：贴在 × 左边，默认固定到软件右下角 -->
+                        <Button x:Name="PinButton" Grid.Column="2" Classes="TClose"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="取消固定（可自由拖动位置）">
+                            <Path x:Name="PinIcon" Width="11" Height="11" Stretch="Uniform"
+                                  Stroke="{DynamicResource Accent2Brush}"
+                                  StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Data="M9,3 L15,9 L12.5,11.5 L15,14 L12,17 L9.5,14.5 L4,20 L7.5,12.5 L5,10 Z" />
+                        </Button>
+                        <!-- 关闭按钮 -->
+                        <Button x:Name="CloseButton" Grid.Column="3" Classes="TClose" Content="×"
+                                IsVisible="False" VerticalAlignment="Center" />
+                    </Grid>
+                    <!-- 正文与状态胶囊分列排布：互不挤压 -->
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock x:Name="BodyText" Grid.Column="0" Classes="TBody" Text="已执行"
+                                   VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="TPill" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                 Margin="0,0,0,0">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <Border Classes="TDot"/>
@@ -294,30 +311,6 @@
                         </Border>
                     </Grid>
                 </Grid>
-
-                <!-- 固定/取消固定按钮：贴在 × 左边，默认固定到软件右下角 -->
-                <Button x:Name="PinButton" Classes="TClose"
-                        Grid.ColumnSpan="2"
-                        HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,-7,17,0"
-                        ToolTip.Tip="取消固定（可自由拖动位置）">
-                    <Path x:Name="PinIcon" Width="11" Height="11" Stretch="Uniform"
-                          Stroke="{DynamicResource Accent2Brush}"
-                          StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
-                          Data="M9,3 L15,9 L12.5,11.5 L15,14 L12,17 L9.5,14.5 L4,20 L7.5,12.5 L5,10 Z" />
-                </Button>
-
-                <!-- 关闭按钮：绝对定位在卡片右上角，横跨整行贴右；盖在最上层 -->
-                <Button x:Name="CloseButton" Classes="TClose" Content="×"
-                        IsVisible="False" Grid.ColumnSpan="2"
-                        HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,-7,-7,0" />
-
-                <!-- 一键清空：叠了两条以上才出现，贴在固定钮左边 -->
-                <Button x:Name="ClearAllButton" Classes="TClear" Content="全部关闭"
-                        IsVisible="False" Grid.ColumnSpan="2"
-                        HorizontalAlignment="Right" VerticalAlignment="Top"
-                        Margin="0,-7,44,0" />
             </Grid>
 
             <Border x:Name="ProgressTrack" Grid.Row="1" Classes="TProgTrack">

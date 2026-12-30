@@ -399,10 +399,10 @@ Tag="3" Click="OnTabClick" Content="外观" />
                     </StackPanel>
                 </Border>
 
-                <!-- 消息：右下角提示怎么消失、叠几条、全屏游戏时别打扰 -->
+                <!-- 消息：右下角提示与小爱消息怎么消失、叠几条、全屏游戏时别打扰 -->
                 <Border Classes="Card">
-                    <StackPanel Spacing="20">
-                        <TextBlock Text="消息" FontSize="14.5" FontWeight="SemiBold"
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="消息通知" FontSize="14.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextBrush}" />
 
                         <!-- 右下角提示的消失方式：几档预设秒数、自定义，或一直留着手动关闭 -->
@@ -428,6 +428,35 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                                Minimum="1" Maximum="3600" Step="1" Unit="秒" ValueWidth="44"
                                                Value="{Binding ToastDismissCustomSeconds, Mode=TwoWay}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
+                        <!-- 小爱消息显示时间：独立于全局通知时长，严格按设定秒数生效 -->
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource PurpleBrush}" Data="{StaticResource GeoBolt}" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="小爱消息显示时间" FontSize="13.5" FontWeight="Normal"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="小爱通知卡与悬浮球 AI 回复 / 错误气泡的停留时长"
+                                           Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center"
+                                              Options="{Binding VoiceToastDismissOptions}"
+                                              SelectedValue="{Binding VoiceToastDismissSeconds, Mode=TwoWay}" />
+                            <ctl:NumberStepper Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0"
+                                               IsVisible="{Binding IsVoiceToastDismissCustom}"
+                                               Minimum="1" Maximum="3600" Step="1" Unit="秒" ValueWidth="44"
+                                               Value="{Binding VoiceToastDismissCustomSeconds, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 提示最多同时叠几条：超出的先收掉最旧的一条 -->
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
@@ -447,6 +476,9 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                               Options="{Binding ToastStackOptions}"
                                               SelectedValue="{Binding ToastStackLimit}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 全屏游戏时不弹普通消息提示：参考摄像头告警那个开关，默认开 -->
                         <Grid ColumnDefinitions="Auto,*,Auto"
                               ToolTip.Tip="打开后玩游戏、看全屏视频时先不弹提示；关掉就在全屏里也弹">
@@ -498,11 +530,12 @@ Tag="3" Click="OnTabClick" Content="外观" />
 
             </StackPanel>
 
-            <!-- 设备：怎么刷新、哪些设备不显示、语音落到哪台音箱 -->
+            <!-- 设备：按数据同步、列表显示、提醒告警、语音音箱与已移除设备分层归类 -->
             <StackPanel Spacing="14" IsVisible="{Binding SettingsTab, Converter={StaticResource IntEq}, ConverterParameter=1}">
+                <!-- 1. 数据同步 -->
                 <Border Classes="Card">
-                    <StackPanel Spacing="20">
-                        <TextBlock Text="设备" FontSize="14.5" FontWeight="SemiBold"
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="数据同步" FontSize="14.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextBrush}" />
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource GreenSoftBrush}">
@@ -517,9 +550,13 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                            Foreground="{DynamicResource TextBrush}" />
                                 <TextBlock Text="从米家云端刷新设备列表与开关状态" Classes="Hint Sub" Margin="0,2,0,0" />
                             </StackPanel>
-                            <Button Grid.Column="2" Classes="BtnGhost" Content="刷新" VerticalAlignment="Center"
+                            <Button Grid.Column="2" Classes="BtnGhost" Height="32" Padding="14,0" Content="刷新"
+                                    VerticalAlignment="Center"
                                     Command="{Binding LoadDevicesCommand}" IsEnabled="{Binding !IsLoading}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 状态刷新：列表与详情共用一拍，改完当场生效 -->
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource BlueSoftBrush}">
@@ -535,10 +572,13 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 <TextBlock Text="列表和详情共用；调快更跟手，云端请求也更多"
                                            Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="110"
+                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="116"
                                               Options="{Binding PollIntervalOptions}"
                                               SelectedValue="{Binding SelectedPollInterval, Mode=TwoWay}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 后台降频：窗口收起、桌面组件仍在时才用；没有组件会直接暂停 -->
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
@@ -554,10 +594,18 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 <TextBlock Text="窗口收起、桌面组件仍在时的节奏；不会短于上面的间隔"
                                            Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="110"
+                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="116"
                                               Options="{Binding BackgroundPollIntervalOptions}"
                                               SelectedValue="{Binding SelectedBackgroundPollInterval, Mode=TwoWay}" />
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. 列表显示 -->
+                <Border Classes="Card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="列表显示" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
                         <!-- 隐藏开关：打开后墙壁开关 / 场景按键整类不上设备列表 -->
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource AmberSoftBrush}">
@@ -576,6 +624,9 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                           IsChecked="{Binding HideSwitches}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 按键独立：多键开关 / 带按键的面板拆成一路一张卡，列表里就能逐路开关，不用每次都进详情 -->
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource BlueSoftBrush}">
@@ -596,6 +647,14 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                           IsChecked="{Binding SplitSwitchKeys}" />
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. 提醒与告警 -->
+                <Border Classes="Card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="提醒与告警" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
                         <!-- 启动时提醒掉线设备：加载完发现有离线就弹一条，点开离线清单 -->
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource AmberSoftBrush}">
@@ -614,6 +673,9 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             <ToggleButton Classes="Switch" Grid.Column="2" VerticalAlignment="Center"
                                           IsChecked="{Binding OfflineReminderOnStart}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 传感器告警：水浸 / 烟雾 / 燃气报警时弹提示 -->
                         <Grid ColumnDefinitions="Auto,*,Auto"
                               ToolTip.Tip="水浸、烟雾、燃气传感器报警时弹提示；点提示打开这台设备详情">
@@ -630,13 +692,16 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 <TextBlock Text="水浸、烟雾、燃气报警时弹提示"
                                            Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Button Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
                                         Content="测试提醒" Click="OnTestSensorAlert" />
                                 <ToggleButton Classes="Switch" VerticalAlignment="Center"
                                               IsChecked="{Binding SensorAlerts, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <Grid ColumnDefinitions="Auto,*,Auto"
                               ToolTip.Tip="传感器报警时播一声提示音，音量跟随系统">
                             <Border Classes="SetIc" Background="{DynamicResource AmberSoftBrush}">
@@ -651,15 +716,23 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                            Foreground="{DynamicResource TextBrush}" />
                                 <TextBlock Text="报警时播一声提示" Classes="Hint Sub" Margin="0,2,0,0" />
                             </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Button Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
                                         Content="试听" Click="OnPreviewCameraAlertSound" />
                                 <ToggleButton Classes="Switch" VerticalAlignment="Center"
                                               IsChecked="{Binding SensorAlertSound, Mode=TwoWay}" />
                             </StackPanel>
                         </Grid>
-                        <!-- 默认音箱：小爱语音指令的落点，只在有音箱时出现 -->
-                        <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasSpeaker}">
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. 语音与音箱（仅在检测到音箱时显示） -->
+                <Border Classes="Card" IsVisible="{Binding HasSpeaker}">
+                    <StackPanel Spacing="14">
+                        <TextBlock Text="语音与音箱" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <!-- 默认音箱：小爱语音指令的落点 -->
+                        <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
                                 <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Panel Width="24" Height="24">
@@ -673,12 +746,15 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                            Foreground="{DynamicResource TextBrush}" />
                                 <TextBlock Text="语音指令下发到这台小爱音箱" Classes="Hint Sub" Margin="0,2,0,0" />
                             </StackPanel>
-                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="170"
+                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="176"
                                               Options="{Binding SpeakerOptions}"
                                               SelectedValue="{Binding SelectedSpeakerValue, Mode=TwoWay}" />
                         </Grid>
+
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="48,0,0,0" />
+
                         <!-- 回话方式：控制类照做不出声，问时间 / 天气要她真回答；也能整档写死 -->
-                        <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasSpeaker}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource BlueSoftBrush}">
                                 <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Panel Width="24" Height="24">
@@ -692,21 +768,27 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 <TextBlock Text="{Binding VoiceReplyModeHint}" Classes="Hint Sub" Margin="0,2,0,0"
                                            TextWrapping="Wrap" />
                             </StackPanel>
-                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="120"
+                            <ctl:OptionPicker Grid.Column="2" VerticalAlignment="Center" MaxWidth="126"
                                               Options="{Binding VoiceReplyOptions}"
                                               SelectedValue="{Binding VoiceReplyModeKey, Mode=TwoWay}" />
                         </Grid>
                     </StackPanel>
                 </Border>
 
-                <!-- 已移除设备：移除的设备都留在这里，点「恢复」放回设备列表 -->
-                <Border Classes="Card" Margin="0,14,0,0">
+                <!-- 5. 已移除设备：移除的设备都留在这里，点「恢复」放回设备列表 -->
+                <Border Classes="Card">
                     <StackPanel Spacing="12">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="已移除设备" FontSize="14.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock Grid.Column="1" Text="{Binding DeletedDevicesHint}" FontSize="12"
-                                       VerticalAlignment="Center" Foreground="{DynamicResource Text3Brush}" />
+                                       Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                            <Border Grid.Column="1"
+                                    CornerRadius="10"
+                                    Padding="9,3"
+                                    Background="{DynamicResource Surface5Brush}"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DeletedDevicesHint}" FontSize="11.5"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                            </Border>
                         </Grid>
                         <TextBlock Classes="Hint Sub" TextWrapping="Wrap"
                                    IsVisible="{Binding !HasDeletedDevices}"
@@ -714,26 +796,33 @@ Tag="3" Click="OnTabClick" Content="外观" />
                         <ItemsControl ItemsSource="{Binding DeletedDevices}" IsVisible="{Binding HasDeletedDevices}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="m:MijiaDevice">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,10">
-                                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding CardName}" FontSize="13"
-                                                       Foreground="{DynamicResource TextBrush}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <TextBlock Text="{Binding RoomName}" FontSize="11.5"
-                                                           Foreground="{DynamicResource Text3Brush}" />
-                                                <TextBlock Text="·" FontSize="11.5"
-                                                           Foreground="{DynamicResource Text3Brush}" />
-                                                <TextBlock Text="{Binding Model}" FontSize="11.5" MaxWidth="220"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource Text3Brush}" />
+                                    <Border CornerRadius="11"
+                                            Padding="12,9"
+                                            Margin="0,0,0,8"
+                                            Background="{DynamicResource PickCardBrush}"
+                                            BorderBrush="{DynamicResource LineBrush}"
+                                            BorderThickness="1">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding CardName}" FontSize="13" FontWeight="Medium"
+                                                           Foreground="{DynamicResource TextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock Text="{Binding RoomName}" FontSize="11.5"
+                                                               Foreground="{DynamicResource Text3Brush}" />
+                                                    <TextBlock Text="·" FontSize="11.5"
+                                                               Foreground="{DynamicResource Text3Brush}" />
+                                                    <TextBlock Text="{Binding Model}" FontSize="11.5" MaxWidth="260"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource Text3Brush}" />
+                                                </StackPanel>
                                             </StackPanel>
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Classes="BtnGhost" Height="28" Padding="12,0"
-                                                FontSize="12" Content="恢复" VerticalAlignment="Center"
-                                                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RestoreDeletedDeviceCommand}"
-                                                CommandParameter="{Binding}" />
-                                    </Grid>
+                                            <Button Grid.Column="1" Classes="BtnGhost" Height="28" Padding="14,0"
+                                                    FontSize="12" Content="恢复" VerticalAlignment="Center"
+                                                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RestoreDeletedDeviceCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -1581,7 +1670,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                 <!-- 桌面交互：管的是鼠标怎么用桌面组件，和上面的分区显隐分开成一节 -->
                 <StackPanel Spacing="10">
                     <TextBlock Classes="SecTitle" Margin="2,4,0,0" Text="桌面交互" />
-                    <Grid Classes="SetTiles" ColumnDefinitions="*,12,*" RowDefinitions="Auto,12,Auto,12,Auto">
+                    <Grid Classes="SetTiles" ColumnDefinitions="*,12,*" RowDefinitions="Auto,12,Auto">
                         <!-- 双击桌面：只有 Windows 有这套全局鼠标钩子（macOS 没有等价手势），默认开 -->
                         <Border Classes="CompTile" Grid.Column="0"
                                 IsVisible="{Binding SupportsDoubleClickDesktop}">
@@ -1684,32 +1773,6 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 </StackPanel>
                                 <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                               IsChecked="{Binding ShowFloatingXiaoAi}" />
-                            </Grid>
-                        </Border>
-
-                        <!-- 小爱消息显示时间：独立于全局通知时长，满宽对称排布 -->
-                        <Border Classes="CompTile" Grid.Row="4" Grid.ColumnSpan="3">
-                            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
-                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Panel Width="24" Height="24">
-                                            <Path Stroke="{DynamicResource PurpleBrush}" Data="{StaticResource GeoBolt}" />
-                                        </Panel>
-                                    </Viewbox>
-                                </Border>
-                                <StackPanel Grid.Column="1" Margin="11,0,12,0" VerticalAlignment="Center" Spacing="1">
-                                    <TextBlock Text="小爱消息显示时间" FontSize="13.5" FontWeight="Normal"
-                                               Foreground="{DynamicResource TextBrush}" />
-                                    <TextBlock Text="单独控制小爱语音指令结果的通知停留时长" Classes="Hint Sub" />
-                                </StackPanel>
-                                <ctl:OptionPicker Grid.Column="2" Compact="True" Pill="True" MaxWidth="118"
-                                                  VerticalAlignment="Center"
-                                                  Options="{Binding VoiceToastDismissOptions}"
-                                                  SelectedValue="{Binding VoiceToastDismissSeconds, Mode=TwoWay}" />
-                                <ctl:NumberStepper Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                   IsVisible="{Binding IsVoiceToastDismissCustom}"
-                                                   Minimum="1" Maximum="3600" Step="1" Unit="秒" ValueWidth="44"
-                                                   Value="{Binding VoiceToastDismissCustomSeconds, Mode=TwoWay}" />
                             </Grid>
                         </Border>
                     </Grid>

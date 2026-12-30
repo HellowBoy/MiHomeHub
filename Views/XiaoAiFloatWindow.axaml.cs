@@ -118,7 +118,7 @@ public partial class XiaoAiFloatWindow : Window
                     break;
                 case FloatingCaptionKind.AiResult:
                     var aiSec = AppSettingsStore.EffectiveVoiceToastDismissSeconds;
-                    var aiDismiss = aiSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Math.Max(6, aiSec));
+                    var aiDismiss = aiSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(aiSec);
                     _captionWindow.ShowAiResult(
                         this,
                         ev.TitleOrQuery,
@@ -134,7 +134,7 @@ public partial class XiaoAiFloatWindow : Window
                     break;
                 case FloatingCaptionKind.Error:
                     var errSec = AppSettingsStore.EffectiveVoiceToastDismissSeconds;
-                    var errDismiss = errSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Math.Max(3, errSec));
+                    var errDismiss = errSec <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(errSec);
                     _captionWindow.ShowError(this, ev.Message, errDismiss);
                     break;
                 case FloatingCaptionKind.Dismiss:

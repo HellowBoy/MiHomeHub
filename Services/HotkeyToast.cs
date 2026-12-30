@@ -93,6 +93,11 @@ public static class HotkeyToast
         public bool Hovered;
         /// <summary>独立固定在屏幕右下角（不跟随告警窗拖拽锚点，如小爱语音发送提示）。</summary>
         public bool PinBottomRight;
+        public string Head = "";
+        public string Body = "";
+        public HotkeyToastKind Kind;
+        public long ShownAtMs;
+        public int ElapsedMs;
         public bool Closing;
     }
 
@@ -139,12 +144,37 @@ public static class HotkeyToast
         try
         {
             var seconds = Math.Max(0, dismissSecondsOverride ?? AppSettingsStore.EffectiveToastDismissSeconds);
+            var nowMs = Environment.TickCount64;
+            // 短时间内的完全重复提示（连点开关 / 连续报错）直接重置已有卡片倒计时，不堆叠刷屏
+            if (thumbnail is null)
+            {
+                var dup = Stack.Find(e =>
+                    !e.Closing
+                    && e.Kind == kind
+                    && e.PinBottomRight == pinBottomRight
+                    && string.Equals(e.Head, head, StringComparison.Ordinal)
+                    && string.Equals(e.Body, body, StringComparison.Ordinal)
+                    && nowMs - e.ShownAtMs < 1500);
+                if (dup is not null)
+                {
+                    dup.ShownAtMs = nowMs;
+                    dup.ElapsedMs = 0;
+                    dup.HoldMs = seconds * 1000;
+                    if (!dup.Persistent) dup.Window.SetProgress(1);
+                    return;
+                }
+            }
+
             var entry = new Entry
             {
                 Window = new HotkeyToastWindow(),
                 Persistent = seconds == 0,
                 HoldMs = seconds * 1000,
-                PinBottomRight = pinBottomRight
+                PinBottomRight = pinBottomRight,
+                Head = head,
+                Body = body,
+                Kind = kind,
+                ShownAtMs = nowMs
             };
 
             entry.Window.SetContent(head, body, kind, glyph, onClick, () => _ = CloseAsync(entry),
@@ -266,15 +296,15 @@ public static class HotkeyToast
     {
         try
         {
-            var holdMs = Math.Max(TickMs, entry.HoldMs);
-            var elapsed = 0;
-            while (elapsed < holdMs)
+            entry.ElapsedMs = 0;
+            while (entry.ElapsedMs < Math.Max(TickMs, entry.HoldMs))
             {
                 await Task.Delay(TickMs, entry.Cts.Token);
                 // 冻住时只是不累加，循环照旧转 —— 移开鼠标下一帧就能续上，不用重开计时器
                 if (entry.Hovered) continue;
-                elapsed += TickMs;
-                entry.Window.SetProgress(1 - elapsed / (double)holdMs);
+                var holdMs = Math.Max(TickMs, entry.HoldMs);
+                entry.ElapsedMs += TickMs;
+                entry.Window.SetProgress(Math.Max(0, 1 - entry.ElapsedMs / (double)holdMs));
             }
         }
         catch (OperationCanceledException)

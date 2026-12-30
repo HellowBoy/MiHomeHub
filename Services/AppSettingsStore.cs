@@ -134,14 +134,14 @@ public static class AppSettingsStore
 
     /// <summary>
     /// 开发模式：关于页版本号连点 5 次开启 / 关闭，开启时显示第三方、3D Home 等开发入口。
-    /// 默认开启（默认显示所有开发功能），只记在本机。
+    /// 默认关闭（避免未开启开发模式的用户误见开发中入口），只记在本机。
     /// </summary>
-    public static bool DeveloperMode { get; private set; } = true;
+    public static bool DeveloperMode { get; private set; }
 
     /// <summary>
     /// 开发模式入口总开关：false = 完全不展示第三方、3D Home 与 AI 小爱管家等开发模式入口
     /// （关于页版本号连点 5 次也不生效）；
-    /// true = 按开发模式显隐：默认开启，关于页版本号连点 5 次可随时开启 / 关闭。
+    /// true = 按开发模式显隐：默认关闭，关于页版本号连点 5 次可随时开启 / 关闭。
     /// </summary>
     public const bool DeveloperModeEntryEnabled = true;
 
