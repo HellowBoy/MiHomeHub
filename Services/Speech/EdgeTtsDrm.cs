@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Feiyu
+// Copyright (C) 2026 HellowBoy
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;

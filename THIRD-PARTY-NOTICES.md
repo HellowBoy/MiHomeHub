@@ -19,6 +19,7 @@
 | Vortice.Direct3D11 / Vortice.MediaFoundation | 3.8.3 | Windows 硬件视频解码（仅 Windows） | MIT |
 | Microsoft.Web.WebView2 | 1.0.3179.45 | 3D Home 网页宿主（仅 Windows） | BSD-3-Clause |
 | org.k2fsa.sherpa.onnx | 2.0.4 | 本地离线语音识别运行时（可选模型按需下载） | Apache-2.0 |
+| Tmds.DBus.Protocol | 0.21.3 | Linux / 跨平台 D-Bus 协议库 | MIT |
 
 参考链接：
 
@@ -66,4 +67,5 @@ OpenH264 使用 Cisco 官方发布的 win64 二进制，按其二进制分发政
 该部分为 **GPL-3.0**，详见 `NOTICE`。
 
 设备规格数据在运行期从 miot-spec.org 获取，产品图标从米家产品库接口获取，
-这些资源由各自服务方提供，不包含在本仓库源码中。
+在线语音播报（Edge TTS）在运行期连接 Microsoft Edge Read Aloud 在线服务；
+这些资源与在线服务由各自服务方提供，不包含在本仓库源码中（非官方接口可能随时变动或不可用）。

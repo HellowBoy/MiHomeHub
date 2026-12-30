@@ -7,12 +7,13 @@
 深色玻璃拟态 · 深浅双主题 · 数据看板 · 桌面组件 · 摄像头实时画面
 
 [![License](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Feiyudevs/MiHomeHub?color=27ae60&label=release)](https://github.com/Feiyudevs/MiHomeHub/releases/latest)
+[![Release](https://img.shields.io/github/v/release/HellowBoy/MiHomeHub?color=27ae60&label=release)](https://github.com/HellowBoy/MiHomeHub/releases/latest)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4.svg)](https://dotnet.microsoft.com)
 [![Avalonia](https://img.shields.io/badge/Avalonia-11.3-8B44D0.svg)](https://avaloniaui.net)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20macOS-0078D4.svg)](#快速开始)
-[![Build](https://github.com/Feiyudevs/MiHomeHub/actions/workflows/build.yml/badge.svg)](https://github.com/Feiyudevs/MiHomeHub/actions/workflows/build.yml)
-[![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-ff5e8a)](docs/SPONSOR.md)
+[![Build](https://github.com/HellowBoy/MiHomeHub/actions/workflows/build.yml/badge.svg)](https://github.com/HellowBoy/MiHomeHub/actions/workflows/build.yml)
+
+> 本仓库为 **[Feiyudevs/MiHomeHub](https://github.com/Feiyudevs/MiHomeHub)** 的分支（Fork）修改版（维护者：HellowBoy），保留原作者全部版权声明，继续依 **GPL-3.0-only** 许可证开源。
 
 基于 **Avalonia 11 + .NET 10** 原生构建，一套 C# 代码同时产出 Windows 与 macOS。
 扫码登录即可接管灯、空调、窗帘、开关、传感器、音箱、摄像头、场景与自动化。
@@ -130,7 +131,7 @@
 
 ## 快速开始
 
-不想编译就直接下载：**[最新版安装包](https://github.com/Feiyudevs/MiHomeHub/releases/latest)**
+不想编译就直接下载：**[最新版安装包](https://github.com/HellowBoy/MiHomeHub/releases/latest)**
 （Windows 安装包约 65 MB，免管理员装到当前用户目录，装好即用、无需 .NET 运行时）。
 
 自己编译需要 Windows x64 与 .NET 10 SDK（版本由 `global.json` 固定），生成安装包还需 Inno Setup 6。
@@ -171,27 +172,15 @@ bash build/macos/publish-test-build.sh --rid osx-arm64
 - [贡献指南](docs/CONTRIBUTING.md) · [行为准则](docs/CODE_OF_CONDUCT.md)
 - [安全说明](docs/SECURITY.md)
 
-## 支持这个项目
+## 反馈与上游项目
 
-MiHomeHub 是业余时间一台设备一台设备调出来的：没有团队、没有广告，功能全免费、源码按 GPL-3.0 全开。用得顺可以请作者喝杯咖啡，不打赏也照样用。
+本修改版遇到问题请在本仓库 [Issues](https://github.com/HellowBoy/MiHomeHub/issues) 反馈，并附带版本号与复现步骤。
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src=".github/sponsor/alipay.jpg" alt="支付宝赞赏码" width="280"><br>
-      <b>支付宝</b>
-    </td>
-    <td width="50%" align="center">
-      <img src=".github/sponsor/wechat.png" alt="微信赞赏码" width="280"><br>
-      <b>微信</b>
-    </td>
-  </tr>
-</table>
-
-不花钱也能帮忙：点一颗 Star、在 [Issues](https://github.com/Feiyudevs/MiHomeHub/issues) 报一个能复现的问题，或推荐给同样在折腾米家的朋友。
+原项目由 [Feiyudevs/MiHomeHub](https://github.com/Feiyudevs/MiHomeHub) 创建并维护，如需支持原作者请前往上游仓库查看说明。
 
 ## 致谢
 
+- **[Feiyudevs/MiHomeHub](https://github.com/Feiyudevs/MiHomeHub)** —— 本分支基于该上游项目修改。
 - **[Do1e/mijia-api](https://github.com/Do1e/mijia-api)** —— 米家云端 API 的 Python 实现，登录、签名与加解密流程移植自该项目。
 - **[AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc)** —— 局域网取流的画面源，按平台内置一份用于摄像头实时画面。
 
@@ -200,10 +189,10 @@ MiHomeHub 是业余时间一台设备一台设备调出来的：没有团队、�
 ## 许可证
 
 `GPL-3.0-only`，全文见 [LICENSE](LICENSE)。依据第 6 节：分发可执行文件时，对应源码可在
-https://github.com/Feiyudevs/MiHomeHub 获取，每个版本以 Git 标签固定，长期保留，不附加额外限制。
+https://github.com/HellowBoy/MiHomeHub 获取，每个版本以 Git 标签固定，长期保留，不附加额外限制。
 
 ---
 
 <div align="center">
-<sub>本项目与小米科技无隶属关系，米家、小米为小米科技有限责任公司商标。</sub>
+<sub>本项目为非官方开源客户端，与小米、米家、美的、海尔、涂鸦、格力、石头、字节跳动（豆包）及微软（Edge）等品牌方均无隶属或合作关系，相关名称与商标归各自权利人所有。在线语音识别 / Edge 朗读等依赖第三方非官方在线接口的功能属于实验性能力，可能因服务端变更随时不可用。</sub>
 </div>
