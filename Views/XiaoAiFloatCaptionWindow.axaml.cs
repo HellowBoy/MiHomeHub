@@ -41,6 +41,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private int _waitStep;
     private bool _isHovered;
     private bool _isSpeaking;
+    private bool _hasPausedSpeech;
     private bool _syncingAutoSpeakSlider;
     private int _pendingVolume;
     private DispatcherTimer? _volSaveTimer;
@@ -87,6 +88,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopOutsideClickWatch();
         Services.Speech.LocalTtsPlayer.Stop();
         _isSpeaking = false;
+        _hasPausedSpeech = false;
         _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
@@ -136,6 +138,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopDismissTimer();
         Services.Speech.LocalTtsPlayer.Stop();
         _isSpeaking = false;
+        _hasPausedSpeech = false;
         _actionCallback = null;
         _mode = CaptionBubbleMode.AiWaiting;
 
@@ -187,6 +190,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         ShowAt(anchor);
         _pendingDismiss = autoDismiss > TimeSpan.Zero ? autoDismiss : null;
+        _hasPausedSpeech = false;
         if (Services.AppSettingsStore.AiFloatAutoSpeak)
         {
             SpeakCurrentReply(bodyText);
@@ -205,6 +209,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopWaitAnimation();
         Services.Speech.LocalTtsPlayer.Stop();
         _isSpeaking = false;
+        _hasPausedSpeech = false;
         _actionCallback = null;
         _mode = CaptionBubbleMode.SpeakerSent;
 
@@ -231,6 +236,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopWaitAnimation();
         Services.Speech.LocalTtsPlayer.Stop();
         _isSpeaking = false;
+        _hasPausedSpeech = false;
         _actionCallback = null;
         _mode = CaptionBubbleMode.Error;
 
@@ -259,6 +265,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopOutsideClickWatch();
         Services.Speech.LocalTtsPlayer.Stop();
         _isSpeaking = false;
+        _hasPausedSpeech = false;
         _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
@@ -482,12 +489,25 @@ public partial class XiaoAiFloatCaptionWindow : Window
     {
         StopDismissTimer();
         _isSpeaking = true;
+        _hasPausedSpeech = false;
         Services.Speech.LocalTtsPlayer.Speak(text, () => Dispatcher.UIThread.Post(() =>
         {
             _isSpeaking = false;
+            _hasPausedSpeech = false;
             if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
                 ScheduleDismiss(delay);
         }));
+    }
+
+    private void OnReplayClick(object? sender, RoutedEventArgs e)
+    {
+        if (_mode != CaptionBubbleMode.AiResult || string.IsNullOrWhiteSpace(CaptionText.Text)) return;
+        if (!Services.AppSettingsStore.AiFloatAutoSpeak)
+        {
+            Services.AppSettingsStore.SetAiFloatAutoSpeak(true);
+            UpdateAutoSpeakVisual();
+        }
+        SpeakCurrentReply(CaptionText.Text);
     }
 
     private void OnAutoSpeakClick(object? sender, RoutedEventArgs e)
@@ -497,14 +517,28 @@ public partial class XiaoAiFloatCaptionWindow : Window
         UpdateAutoSpeakVisual();
         if (!next)
         {
-            _isSpeaking = false;
-            Services.Speech.LocalTtsPlayer.Stop();
+            if (_isSpeaking)
+            {
+                _hasPausedSpeech = true;
+                _isSpeaking = false;
+                Services.Speech.LocalTtsPlayer.Pause();
+            }
             if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
                 ScheduleDismiss(delay);
         }
-        else if (_mode == CaptionBubbleMode.AiResult && !string.IsNullOrWhiteSpace(CaptionText.Text))
+        else if (_mode == CaptionBubbleMode.AiResult)
         {
-            SpeakCurrentReply(CaptionText.Text);
+            if (_hasPausedSpeech)
+            {
+                StopDismissTimer();
+                _hasPausedSpeech = false;
+                _isSpeaking = true;
+                Services.Speech.LocalTtsPlayer.Resume();
+            }
+            else if (!string.IsNullOrWhiteSpace(CaptionText.Text))
+            {
+                SpeakCurrentReply(CaptionText.Text);
+            }
         }
     }
 

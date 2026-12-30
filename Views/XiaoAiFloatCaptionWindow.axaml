@@ -159,7 +159,7 @@
                                FontSize="11" FontWeight="SemiBold"
                                Foreground="{DynamicResource DskText2Brush}"
                                Text="正在聆听" VerticalAlignment="Center" />
-                    <!-- AI 回复态：紧凑音量栏（喇叭图标在左 + 美化细滑块在右） -->
+                    <!-- AI 回复态：紧凑音量栏（重播 + 喇叭暂停/续播 + 美化细滑块） -->
                     <Border x:Name="AutoSpeakBar" Grid.Column="2"
                             CornerRadius="9"
                             Padding="4,1,7,1"
@@ -168,7 +168,16 @@
                             BorderThickness="1"
                             VerticalAlignment="Center"
                             IsVisible="False">
-                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button x:Name="ReplayBtn" Classes="CapClose"
+                                    Width="16" Height="16"
+                                    Click="OnReplayClick"
+                                    ToolTip.Tip="重新播放">
+                                <Path Width="10" Height="10" Stretch="Uniform"
+                                      Stroke="{DynamicResource Text2Brush}"
+                                      StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                      Data="{StaticResource GeoRefresh}" />
+                            </Button>
                             <Button x:Name="AutoSpeakBtn" Classes="CapClose"
                                     Width="16" Height="16"
                                     Click="OnAutoSpeakClick"
@@ -189,7 +198,7 @@
                                 </Panel>
                             </Button>
                             <Slider x:Name="AutoSpeakSlider" Classes="MiniVol"
-                                    Width="64"
+                                    Width="60"
                                     Minimum="0" Maximum="100"
                                     TickFrequency="5"
                                     Foreground="{DynamicResource AccentBrush}"

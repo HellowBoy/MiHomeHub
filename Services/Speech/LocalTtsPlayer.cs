@@ -10,9 +10,9 @@ namespace MiHomeHub.Services.Speech;
 
 /// <summary>
 /// 零依赖本地语音播报（Windows SAPI.SpVoice COM，单 STA 线程 + 异步标志）：
-/// - 所有 COM 创建与调用（Speak / Stop / SetVolume / WaitUntilDone）严格限制在同一个常驻 STA 线程；
+/// - 所有 COM 创建与调用（Speak / Pause / Resume / Stop / SetVolume / WaitUntilDone）严格限制在同一个常驻 STA 线程；
 /// - 彻底杜绝跨线程调用、已退出 STA 公寓指针失效与 UI 线程阻塞/崩溃；
-/// - 使用 SVSFlagsAsync | SVSFPurgeBeforeSpeak 实现毫秒级打断与无缝重播；
+/// - 使用 SVSFlagsAsync | SVSFPurgeBeforeSpeak 实现毫秒级打断、暂停续播与无缝重播；
 /// - 朗读前自动清理常见 Markdown 标记，播报完成后回调通知调用方恢复倒计时。
 /// </summary>
 public static partial class LocalTtsPlayer
@@ -21,7 +21,7 @@ public static partial class LocalTtsPlayer
     private const int SvsfPurgeBeforeSpeak = 2;
     private const int PollIntervalMs = 120;
 
-    private enum CmdKind { Speak, Stop, SetVolume }
+    private enum CmdKind { Speak, Pause, Resume, Stop, SetVolume }
     private readonly record struct TtsCommand(CmdKind Kind, string Text, int Volume, int Generation, Action? OnCompleted);
 
     private static readonly object Gate = new();
@@ -41,14 +41,37 @@ public static partial class LocalTtsPlayer
         return s;
     }
 
-    /// <summary>立即中断当前正在播报的语音（非阻塞入队到 STA 线程）。</summary>
+    /// <summary>暂停当前正在播报的语音（保留进度，可通过 <see cref="Resume"/> 续播）。</summary>
+    public static void Pause()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        lock (Gate)
+        {
+            if (_worker is null) return;
+            Queue.Enqueue(new TtsCommand(CmdKind.Pause, "", 0, _generation, null));
+            Monitor.Pulse(Gate);
+        }
+    }
+
+    /// <summary>从上次暂停位置继续播报。</summary>
+    public static void Resume()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        lock (Gate)
+        {
+            if (_worker is null) return;
+            Queue.Enqueue(new TtsCommand(CmdKind.Resume, "", 0, _generation, null));
+            Monitor.Pulse(Gate);
+        }
+    }
+
+    /// <summary>立即中断当前正在播报的语音并清空进度（非阻塞入队到 STA 线程）。</summary>
     public static void Stop()
     {
         if (!OperatingSystem.IsWindows()) return;
         lock (Gate)
         {
             var gen = ++_generation;
-            // 未启动过工作线程时直接返回，避免为一次 Stop 白起线程
             if (_worker is null) return;
             Queue.Enqueue(new TtsCommand(CmdKind.Stop, "", 0, gen, null));
             Monitor.Pulse(Gate);
@@ -69,7 +92,7 @@ public static partial class LocalTtsPlayer
     }
 
     /// <summary>
-    /// 异步朗读文本；先中断上一段正在播报的内容。
+    /// 异步从头朗读文本；先中断上一段正在播报或暂停的内容。
     /// <paramref name="onCompleted"/> 会在本段自然播完（未被新语音或 Stop 打断）时在后台线程触发。
     /// </summary>
     public static void Speak(string? text, Action? onCompleted = null)
@@ -107,6 +130,7 @@ public static partial class LocalTtsPlayer
     {
         object? voice = null;
         int activeGen = 0;
+        bool isPaused = false;
         Action? activeCompleted = null;
 
         try
@@ -123,7 +147,7 @@ public static partial class LocalTtsPlayer
                 {
                     if (Queue.Count == 0)
                     {
-                        if (activeCompleted is not null)
+                        if (activeCompleted is not null && !isPaused)
                             Monitor.Wait(Gate, PollIntervalMs);
                         else
                             Monitor.Wait(Gate);
@@ -139,9 +163,30 @@ public static partial class LocalTtsPlayer
                         dynamic com = voice;
                         switch (cmd.Kind)
                         {
+                            case CmdKind.Pause:
+                                if (!isPaused && activeCompleted is not null)
+                                {
+                                    com.Pause();
+                                    isPaused = true;
+                                }
+                                break;
+
+                            case CmdKind.Resume:
+                                if (isPaused)
+                                {
+                                    com.Resume();
+                                    isPaused = false;
+                                }
+                                break;
+
                             case CmdKind.Stop:
                                 activeGen = cmd.Generation;
                                 activeCompleted = null;
+                                if (isPaused)
+                                {
+                                    com.Resume();
+                                    isPaused = false;
+                                }
                                 com.Speak("", SvsFlagsAsync | SvsfPurgeBeforeSpeak);
                                 break;
 
@@ -150,11 +195,15 @@ public static partial class LocalTtsPlayer
                                 break;
 
                             case CmdKind.Speak:
-                                // 队列里若已积压了更新的 Speak/Stop，直接跳过过期指令
                                 int latestGen;
                                 lock (Gate) latestGen = _generation;
                                 if (cmd.Generation != latestGen) break;
 
+                                if (isPaused)
+                                {
+                                    com.Resume();
+                                    isPaused = false;
+                                }
                                 activeGen = cmd.Generation;
                                 activeCompleted = cmd.OnCompleted;
                                 com.Volume = cmd.Volume;
@@ -169,12 +218,13 @@ public static partial class LocalTtsPlayer
                         {
                             var cb = activeCompleted;
                             activeCompleted = null;
+                            isPaused = false;
                             cb?.Invoke();
                         }
                     }
                 }
 
-                if (activeCompleted is not null)
+                if (activeCompleted is not null && !isPaused)
                 {
                     bool done = false;
                     try
