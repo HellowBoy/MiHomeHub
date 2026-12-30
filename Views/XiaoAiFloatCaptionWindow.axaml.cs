@@ -35,6 +35,9 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private Window? _anchor;
     private DispatcherTimer? _dismissTimer;
     private DispatcherTimer? _waitAnimTimer;
+    private DispatcherTimer? _outsideClickTimer;
+    private bool _wasPointerDown;
+    private long _outsideWatchStartMs;
     private int _waitStep;
     private bool _isHovered;
     private TimeSpan? _pendingDismiss;
@@ -57,6 +60,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         {
             StopDismissTimer();
             StopWaitAnimation();
+            StopOutsideClickWatch();
         };
     }
 
@@ -74,6 +78,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         StopDismissTimer();
         StopWaitAnimation();
+        StopOutsideClickWatch();
         _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
@@ -136,6 +141,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         StartWaitAnimation();
         ShowAt(anchor);
+        StartOutsideClickWatch();
     }
 
     public void ShowAiResult(
@@ -166,6 +172,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         ShowAt(anchor);
         ScheduleDismiss(autoDismiss);
+        StartOutsideClickWatch();
     }
 
     public void ShowSpeakerSent(Window anchor, string message, TimeSpan autoDismiss)
@@ -188,6 +195,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         ShowAt(anchor);
         ScheduleDismiss(autoDismiss);
+        StartOutsideClickWatch();
     }
 
     public void ShowError(Window anchor, string message, TimeSpan autoDismiss)
@@ -210,12 +218,14 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
         ShowAt(anchor);
         ScheduleDismiss(autoDismiss);
+        StartOutsideClickWatch();
     }
 
     public void Dismiss()
     {
         StopDismissTimer();
         StopWaitAnimation();
+        StopOutsideClickWatch();
         _isHovered = false;
         _pendingDismiss = null;
         _actionCallback = null;
@@ -290,6 +300,65 @@ public partial class XiaoAiFloatCaptionWindow : Window
         if (_waitAnimTimer is null) return;
         _waitAnimTimer.Stop();
         _waitAnimTimer = null;
+    }
+
+    private void StartOutsideClickWatch()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        _outsideWatchStartMs = Environment.TickCount64;
+        _wasPointerDown = IsAnyMouseButtonDown();
+        if (_outsideClickTimer is not null)
+        {
+            if (!_outsideClickTimer.IsEnabled) _outsideClickTimer.Start();
+            return;
+        }
+        _outsideClickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
+        _outsideClickTimer.Tick += OnOutsideClickTick;
+        _outsideClickTimer.Start();
+    }
+
+    private void StopOutsideClickWatch()
+    {
+        if (_outsideClickTimer is null) return;
+        _outsideClickTimer.Stop();
+        _outsideClickTimer.Tick -= OnOutsideClickTick;
+        _outsideClickTimer = null;
+        _wasPointerDown = false;
+    }
+
+    private static bool IsAnyMouseButtonDown() =>
+        (Services.Windows.Win32.GetAsyncKeyState(0x01) & 0x8000) != 0
+        || (Services.Windows.Win32.GetAsyncKeyState(0x02) & 0x8000) != 0;
+
+    private void OnOutsideClickTick(object? sender, EventArgs e)
+    {
+        if (!IsVisible)
+        {
+            StopOutsideClickWatch();
+            return;
+        }
+        var down = IsAnyMouseButtonDown();
+        var rising = down && !_wasPointerDown;
+        _wasPointerDown = down;
+        if (!rising) return;
+        if (Environment.TickCount64 - _outsideWatchStartMs < 200) return;
+
+        var cursor = TrayMenuWindow.CursorPosition();
+        if (IsPointInWindow(cursor, this)) return;
+        if (_anchor is { IsVisible: true } anchor && IsPointInWindow(cursor, anchor)) return;
+
+        Dismiss();
+    }
+
+    private static bool IsPointInWindow(PixelPoint pt, Window win)
+    {
+        var scale = win.RenderScaling > 0 ? win.RenderScaling : 1.0;
+        var wDip = win.Bounds.Width > 1 ? win.Bounds.Width : win.Width;
+        var hDip = win.Bounds.Height > 1 ? win.Bounds.Height : win.Height;
+        var wPx = (int)Math.Ceiling(Math.Max(1, wDip) * scale);
+        var hPx = (int)Math.Ceiling(Math.Max(1, hDip) * scale);
+        var pos = win.Position;
+        return pt.X >= pos.X && pt.X <= pos.X + wPx && pt.Y >= pos.Y && pt.Y <= pos.Y + hPx;
     }
 
     private void OnPillPointerEntered(object? sender, PointerEventArgs e)

@@ -335,11 +335,18 @@ public sealed class VolcAsrSession : ISpeechSession
         if (frame.Type != VolcAsrProtocol.TypeServer || frame.Json is null) return;
 
         var result = frame.Json["result"] as JsonObject;
+        var canonicalText = result?["text"]?.GetValue<string>()?.Trim();
         var utterances = result?["utterances"] as JsonArray;
-        if (utterances is not null)
+        if (!string.IsNullOrEmpty(canonicalText))
         {
-            // result_type = "full" 时服务端每帧都返回完整 utterances 列表，
-            // 必须从空串重建，不能在旧 _definite 上继续 Append（否则已定句会不断重复）。
+            // enable_nonstream=true + result_type="full" 下 utterances 可能同时含流式定句与二遍精修结果，
+            // 直接使用权威整句字段 result.text，避免「明天什么天气明天什么天气」重复拼接。
+            _definite = "";
+            _partial = canonicalText;
+            PartialText?.Invoke(FullText());
+        }
+        else if (utterances is not null)
+        {
             var definite = new StringBuilder();
             var partial = new StringBuilder();
             foreach (var node in utterances)
@@ -353,13 +360,6 @@ public sealed class VolcAsrSession : ISpeechSession
 
             _definite = definite.ToString();
             _partial = partial.ToString();
-            PartialText?.Invoke(FullText());
-        }
-        else if (result?["text"]?.GetValue<string>() is { Length: > 0 } text)
-        {
-            // result_type = "full" 下 result.text 同样是整句结果，直接替换避免与旧 _definite 叠加
-            _definite = "";
-            _partial = text;
             PartialText?.Invoke(FullText());
         }
 
