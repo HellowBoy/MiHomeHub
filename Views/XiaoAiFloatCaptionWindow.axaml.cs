@@ -69,7 +69,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
             StopWaitAnimation();
             StopOutsideClickWatch();
             FlushPendingVolume();
-            Services.Speech.LocalTtsPlayer.Stop();
+            Services.Speech.TtsService.Stop();
         };
     }
 
@@ -88,7 +88,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopDismissTimer();
         StopWaitAnimation();
         StopOutsideClickWatch();
-        Services.Speech.LocalTtsPlayer.Stop();
+        Services.Speech.TtsService.Stop();
         _isSpeaking = false;
         _hasPausedSpeech = false;
         _isHovered = false;
@@ -138,7 +138,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     public void ShowAiWaiting(Window anchor, string userQuery)
     {
         StopDismissTimer();
-        Services.Speech.LocalTtsPlayer.Stop();
+        Services.Speech.TtsService.Stop();
         _isSpeaking = false;
         _hasPausedSpeech = false;
         _actionCallback = null;
@@ -200,7 +200,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         else
         {
             _isSpeaking = false;
-            Services.Speech.LocalTtsPlayer.Stop();
+            Services.Speech.TtsService.Stop();
             ScheduleDismiss(autoDismiss);
         }
         StartOutsideClickWatch();
@@ -209,7 +209,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     public void ShowSpeakerSent(Window anchor, string message, TimeSpan autoDismiss)
     {
         StopWaitAnimation();
-        Services.Speech.LocalTtsPlayer.Stop();
+        Services.Speech.TtsService.Stop();
         _isSpeaking = false;
         _hasPausedSpeech = false;
         _actionCallback = null;
@@ -236,7 +236,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     public void ShowError(Window anchor, string message, TimeSpan autoDismiss)
     {
         StopWaitAnimation();
-        Services.Speech.LocalTtsPlayer.Stop();
+        Services.Speech.TtsService.Stop();
         _isSpeaking = false;
         _hasPausedSpeech = false;
         _actionCallback = null;
@@ -265,7 +265,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopDismissTimer();
         StopWaitAnimation();
         StopOutsideClickWatch();
-        Services.Speech.LocalTtsPlayer.Stop();
+        Services.Speech.TtsService.Stop();
         _isSpeaking = false;
         _hasPausedSpeech = false;
         _isHovered = false;
@@ -472,7 +472,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         _ = System.Threading.Tasks.Task.Run(() =>
         {
             Services.AppSettingsStore.SetAiFloatAutoSpeakVolume(vol);
-            Services.Speech.LocalTtsPlayer.SetVolume(vol);
+            Services.Speech.TtsService.SetVolume(vol);
         });
     }
 
@@ -482,7 +482,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         if (delta == 0) return;
         var nextVol = Math.Clamp(Services.AppSettingsStore.AiFloatAutoSpeakVolume + delta, 0, 100);
         Services.AppSettingsStore.SetAiFloatAutoSpeakVolume(nextVol);
-        Services.Speech.LocalTtsPlayer.SetVolume(nextVol);
+        Services.Speech.TtsService.SetVolume(nextVol);
         UpdateAutoSpeakVisual();
         e.Handled = true;
     }
@@ -492,7 +492,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         StopDismissTimer();
         _isSpeaking = true;
         _hasPausedSpeech = false;
-        Services.Speech.LocalTtsPlayer.Speak(text, () => Dispatcher.UIThread.Post(() =>
+        Services.Speech.TtsService.Speak(text, () => Dispatcher.UIThread.Post(() =>
         {
             _isSpeaking = false;
             _hasPausedSpeech = false;
@@ -554,7 +554,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
             {
                 _hasPausedSpeech = true;
                 _isSpeaking = false;
-                Services.Speech.LocalTtsPlayer.Pause();
+                Services.Speech.TtsService.Pause();
             }
             if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
                 ScheduleDismiss(delay);
@@ -566,7 +566,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
                 StopDismissTimer();
                 _hasPausedSpeech = false;
                 _isSpeaking = true;
-                Services.Speech.LocalTtsPlayer.Resume();
+                Services.Speech.TtsService.Resume();
             }
             else if (!string.IsNullOrWhiteSpace(CaptionText.Text))
             {

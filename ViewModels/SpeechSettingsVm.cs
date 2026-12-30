@@ -36,8 +36,18 @@ public partial class SpeechSettingsVm : ObservableObject
     [ObservableProperty] private string _engineKey = SpeechEngines.DefaultKey;
     [ObservableProperty] private string _micDeviceKey = MicInputHelper.SystemDefaultDevice.ToString();
     [ObservableProperty] private int _autoSpeakVolume = AppSettingsStore.AiFloatAutoSpeakVolume;
+    [ObservableProperty] private string _autoSpeakVoiceKey = AppSettingsStore.AiFloatAutoSpeakVoice;
+
+    public IReadOnlyList<OptionItem> AutoSpeakVoiceOptions { get; private set; } =
+        TtsVoiceCatalog.GetAllVoices().Select(v => new OptionItem { Label = v.Label, Value = v.Key }).ToList();
 
     public string AutoSpeakVolumeText => $"{AutoSpeakVolume}%";
+
+    partial void OnAutoSpeakVoiceKeyChanged(string value)
+    {
+        if (_loading || string.IsNullOrWhiteSpace(value)) return;
+        AppSettingsStore.SetAiFloatAutoSpeakVoice(value);
+    }
 
     partial void OnAutoSpeakVolumeChanged(int value)
     {
@@ -50,11 +60,11 @@ public partial class SpeechSettingsVm : ObservableObject
         OnPropertyChanged(nameof(AutoSpeakVolumeText));
         if (_loading) return;
         AppSettingsStore.SetAiFloatAutoSpeakVolume(clamped);
-        LocalTtsPlayer.SetVolume(clamped);
+        TtsService.SetVolume(clamped);
     }
 
     [RelayCommand]
-    private void PreviewAutoSpeak() => LocalTtsPlayer.Speak("你好，当前播报音量已就绪");
+    private void PreviewAutoSpeak() => TtsService.Speak("你好，当前播报音色和音量已就绪");
     [ObservableProperty] private string _token = "";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _statusIsError;
@@ -166,6 +176,10 @@ public partial class SpeechSettingsVm : ObservableObject
         EngineKey = SpeechEngines.Find(config.Engine).Key;
         var validMic = MicInputHelper.ClampDeviceNumber(config.MicDeviceNumber);
         MicDeviceKey = validMic.ToString();
+        AutoSpeakVoiceOptions = TtsVoiceCatalog.GetAllVoices()
+            .Select(v => new OptionItem { Label = v.Label, Value = v.Key }).ToList();
+        OnPropertyChanged(nameof(AutoSpeakVoiceOptions));
+        AutoSpeakVoiceKey = AppSettingsStore.AiFloatAutoSpeakVoice;
         AutoSpeakVolume = AppSettingsStore.AiFloatAutoSpeakVolume;
         Token = config.Token;
         _loading = false;

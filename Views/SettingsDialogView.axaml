@@ -2217,6 +2217,29 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             </Grid>
                         </StackPanel>
 
+                        <!-- 播报音色：同时保留 Edge 在线神经语音与本机 SAPI / OneCore 离线语音 -->
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}"
+                                        VerticalAlignment="Center">
+                                    <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Panel Width="24" Height="24">
+                                            <Path Stroke="{DynamicResource PurpleBrush}" StrokeThickness="1.7"
+                                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                                  Data="{StaticResource GeoMic}" />
+                                        </Panel>
+                                    </Viewbox>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="播报音色" Margin="12,0" FontSize="13"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" />
+                                <ctl:OptionPicker Grid.Column="3" VerticalAlignment="Center" MaxWidth="250"
+                                                  Options="{Binding Speech.AutoSpeakVoiceOptions}"
+                                                  SelectedValue="{Binding Speech.AutoSpeakVoiceKey, Mode=TwoWay}" />
+                            </Grid>
+                            <TextBlock Text="在线神经语音音质更自然，断网时自动回退本机离线语音；也可选系统离线音色"
+                                       Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+
                         <!-- 播报音量：控制小爱管家悬浮气泡本机 TTS 朗读音量 -->
                         <StackPanel Spacing="4">
                             <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10">

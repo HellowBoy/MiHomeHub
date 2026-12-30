@@ -1,0 +1,293 @@
+// Copyright (C) 2026 Feiyu
+// SPDX-License-Identifier: GPL-3.0-only
+
+using System;
+using System.IO;
+using System.Net.WebSockets;
+using System.Security;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using NAudio.Wave;
+
+namespace MiHomeHub.Services.Speech;
+
+/// <summary>
+/// Edge 免费在线神经语音播放器（复用项目已有 NAudio 播放 MP3，零新增依赖）：
+/// - 支持毫秒级 Pause / Resume / Stop 与实时 Volume（无 SAPI 缓冲尾音）；
+/// - 网络异常或鉴权失败时自动触发 <paramref name="onFallback"/> 回退本机离线 TTS。
+/// </summary>
+public static class EdgeTtsPlayer
+{
+    private const string TrustedClientToken = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+    private const string SecMsGecVersion = "1-130.0.2849.68";
+    private const long WinEpochTicks = 11644473600L * 10_000_000L;
+
+    private static readonly object Gate = new();
+    private static CancellationTokenSource? _cts;
+    private static WaveOutEvent? _waveOut;
+    private static MemoryStream? _mp3Stream;
+    private static Mp3FileReader? _mp3Reader;
+    private static int _generation;
+    private static bool _isPaused;
+    private static float _volume = 1f;
+
+    public static void Speak(
+        string text,
+        string voiceShortName,
+        Action? onCompleted,
+        Action? onFallback)
+    {
+        var clean = LocalTtsPlayer.CleanForSpeech(text);
+        if (clean.Length == 0 || !OperatingSystem.IsWindows())
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
+        int myGen;
+        CancellationTokenSource cts;
+        lock (Gate)
+        {
+            StopLocked();
+            myGen = ++_generation;
+            _volume = Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100) / 100f;
+            _isPaused = false;
+            cts = new CancellationTokenSource();
+            _cts = cts;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var mp3 = await SynthesizeAsync(clean, voiceShortName, cts.Token).ConfigureAwait(false);
+                if (cts.IsCancellationRequested || mp3.Length == 0)
+                {
+                    if (!cts.IsCancellationRequested) onFallback?.Invoke();
+                    return;
+                }
+
+                PlayMp3(mp3, myGen, cts.Token, onCompleted);
+            }
+            catch (OperationCanceledException)
+            {
+                // 主动打断，不回退
+            }
+            catch (Exception ex)
+            {
+                DesktopLog.Write($"[EdgeTTS] 在线合成失败，回退本机离线语音：{ex.Message}");
+                bool stillCurrent;
+                lock (Gate) stillCurrent = myGen == _generation;
+                if (stillCurrent) onFallback?.Invoke();
+            }
+        });
+    }
+
+    public static void Pause()
+    {
+        lock (Gate)
+        {
+            if (_waveOut is null || _isPaused) return;
+            _isPaused = true;
+            try
+            {
+                _waveOut.Volume = 0f;
+                _waveOut.Pause();
+            }
+            catch { }
+        }
+    }
+
+    public static void Resume()
+    {
+        lock (Gate)
+        {
+            if (_waveOut is null || !_isPaused) return;
+            _isPaused = false;
+            try
+            {
+                _waveOut.Volume = _volume;
+                _waveOut.Play();
+            }
+            catch { }
+        }
+    }
+
+    public static void Stop()
+    {
+        lock (Gate)
+        {
+            _generation++;
+            StopLocked();
+        }
+    }
+
+    public static void SetVolume(int volume)
+    {
+        var v = Math.Clamp(volume, 0, 100) / 100f;
+        lock (Gate)
+        {
+            _volume = v;
+            if (_waveOut is not null && !_isPaused)
+            {
+                try { _waveOut.Volume = v; } catch { }
+            }
+        }
+    }
+
+    private static void StopLocked()
+    {
+        _isPaused = false;
+        var cts = _cts;
+        _cts = null;
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch { }
+            try { cts.Dispose(); } catch { }
+        }
+
+        var wo = _waveOut;
+        _waveOut = null;
+        if (wo is not null)
+        {
+            try { wo.Stop(); } catch { }
+            try { wo.Dispose(); } catch { }
+        }
+
+        var reader = _mp3Reader;
+        _mp3Reader = null;
+        if (reader is not null)
+        {
+            try { reader.Dispose(); } catch { }
+        }
+
+        var ms = _mp3Stream;
+        _mp3Stream = null;
+        if (ms is not null)
+        {
+            try { ms.Dispose(); } catch { }
+        }
+    }
+
+    private static void PlayMp3(byte[] mp3Bytes, int myGen, CancellationToken ct, Action? onCompleted)
+    {
+        if (ct.IsCancellationRequested) return;
+        WaveOutEvent? waveOut = null;
+        lock (Gate)
+        {
+            if (myGen != _generation || ct.IsCancellationRequested) return;
+            var ms = new MemoryStream(mp3Bytes, writable: false);
+            var reader = new Mp3FileReader(ms);
+            waveOut = new WaveOutEvent { DesiredLatency = 80 };
+            waveOut.Volume = _isPaused ? 0f : _volume;
+            waveOut.Init(reader);
+
+            _mp3Stream = ms;
+            _mp3Reader = reader;
+            _waveOut = waveOut;
+
+            waveOut.PlaybackStopped += (_, _) =>
+            {
+                bool completedNormally;
+                lock (Gate)
+                {
+                    completedNormally = myGen == _generation && !_isPaused && !ct.IsCancellationRequested;
+                    if (ReferenceEquals(_waveOut, waveOut))
+                        StopLocked();
+                }
+                if (completedNormally) onCompleted?.Invoke();
+            };
+
+            if (!_isPaused)
+                waveOut.Play();
+        }
+    }
+
+    private static async Task<byte[]> SynthesizeAsync(string text, string voiceShortName, CancellationToken ct)
+    {
+        var connId = Guid.NewGuid().ToString("N");
+        var gec = GenerateSecMsGec();
+        var url =
+            $"wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1" +
+            $"?TrustedClientToken={TrustedClientToken}&ConnectionId={connId}" +
+            $"&Sec-MS-GEC={gec}&Sec-MS-GEC-Version={SecMsGecVersion}";
+
+        using var ws = new ClientWebSocket();
+        ws.Options.SetRequestHeader("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold");
+        ws.Options.SetRequestHeader("User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0");
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
+        await ws.ConnectAsync(new Uri(url), timeoutCts.Token).ConfigureAwait(false);
+
+        var timestamp = DateTime.UtcNow.ToString("ddd MMM dd yyyy HH:mm:ss 'GMT+0000 (Coordinated Universal Time)'",
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        var configMsg =
+            $"X-Timestamp:{timestamp}\r\n" +
+            "Content-Type:application/json; charset=utf-8\r\n" +
+            "Path:speech.config\r\n\r\n" +
+            "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{\"sentenceBoundaryEnabled\":\"false\",\"wordBoundaryEnabled\":\"false\"},\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}";
+        await ws.SendAsync(Encoding.UTF8.GetBytes(configMsg), WebSocketMessageType.Text, true, timeoutCts.Token).ConfigureAwait(false);
+
+        var requestId = Guid.NewGuid().ToString("N");
+        var escaped = SecurityElement.Escape(text) ?? text;
+        var ssml =
+            $"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'>" +
+            $"<voice name='{voiceShortName}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>{escaped}</prosody></voice></speak>";
+        var ssmlMsg =
+            $"X-RequestId:{requestId}\r\n" +
+            "Content-Type:application/ssml+xml\r\n" +
+            $"X-Timestamp:{timestamp}Z\r\n" +
+            "Path:ssml\r\n\r\n" +
+            ssml;
+        await ws.SendAsync(Encoding.UTF8.GetBytes(ssmlMsg), WebSocketMessageType.Text, true, timeoutCts.Token).ConfigureAwait(false);
+
+        using var audioOut = new MemoryStream();
+        var buffer = new byte[16 * 1024];
+        while (ws.State == WebSocketState.Open)
+        {
+            using var frame = new MemoryStream();
+            WebSocketReceiveResult result;
+            do
+            {
+                result = await ws.ReceiveAsync(buffer, timeoutCts.Token).ConfigureAwait(false);
+                if (result.MessageType == WebSocketMessageType.Close)
+                    return audioOut.ToArray();
+                frame.Write(buffer, 0, result.Count);
+            } while (!result.EndOfMessage);
+
+            if (result.MessageType == WebSocketMessageType.Binary)
+            {
+                var raw = frame.ToArray();
+                if (raw.Length > 2)
+                {
+                    var headerLen = (raw[0] << 8) | raw[1];
+                    var dataOffset = 2 + headerLen;
+                    if (dataOffset < raw.Length)
+                        audioOut.Write(raw, dataOffset, raw.Length - dataOffset);
+                }
+            }
+            else if (result.MessageType == WebSocketMessageType.Text)
+            {
+                var msg = Encoding.UTF8.GetString(frame.GetBuffer(), 0, (int)frame.Length);
+                if (msg.Contains("Path:turn.end", StringComparison.Ordinal))
+                    break;
+            }
+        }
+
+        return audioOut.ToArray();
+    }
+
+    private static string GenerateSecMsGec()
+    {
+        var ticks = DateTime.UtcNow.ToFileTimeUtc();
+        ticks -= ticks % (300L * 10_000_000L);
+        var strToHash = $"{ticks}{TrustedClientToken}";
+        var hash = SHA256.HashData(Encoding.ASCII.GetBytes(strToHash));
+        return Convert.ToHexString(hash);
+    }
+}

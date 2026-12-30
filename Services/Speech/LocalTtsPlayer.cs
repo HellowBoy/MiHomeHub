@@ -22,7 +22,7 @@ public static partial class LocalTtsPlayer
     private const int PollIntervalMs = 120;
 
     private enum CmdKind { Speak, Pause, Resume, Stop, SetVolume }
-    private readonly record struct TtsCommand(CmdKind Kind, string Text, int Volume, int Generation, Action? OnCompleted);
+    private readonly record struct TtsCommand(CmdKind Kind, string Text, int Volume, int Generation, Action? OnCompleted, string? LocalTokenId);
 
     private static readonly object Gate = new();
     private static readonly Queue<TtsCommand> Queue = new();
@@ -48,7 +48,7 @@ public static partial class LocalTtsPlayer
         lock (Gate)
         {
             if (_worker is null) return;
-            Queue.Enqueue(new TtsCommand(CmdKind.Pause, "", 0, _generation, null));
+            Queue.Enqueue(new TtsCommand(CmdKind.Pause, "", 0, _generation, null, null));
             Monitor.Pulse(Gate);
         }
     }
@@ -60,7 +60,7 @@ public static partial class LocalTtsPlayer
         lock (Gate)
         {
             if (_worker is null) return;
-            Queue.Enqueue(new TtsCommand(CmdKind.Resume, "", 0, _generation, null));
+            Queue.Enqueue(new TtsCommand(CmdKind.Resume, "", 0, _generation, null, null));
             Monitor.Pulse(Gate);
         }
     }
@@ -73,7 +73,7 @@ public static partial class LocalTtsPlayer
         {
             var gen = ++_generation;
             if (_worker is null) return;
-            Queue.Enqueue(new TtsCommand(CmdKind.Stop, "", 0, gen, null));
+            Queue.Enqueue(new TtsCommand(CmdKind.Stop, "", 0, gen, null, null));
             Monitor.Pulse(Gate);
         }
     }
@@ -86,7 +86,7 @@ public static partial class LocalTtsPlayer
         lock (Gate)
         {
             if (_worker is null) return;
-            Queue.Enqueue(new TtsCommand(CmdKind.SetVolume, "", clamped, _generation, null));
+            Queue.Enqueue(new TtsCommand(CmdKind.SetVolume, "", clamped, _generation, null, null));
             Monitor.Pulse(Gate);
         }
     }
@@ -95,7 +95,7 @@ public static partial class LocalTtsPlayer
     /// 异步从头朗读文本；先中断上一段正在播报或暂停的内容。
     /// <paramref name="onCompleted"/> 会在本段自然播完（未被新语音或 Stop 打断）时在后台线程触发。
     /// </summary>
-    public static void Speak(string? text, Action? onCompleted = null)
+    public static void Speak(string? text, Action? onCompleted = null, string? localTokenId = null)
     {
         var clean = CleanForSpeech(text);
         if (clean.Length == 0 || !OperatingSystem.IsWindows())
@@ -108,7 +108,7 @@ public static partial class LocalTtsPlayer
         {
             var gen = ++_generation;
             EnsureWorkerLocked();
-            Queue.Enqueue(new TtsCommand(CmdKind.Speak, clean, Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100), gen, onCompleted));
+            Queue.Enqueue(new TtsCommand(CmdKind.Speak, clean, Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100), gen, onCompleted, localTokenId));
             Monitor.Pulse(Gate);
         }
     }
@@ -132,6 +132,7 @@ public static partial class LocalTtsPlayer
         int activeGen = 0;
         bool isPaused = false;
         int savedVolume = Math.Clamp(AppSettingsStore.AiFloatAutoSpeakVolume, 0, 100);
+        string? appliedTokenId = null;
         Action? activeCompleted = null;
 
         try
@@ -215,6 +216,7 @@ public static partial class LocalTtsPlayer
                                 savedVolume = cmd.Volume;
                                 activeGen = cmd.Generation;
                                 activeCompleted = cmd.OnCompleted;
+                                TryApplyLocalVoice(com, cmd.LocalTokenId, ref appliedTokenId);
                                 com.Volume = cmd.Volume;
                                 com.Speak(cmd.Text, SvsFlagsAsync | SvsfPurgeBeforeSpeak);
                                 break;
@@ -276,6 +278,46 @@ public static partial class LocalTtsPlayer
                         dropped.OnCompleted?.Invoke();
                 }
             }
+        }
+    }
+
+    private static void TryApplyLocalVoice(dynamic com, string? targetTokenId, ref string? appliedTokenId)
+    {
+        var desired = string.IsNullOrWhiteSpace(targetTokenId) ? null : targetTokenId.Trim();
+        if (string.Equals(desired, appliedTokenId, StringComparison.OrdinalIgnoreCase)) return;
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            if (desired is null)
+            {
+                com.Voice = null;
+                appliedTokenId = null;
+                return;
+            }
+            var catType = Type.GetTypeFromProgID("SAPI.SpObjectTokenCategory");
+            if (catType is null) return;
+            var regPath = desired.Contains("Speech_OneCore", StringComparison.OrdinalIgnoreCase)
+                ? @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices"
+                : @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices";
+            dynamic cat = Activator.CreateInstance(catType)!;
+            cat.SetId(regPath, false);
+            dynamic tokens = cat.EnumerateTokens();
+            int count = (int)tokens.Count;
+            for (var i = 0; i < count; i++)
+            {
+                dynamic tok = tokens.Item(i);
+                var id = (string)tok.Id;
+                if (string.Equals(id, desired, StringComparison.OrdinalIgnoreCase))
+                {
+                    com.Voice = tok;
+                    appliedTokenId = desired;
+                    return;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            DesktopLog.Write($"[TTS] 切换离线音色失败：{ex.Message}");
         }
     }
 
