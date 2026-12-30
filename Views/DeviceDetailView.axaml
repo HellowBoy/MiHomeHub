@@ -3574,12 +3574,12 @@
                                        Text="{Binding DrawerDevice.CurtainStateText}" />
                         </StackPanel>
                     </Grid>
-                    <!-- 窗帘动画按用户配置的样式绘制（双开/单开/卷帘/百叶/梦幻帘）；
-                         开窗器是单扇外开窗，只留下面的开度读数和三枚按键 -->
+                    <!-- 窗帘动画按目标开合度平滑显示（避免网络上传延迟/抖动导致画面跳变），
+                         实际回读位置由下方「实际 XX%」独立展示；开窗器是单扇外开窗，只留开度读数和三枚按键 -->
                     <ctl:CurtainVisual Height="150"
                                        IsVisible="{Binding !DrawerDevice.IsWindowOpener}"
                                        CurtainStyle="{Binding DrawerDevice.CurtainStyle}"
-                                       Position="{Binding DrawerDevice.CurtainPosition}" />
+                                       Position="{Binding DrawerDevice.CurtainTarget}" />
                     <!-- 指定开合度：滑杆表达「目标」，左侧「实际」与上方动画表达真实回读，避免轮询同步把滑杆拽走；
                          拖完松手 500ms 提交一次，别在拖动过程中连发请求 -->
                     <StackPanel Spacing="7" IsVisible="{Binding DrawerDevice.CanSetCurtainPosition}">

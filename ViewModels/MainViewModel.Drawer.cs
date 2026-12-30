@@ -6098,6 +6098,13 @@ public partial class MainViewModel : ObservableObject
                 {
                     var wasMoving = _curtainAnimator.IsRunning(state.MotorKey);
                     _curtainAnimator.Pause(state);
+                    // 画布与滑杆都跟随目标值：暂停时把目标冻结在当前动画位置，画面不会继续停在 0% 或 100%
+                    if (wasMoving)
+                    {
+                        var pausedAt = (int)Math.Round(state.CurtainPosition);
+                        if (ch != null) SetCurtainChannelTargetSilently(ch, pausedAt);
+                        else SetCurtainTargetSilently(d, pausedAt);
+                    }
                     // 运动中按暂停：等电机停稳上报真实位置，别让出发前的旧读数把画面拽回去
                     if (wasMoving && canTrack)
                         CurtainSettle.Arm(state, (int)Math.Round(state.CurtainPosition), paused: true,
