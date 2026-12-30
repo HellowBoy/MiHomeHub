@@ -101,7 +101,8 @@ public partial class XiaoAiFloatWindow : Window
     private void OnVmPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is not (nameof(MainViewModel.IsVoiceListening) or nameof(MainViewModel.VoiceText))) return;
-        Dispatcher.UIThread.Post(SyncCaption);
+        if (Dispatcher.UIThread.CheckAccess()) SyncCaption();
+        else Dispatcher.UIThread.Post(SyncCaption);
     }
 
     private void OnFloatingCaptionUpdated(FloatingCaptionEvent ev)

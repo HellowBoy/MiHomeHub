@@ -296,12 +296,56 @@ public class CustomWindow : Window
     protected virtual bool OnMacSurfaceSizing(ref double width, ref double height, ref double x, ref double y,
         SurfaceResizeEdge edge) => false;
 
+    private bool _startupCloaked;
+
+    private static void SetDwmCloak(nint hwnd, bool cloak)
+    {
+        if (!OperatingSystem.IsWindows() || hwnd == nint.Zero) return;
+        try
+        {
+            var value = cloak ? 1 : 0;
+            DesktopNative.DwmSetWindowAttribute(hwnd, DesktopNative.DWMWA_CLOAK, ref value, sizeof(int));
+        }
+        catch { }
+    }
+
+    private void ReleaseStartupCloak()
+    {
+        if (!_startupCloaked) return;
+        _startupCloaked = false;
+        var hwnd = _hwnd != nint.Zero ? _hwnd : (TryGetPlatformHandle()?.Handle ?? nint.Zero);
+        SetDwmCloak(hwnd, false);
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        AttachChrome();
-        AttachGlassHost();
-        AttachShadowHost();
+        if (OperatingSystem.IsWindows())
+        {
+            var hwnd = _hwnd != nint.Zero ? _hwnd : (TryGetPlatformHandle()?.Handle ?? nint.Zero);
+            if (hwnd != nint.Zero)
+            {
+                _startupCloaked = true;
+                SetDwmCloak(hwnd, true);
+            }
+        }
+        try
+        {
+            AttachChrome();
+            AttachGlassHost();
+            AttachShadowHost();
+        }
+        catch
+        {
+            ReleaseStartupCloak();
+            throw;
+        }
+        if (_startupCloaked)
+        {
+            // 等剥边框、挂影子窗、落点校正与首帧布局完成后再解除 DWM 隐身，避免闪烁
+            Dispatcher.UIThread.Post(ReleaseStartupCloak, DispatcherPriority.Loaded);
+            DispatcherTimer.RunOnce(ReleaseStartupCloak, TimeSpan.FromMilliseconds(160));
+        }
         if (UseShadowHost && OperatingSystem.IsWindows() && _shadowWindow is null)
             DispatcherTimer.RunOnce(() =>
             {

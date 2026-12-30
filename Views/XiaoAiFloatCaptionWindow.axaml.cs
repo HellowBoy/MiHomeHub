@@ -62,6 +62,16 @@ public partial class XiaoAiFloatCaptionWindow : Window
 
     public void ShowListening(Window anchor, string? text, CaptionBubbleMode mode)
     {
+        var body = string.IsNullOrWhiteSpace(text) ? "正在聆听…" : text.Trim();
+
+        // 已在同类聆听态且窗口可见：仅刷新文字，避免反复重设样式与异步重算定位
+        if (IsVisible && _mode == mode && ReferenceEquals(_anchor, anchor))
+        {
+            if (!string.Equals(CaptionText.Text, body, StringComparison.Ordinal))
+                CaptionText.Text = body;
+            return;
+        }
+
         StopDismissTimer();
         StopWaitAnimation();
         _isHovered = false;
@@ -77,7 +87,6 @@ public partial class XiaoAiFloatCaptionWindow : Window
         HintText.IsVisible = true;
         BodyScroll.IsVisible = true;
 
-        var body = string.IsNullOrWhiteSpace(text) ? "正在聆听…" : text.Trim();
         CaptionText.Text = body;
         CaptionText.TextAlignment = TextAlignment.Center;
 

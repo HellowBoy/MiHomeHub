@@ -29,8 +29,9 @@ public sealed class VolcAsrSession : ISpeechSession
 {
     private const int SampleRate = 16000;
 
-    /// <summary>200ms 一包，官方推荐的双向流式分包。</summary>
+    /// <summary>200ms 一包，官方推荐的双向流式分包；首包攒满 100ms 即快发，缩短首字延迟。</summary>
     private const int ChunkBytes = SampleRate * 2 / 5;
+    private const int FirstChunkBytes = ChunkBytes / 2;
 
     /// <summary>单次最长说 60 秒，再长就自动收尾。</summary>
     private static readonly TimeSpan MaxDuration = TimeSpan.FromSeconds(60);
@@ -53,6 +54,7 @@ public sealed class VolcAsrSession : ISpeechSession
     private readonly object _carryLock = new();
     private byte[] _carry = new byte[ChunkBytes * 2];
     private int _carryLength;
+    private bool _firstChunkSent;
     private int _sequence = VolcAsrProtocol.FirstAudioSequence - 1;
     private string _definite = "";
     private string _partial = "";
@@ -94,6 +96,7 @@ public sealed class VolcAsrSession : ISpeechSession
         _cts = new CancellationTokenSource();
         _token = _cts.Token;
         _carryLength = 0;
+        _firstChunkSent = false;
         _audio = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
 
         // 麦克风驱动打开（waveInOpen）在 Windows 上可能阻塞 150~400ms，放到后台线程避免按下悬浮按钮时卡顿
@@ -225,14 +228,17 @@ public sealed class VolcAsrSession : ISpeechSession
             Buffer.BlockCopy(buffer, 0, _carry, _carryLength, count);
             _carryLength += count;
 
-            while (_carryLength >= ChunkBytes)
+            while (true)
             {
-                var chunk = new byte[ChunkBytes];
-                Buffer.BlockCopy(_carry, 0, chunk, 0, ChunkBytes);
+                var targetBytes = _firstChunkSent ? ChunkBytes : FirstChunkBytes;
+                if (_carryLength < targetBytes) break;
+                var chunk = new byte[targetBytes];
+                Buffer.BlockCopy(_carry, 0, chunk, 0, targetBytes);
                 _audio?.Writer.TryWrite(chunk);
+                _firstChunkSent = true;
 
-                _carryLength -= ChunkBytes;
-                Buffer.BlockCopy(_carry, ChunkBytes, _carry, 0, _carryLength);
+                _carryLength -= targetBytes;
+                Buffer.BlockCopy(_carry, targetBytes, _carry, 0, _carryLength);
             }
         }
     }

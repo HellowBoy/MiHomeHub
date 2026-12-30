@@ -274,14 +274,15 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
 
     private async Task OfflinePreviewLoopAsync(string modelDir, CancellationToken ct)
     {
-        // 每 800ms 尝试用当前已录音频做一次离线预览解码（超过 8 秒停止预览，避免长句反复重解拖慢松手出字）
+        // 首字快出：第一拍仅等 350ms，出字后再降频到 700ms（超过 8 秒停止预览，避免长句反复重解拖慢松手出字）
         const int maxPreviewSamples = SampleRate * 8;
         var lastCount = 0;
+        var hasPreviewText = false;
         while (!ct.IsCancellationRequested && !_stopping && !_aborted && !_disposed)
         {
             try
             {
-                await Task.Delay(800, ct).ConfigureAwait(false);
+                await Task.Delay(hasPreviewText ? 700 : 350, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -293,8 +294,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             {
                 if (_offlineSamples.Count > maxPreviewSamples)
                     break;
-                // 至少有 0.35s 音频且有新数据才解码
-                if (_offlineSamples.Count < SampleRate * 35 / 100 || _offlineSamples.Count == lastCount)
+                // 至少有 0.3s 音频且有新数据才解码
+                if (_offlineSamples.Count < SampleRate * 30 / 100 || _offlineSamples.Count == lastCount)
                     continue;
                 lastCount = _offlineSamples.Count;
                 snapshot = _offlineSamples.ToArray();
@@ -308,6 +309,7 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
                 if (!ct.IsCancellationRequested && !_stopping && !_aborted && !_disposed
                     && text.Length > 0 && !string.Equals(text, _lastPartial, StringComparison.Ordinal))
                 {
+                    hasPreviewText = true;
                     _lastPartial = text;
                     PartialText?.Invoke(text);
                 }
@@ -386,8 +388,8 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
             _mic = new WaveInEvent
             {
                 WaveFormat = new WaveFormat(SampleRate, 16, 1),
-                BufferMilliseconds = 100,
-                NumberOfBuffers = 3,
+                BufferMilliseconds = 50,
+                NumberOfBuffers = 6,
             };
             _mic.DataAvailable += OnMicData;
             _mic.StartRecording();
