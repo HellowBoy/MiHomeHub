@@ -12,6 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 using MiHomeHub.Models;
 using MiHomeHub.Services;
 using MiHomeHub.Services.Speech;
+using NAudio.Wave;
 
 namespace MiHomeHub.ViewModels;
 
@@ -61,7 +62,16 @@ public partial class SpeechSettingsVm : ObservableObject
     [ObservableProperty] private bool _isDownloadingModel;
     [ObservableProperty] private double _modelDownloadPercent;
     [ObservableProperty] private string _modelStatusText = "";
+    [ObservableProperty] private bool _isMicTesting;
+    [ObservableProperty] private double _micTestLevel;
+    [ObservableProperty] private string _micTestStatus = "点击右侧「测试」说话，确认所选麦克风有正常电平";
+    private WaveInEvent? _micTestWave;
+    private double _micTestPeakRms;
     private CancellationTokenSource? _downloadCts;
+
+    public string MicTestButtonText => IsMicTesting ? "停止" : "测试";
+
+    partial void OnIsMicTestingChanged(bool value) => OnPropertyChanged(nameof(MicTestButtonText));
 
     public bool IsLocalEngine => LocalAsrModelManager.IsLocalEngine(EngineKey);
     public bool IsCloudEngine => !IsLocalEngine;
@@ -145,6 +155,7 @@ public partial class SpeechSettingsVm : ObservableObject
     /// <summary>打开设置页时重读磁盘，别让两个实例各写各的。</summary>
     public void Reload()
     {
+        StopMicTest();
         MicDeviceOptions = MicInputHelper.ListInputDevices()
             .Select(d => new OptionItem { Label = d.Name, Value = d.DeviceNumber.ToString() })
             .ToList();
@@ -182,7 +193,102 @@ public partial class SpeechSettingsVm : ObservableObject
         Persist();
     }
 
-    partial void OnMicDeviceKeyChanged(string value) => Persist();
+    partial void OnMicDeviceKeyChanged(string value)
+    {
+        StopMicTest();
+        Persist();
+    }
+
+    [RelayCommand]
+    private void ToggleMicTest()
+    {
+        if (IsMicTesting)
+        {
+            StopMicTest();
+            return;
+        }
+        if (!OperatingSystem.IsWindows())
+        {
+            MicTestStatus = "当前平台暂不支持麦克风测试";
+            return;
+        }
+
+        try
+        {
+            var dev = MicInputHelper.ClampDeviceNumber(
+                int.TryParse(MicDeviceKey, out var idx) ? idx : MicInputHelper.SystemDefaultDevice);
+            _micTestPeakRms = 0;
+            MicTestLevel = 0;
+            var wave = new WaveInEvent
+            {
+                DeviceNumber = dev,
+                WaveFormat = new WaveFormat(16000, 16, 1),
+                BufferMilliseconds = 50,
+                NumberOfBuffers = 4,
+            };
+            wave.DataAvailable += OnMicTestData;
+            wave.StartRecording();
+            _micTestWave = wave;
+            IsMicTesting = true;
+            MicTestStatus = $"正在监听：{MicInputHelper.DescribeDevice(dev)}，请说话…";
+        }
+        catch (Exception ex)
+        {
+            StopMicTest();
+            MicTestStatus = $"无法打开麦克风：{ex.Message}";
+        }
+    }
+
+    private void OnMicTestData(object? sender, WaveInEventArgs e)
+    {
+        var count = e.BytesRecorded / 2;
+        if (count <= 0) return;
+        double sum = 0;
+        for (var i = 0; i < count; i++)
+        {
+            var s = (short)((e.Buffer[i * 2] & 0xFF) | (e.Buffer[i * 2 + 1] << 8));
+            var n = s / 32768.0;
+            sum += n * n;
+        }
+        var rawRms = Math.Sqrt(sum / count);
+        if (rawRms > _micTestPeakRms) _micTestPeakRms = rawRms;
+        var pct = Math.Clamp(rawRms * 380.0, 0, 100);
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsMicTesting) return;
+            MicTestLevel = pct;
+            MicTestStatus = _micTestPeakRms switch
+            {
+                < 0.005 => "未检测到明显声音，请确认是否选错麦克风或已静音",
+                < 0.025 => "收音偏小，建议靠近麦克风或调高系统输入音量",
+                _ => "收音正常",
+            };
+        });
+    }
+
+    private void StopMicTest()
+    {
+        var wave = _micTestWave;
+        _micTestWave = null;
+        if (wave is not null)
+        {
+            wave.DataAvailable -= OnMicTestData;
+            try { wave.StopRecording(); } catch { }
+            try { wave.Dispose(); } catch { }
+        }
+        IsMicTesting = false;
+        MicTestLevel = 0;
+        if (wave is not null)
+        {
+            MicTestStatus = _micTestPeakRms switch
+            {
+                < 0.005 => "上次测试几乎无声音，请检查麦克风选择",
+                < 0.025 => "上次测试收音偏小",
+                _ => "上次测试收音正常",
+            };
+        }
+    }
 
     partial void OnIsDownloadingModelChanged(bool value)
     {

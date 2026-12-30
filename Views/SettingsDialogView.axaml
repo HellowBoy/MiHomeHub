@@ -2203,6 +2203,18 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             </Grid>
                             <TextBlock Text="多麦克风或有虚拟声卡时，请手动指定实际说话的输入设备；切换后下次说话生效"
                                        Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="46,6,0,0">
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
+                                    <ProgressBar Height="8" Minimum="0" Maximum="100"
+                                                 Value="{Binding Speech.MicTestLevel}" />
+                                    <TextBlock Text="{Binding Speech.MicTestStatus}"
+                                               Classes="Hint Sub" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="BtnGhost" Height="28" Padding="14,0" FontSize="12"
+                                        VerticalAlignment="Top"
+                                        Content="{Binding Speech.MicTestButtonText}"
+                                        Command="{Binding Speech.ToggleMicTestCommand}" />
+                            </Grid>
                         </StackPanel>
 
                         <!-- 播报音量：控制小爱管家悬浮气泡本机 TTS 朗读音量 -->
