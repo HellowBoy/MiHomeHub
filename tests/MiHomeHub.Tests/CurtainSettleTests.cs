@@ -123,6 +123,18 @@ public class CurtainSettleTests
     }
 
     [Fact]
+    public void ExternalReading_UpdatesPositionWithoutMovingTargetSlider()
+    {
+        var d = Curtain(100);
+        d.CurtainTarget = 100;
+
+        // 外部同步且无本机指令等待：实际位置与画面更新到 49，目标滑杆保持不动
+        Assert.True(CurtainSettle.Apply(d, 49, 2000, syncTarget: false));
+        Assert.Equal(49, d.CurtainPosition, 3);
+        Assert.Equal(100, d.CurtainTarget, 3);
+    }
+
+    [Fact]
     public void Expire_StopsHoldingWhenNoReadingArrives()
     {
         var d = Curtain(100);

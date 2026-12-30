@@ -3580,16 +3580,22 @@
                                        IsVisible="{Binding !DrawerDevice.IsWindowOpener}"
                                        CurtainStyle="{Binding DrawerDevice.CurtainStyle}"
                                        Position="{Binding DrawerDevice.CurtainPosition}" />
-                    <!-- 指定开合度：只有规格里带可写 target-position 的型号才出现；
+                    <!-- 指定开合度：滑杆表达「目标」，左侧「实际」与上方动画表达真实回读，避免轮询同步把滑杆拽走；
                          拖完松手 500ms 提交一次，别在拖动过程中连发请求 -->
                     <StackPanel Spacing="7" IsVisible="{Binding DrawerDevice.CanSetCurtainPosition}">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding DrawerDevice.CurtainPositionLabel}" FontSize="12.5"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Text2Brush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding DrawerDevice.CurtainPositionLabel}" FontSize="12.5"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                                <TextBlock FontSize="11.5" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text3Brush}"
+                                           Text="{Binding DrawerDevice.CurtainPosition, StringFormat='实际 {0:0}%'}" />
+                            </StackPanel>
                             <TextBlock Grid.Column="1" FontSize="12.5" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
                                        Foreground="{DynamicResource Accent2Brush}"
-                                       Text="{Binding DrawerDevice.CurtainTarget, StringFormat='{}{0:0}%'}" />
+                                       Text="{Binding DrawerDevice.CurtainTarget, StringFormat='目标 {0:0}%'}" />
                         </Grid>
                         <Slider Classes="PillSlider" Minimum="0" Maximum="100" TickFrequency="1"
                                 Value="{Binding DrawerDevice.CurtainTarget, Mode=TwoWay}" />
