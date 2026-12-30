@@ -155,32 +155,42 @@
                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
                     <Button Classes="BtnGhost" Height="32" Padding="13,0" FontSize="12"
                             Content="跳过"
+                            ToolTip.Tip="跳过引导教程（Esc）"
                             Command="{Binding SkipOnboardingCommand}" />
 
-                    <ItemsControl x:Name="StepDots" Grid.Column="1"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"
-                                  ItemsSource="{Binding OnboardingSteps}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" Spacing="5" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:OnboardingStepItem">
-                                <Border Width="6" Height="6" CornerRadius="3"
-                                        Background="{DynamicResource Text3Brush}"
-                                        Opacity="0.35" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="3">
+                        <ItemsControl x:Name="StepDots"
+                                      HorizontalAlignment="Center"
+                                      ItemsSource="{Binding OnboardingSteps}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="5" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OnboardingStepItem">
+                                    <Border Width="6" Height="6" CornerRadius="3"
+                                            Background="{DynamicResource Text3Brush}"
+                                            Opacity="0.35" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="← / → 切换 · Esc 跳过"
+                                   FontSize="10"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource Text3Brush}"
+                                   Opacity="0.72" />
+                    </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                         <Button Classes="BtnGhost" Height="32" Padding="13,0" FontSize="12"
                                 Content="上一步"
+                                ToolTip.Tip="上一步（←）"
                                 IsVisible="{Binding CanOnboardingPrev}"
                                 Command="{Binding PrevOnboardingStepCommand}" />
                         <Button Classes="BtnPrimary" Height="32" Padding="16,0" FontSize="12"
                                 Content="{Binding OnboardingPrimaryText}"
+                                ToolTip.Tip="下一步（→ 或 Enter）"
                                 Command="{Binding NextOnboardingStepCommand}" />
                     </StackPanel>
                 </Grid>

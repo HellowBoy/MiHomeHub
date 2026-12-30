@@ -51,7 +51,7 @@
             <Setter Property="Fill" Value="{DynamicResource GreenBrush}" />
         </Style>
         <Style Selector="Ellipse.StatusDot.cancel">
-            <Setter Property="Fill" Value="#FF94A3B8" />
+            <Setter Property="Fill" Value="{DynamicResource Text3Brush}" />
         </Style>
         <Style Selector="Ellipse.StatusDot.error">
             <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
@@ -73,16 +73,16 @@
         </Style>
         <Style Selector="Button.CapAction">
             <Setter Property="Padding" Value="8,3" />
-            <Setter Property="Background" Value="#268B7AFF" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource XiaoAiCapsuleAccentBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Foreground" Value="{DynamicResource XiaoAiCapsuleTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent2Brush}" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.CapAction:pointerover">
-            <Setter Property="Background" Value="#448B7AFF" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
         </Style>
     </Window.Styles>
 
@@ -110,7 +110,7 @@
                            FontSize="11.5"
                            LineHeight="16"
                            TextWrapping="Wrap"
-                           Foreground="#B0CBD5E1"
+                           Foreground="{DynamicResource Text2Brush}"
                            MaxLines="2"
                            TextTrimming="CharacterEllipsis"
                            IsVisible="False" />
@@ -134,7 +134,7 @@
                     <Ellipse x:Name="Dot2" Width="6" Height="6" Fill="{DynamicResource XiaoAiCapsuleAccentBrush}" Opacity="0.35" />
                     <Ellipse x:Name="Dot3" Width="6" Height="6" Fill="{DynamicResource XiaoAiCapsuleAccentBrush}" Opacity="0.35" />
                     <TextBlock Text="正在思考…" FontSize="11.5" Margin="3,0,0,0"
-                               Foreground="#CCBFB8FF" VerticalAlignment="Center" />
+                               Foreground="{DynamicResource Accent2Brush}" VerticalAlignment="Center" />
                 </StackPanel>
 
                 <!-- 可选动作按钮（如需要打开管家确认卡时） -->
