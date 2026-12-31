@@ -107,8 +107,8 @@ public static class AppSettingsStore
     /// <summary>鼠标移入折叠的桌面分区时自动展开；移出后自动收起。</summary>
     public static bool HoverExpandEnabled { get; private set; } = true;
 
-    /// <summary>是否在桌面显示「小爱同学」悬浮按钮（长按说话发送语音指令）。</summary>
-    public static bool ShowFloatingXiaoAi { get; private set; } = true;
+    /// <summary>是否在桌面显示「小爱同学」悬浮按钮（长按说话发送语音指令，默认关闭）。</summary>
+    public static bool ShowFloatingXiaoAi { get; private set; } = false;
 
     /// <summary>本地 HTTP MCP 服务开关（默认关闭，仅监听 127.0.0.1）。</summary>
     public static bool McpEnabled { get; private set; }
@@ -933,7 +933,7 @@ public static class AppSettingsStore
             if (root.TryGetProperty("hoverExpand", out var he))
                 HoverExpandEnabled = he.ValueKind != JsonValueKind.False;
             if (root.TryGetProperty("showFloatingXiaoAi", out var sfx))
-                ShowFloatingXiaoAi = sfx.ValueKind != JsonValueKind.False;
+                ShowFloatingXiaoAi = sfx.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("mcpEnabled", out var mcpe))
                 McpEnabled = mcpe.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("mcpPort", out var mcpp) && mcpp.ValueKind == JsonValueKind.Number && mcpp.TryGetInt32(out var mcpPortVal))
