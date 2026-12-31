@@ -1650,18 +1650,24 @@ public partial class MainWindow : SurfaceWindow
     public void ShowZoomedTrendCard(ContentControl source, bool isSmall)
     {
         if (source.ContentTemplate == null || source.Content == null) return;
-        // 复用原卡片模板与实时数据上下文；按当前画布尺寸自适应放大倍率，保证居中不裁切
-        var baseW = isSmall ? 220.0 : Math.Max(320.0, Math.Min(460.0, source.Bounds.Width > 80 ? source.Bounds.Width : 380.0));
-        var baseH = isSmall ? 120.0 : Math.Max(180.0, source.Bounds.Height > 80 ? source.Bounds.Height : 230.0);
+        // 复用原卡片模板与实时数据上下文；小卡用自然高度与适中宽高比居中放大，避免拉伸和双重阴影边框
+        var srcW = source.Bounds.Width;
+        var srcH = source.Bounds.Height;
+        var baseW = isSmall
+            ? Math.Clamp(Math.Max(srcW, 240.0), 240.0, 290.0)
+            : Math.Max(320.0, Math.Min(460.0, srcW > 80 ? srcW : 380.0));
+        var baseH = isSmall
+            ? Math.Max(92.0, srcH > 40 ? srcH : 96.0)
+            : Math.Max(180.0, srcH > 80 ? srcH : 230.0);
         var availW = Math.Max(420.0, UiScaleCanvas.Bounds.Width - 96.0);
         var availH = Math.Max(300.0, UiScaleCanvas.Bounds.Height - 130.0);
-        var targetScale = isSmall ? 2.0 : 1.65;
+        var targetScale = isSmall ? 1.65 : 1.55;
         var fitScale = Math.Min(availW / baseW, availH / baseH);
-        var scale = Math.Clamp(Math.Min(targetScale, fitScale), 1.0, 2.2);
+        var scale = Math.Clamp(Math.Min(targetScale, fitScale), 1.0, 1.85);
 
         TrendCardZoomContent.Width = baseW;
-        TrendCardZoomContent.Height = double.IsFinite(source.Bounds.Height) && source.Bounds.Height > 60
-            ? source.Bounds.Height
+        TrendCardZoomContent.Height = (!isSmall && double.IsFinite(srcH) && srcH > 60)
+            ? srcH
             : double.NaN;
         TrendCardZoomContent.ContentTemplate = source.ContentTemplate;
         TrendCardZoomContent.Content = source.Content;

@@ -863,8 +863,7 @@
                     <LayoutTransformControl x:Name="TrendCardZoomScale"
                                             HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Border x:Name="TrendCardZoomHost"
-                                CornerRadius="16"
-                                BoxShadow="0 20 60 0 #70000000"
+                                Background="Transparent"
                                 Cursor="Hand"
                                 PointerPressed="OnTrendCardZoomCardPressed">
                             <ContentControl x:Name="TrendCardZoomContent"
