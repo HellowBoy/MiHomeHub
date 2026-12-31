@@ -462,6 +462,14 @@ public sealed class HomeTimerRunner : IDisposable
                         continue;
                     }
 
+                    // 延时期间用户可能已退出登录或切换账号，执行前再次核对
+                    if (!_canExecute())
+                    {
+                        _log($"定时「{timer.DisplayName}」：账号已退出，中止后续动作");
+                        cancelled = true;
+                        break;
+                    }
+
                     try
                     {
                         await _execute(action);

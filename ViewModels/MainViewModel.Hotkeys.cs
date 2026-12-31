@@ -753,9 +753,10 @@ public partial class MainViewModel : ObservableObject
         ReportHotkeyRegistrationError();
     }
 
-    /// <summary>同组合键只允许一条；编辑时排除自己。</summary>
+    /// <summary>同组合键只允许一条；编辑时排除自己，且跳过当前不可见的隐藏快捷键。</summary>
     private HotkeyBinding? FindConflict(HotkeyCombo combo, string? exceptId = null) =>
-        _hotkeyBindings.FirstOrDefault(b => b.Id != exceptId
+        _hotkeyBindings.FirstOrDefault(b => IsHotkeyBindingVisible(b)
+                                            && b.Id != exceptId
                                             && b.VirtualKey == combo.VirtualKey
                                             && (HotkeyModifier)b.Modifiers == combo.Modifiers);
 

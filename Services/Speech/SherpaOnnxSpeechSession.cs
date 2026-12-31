@@ -105,7 +105,9 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
                 _audio = Channel.CreateUnbounded<float[]>(new UnboundedChannelOptions { SingleReader = true });
                 // 先开麦预缓冲，再加载 ONNX 模型：首次冷启动也不丢开头几个字
                 await Task.Run(StartMicrophone).ConfigureAwait(false);
+                if (_aborted || _disposed) { Release(); return; }
                 var recognizer = await Task.Run(() => EnsureOnlineRecognizer(modelDir)).ConfigureAwait(false);
+                if (_aborted || _disposed) { Release(); return; }
                 _onlineStream = recognizer.CreateStream();
                 _worker = Task.Run(() => StreamingDecodeLoopAsync(recognizer, _onlineStream));
             }
@@ -114,7 +116,9 @@ public sealed class SherpaOnnxSpeechSession : ISpeechSession
                 lock (_offlineLock) _offlineSamples.Clear();
                 // 先开麦预缓冲，再加载 ONNX 模型：首次冷启动也不丢开头几个字
                 await Task.Run(StartMicrophone).ConfigureAwait(false);
+                if (_aborted || _disposed) { Release(); return; }
                 await Task.Run(() => EnsureOfflineRecognizer(modelDir)).ConfigureAwait(false);
+                if (_aborted || _disposed) { Release(); return; }
                 _offlinePreviewCts = new CancellationTokenSource();
                 _offlinePreviewTask = Task.Run(() => OfflinePreviewLoopAsync(modelDir, _offlinePreviewCts.Token));
             }

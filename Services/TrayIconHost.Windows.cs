@@ -93,8 +93,11 @@ internal sealed class WindowsTrayIconBackend : ITrayIconBackend
         AddIcon();
     }
 
+    private bool _disposed;
+
     private void AddIcon()
     {
+        if (_disposed) return;
         var data = CreateData();
         Shell_NotifyIcon(NIM_ADD, ref data);
     }
@@ -239,6 +242,7 @@ internal sealed class WindowsTrayIconBackend : ITrayIconBackend
     {
         if (msg == WM_TRAYICON)
         {
+            if (_disposed) return IntPtr.Zero;
             var mouse = (uint)(lParam.ToInt64() & 0xFFFF);
             handled = true;
             // 这条消息在队列里等了多久 = 用户点下去到界面线程真的来处理之间隔了多久。
@@ -246,11 +250,11 @@ internal sealed class WindowsTrayIconBackend : ITrayIconBackend
             var queued = unchecked((int)Environment.TickCount64 - GetMessageTime());
             if (queued < 0) queued = 0;   // 两个计数器都是开机毫秒数，按 32 位相减防 49 天后翻负
             // 在 WndProc 里直接弹窗会重入消息循环，推迟到本轮消息处理完
-            if (mouse == WM_MOUSEMOVE) Dispatcher.UIThread.Post(() => Run("tray-hover", queued, Hovered));
-            else if (mouse == WM_LBUTTONUP) Dispatcher.UIThread.Post(() => HandleLeftUp(queued));
-            else if (mouse == WM_LBUTTONDBLCLK) Dispatcher.UIThread.Post(() => HandleLeftDoubleClick(queued));
-            else if (mouse == WM_RBUTTONUP) Dispatcher.UIThread.Post(() => Run("tray-right", queued, RightClicked));
-            else if (mouse == WM_BALLOONUSERCLICK) Dispatcher.UIThread.Post(() => Run("tray-balloon", queued, BalloonClicked));
+            if (mouse == WM_MOUSEMOVE) Dispatcher.UIThread.Post(() => { if (!_disposed) Run("tray-hover", queued, Hovered); });
+            else if (mouse == WM_LBUTTONUP) Dispatcher.UIThread.Post(() => { if (!_disposed) HandleLeftUp(queued); });
+            else if (mouse == WM_LBUTTONDBLCLK) Dispatcher.UIThread.Post(() => { if (!_disposed) HandleLeftDoubleClick(queued); });
+            else if (mouse == WM_RBUTTONUP) Dispatcher.UIThread.Post(() => { if (!_disposed) Run("tray-right", queued, RightClicked); });
+            else if (mouse == WM_BALLOONUSERCLICK) Dispatcher.UIThread.Post(() => { if (!_disposed) Run("tray-balloon", queued, BalloonClicked); });
             return IntPtr.Zero;
         }
 
@@ -258,7 +262,7 @@ internal sealed class WindowsTrayIconBackend : ITrayIconBackend
         // 不能在 WndProc 里直接 Shell_NotifyIcon：这条广播是 Explorer 同步发出来的，
         // 而 Shell_NotifyIcon 又要回头等 Explorer 处理，两边互等就是整条任务栏一起卡住。
         // 先让这条广播返回，再在 UI 线程上补图标。
-        if (msg == _taskbarCreated) Dispatcher.UIThread.Post(AddIcon);
+        if (_taskbarCreated != 0 && msg == _taskbarCreated && !_disposed) Dispatcher.UIThread.Post(AddIcon);
         return IntPtr.Zero;
     }
 
@@ -331,6 +335,8 @@ internal sealed class WindowsTrayIconBackend : ITrayIconBackend
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _singleClickTimer.Stop();
         var data = CreateData();
         Shell_NotifyIcon(NIM_DELETE, ref data);

@@ -391,12 +391,24 @@ public sealed class VolcAsrSession : ISpeechSession
 
     private async Task SendAsync(byte[] payload)
     {
-        if (_ws.State != WebSocketState.Open) return;
-        await _sendLock.WaitAsync().ConfigureAwait(false);
+        if (_disposed || _ws.State != WebSocketState.Open) return;
+        var token = _token;
+        var acquired = false;
         try
         {
-            await _ws.SendAsync(new ArraySegment<byte>(payload), WebSocketMessageType.Binary, true, _token)
+            await _sendLock.WaitAsync(token).ConfigureAwait(false);
+            acquired = true;
+            if (_disposed || _ws.State != WebSocketState.Open) return;
+            await _ws.SendAsync(new ArraySegment<byte>(payload), WebSocketMessageType.Binary, true, token)
                 .ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // 会话正在收尾释放，直接退出
+        }
+        catch (OperationCanceledException)
+        {
+            // 会话已取消，直接退出
         }
         catch (Exception)
         {
@@ -404,7 +416,11 @@ public sealed class VolcAsrSession : ISpeechSession
         }
         finally
         {
-            _sendLock.Release();
+            if (acquired)
+            {
+                try { _sendLock.Release(); }
+                catch (ObjectDisposedException) { }
+            }
         }
     }
 
