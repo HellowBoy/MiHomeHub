@@ -3751,12 +3751,13 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
         InputError.IsVisible = false;
         InputDialog.IsOpen = true;
 
-        // 等弹窗真正上屏再抢焦点，否则焦点会被打开它的那次点击吃回去
+        // 等弹窗完成布局上屏再抢焦点，避免首次打开或点击吞焦点导致无法直接输入
         Dispatcher.UIThread.Post(() =>
         {
+            if (!InputDialog.IsOpen) return;
             InputBox.Focus();
             InputBox.SelectAll();
-        }, DispatcherPriority.Input);
+        }, DispatcherPriority.Loaded);
 
         return _inputTcs.Task;
     }
@@ -4281,7 +4282,24 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
         var oldPath = _filePath;
         var newPath = FloorPlanDocument.PlanPath(newName);
         var planName = System.IO.Path.GetFileNameWithoutExtension(newPath);
-        if (string.Equals(newPath, oldPath, StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(newPath, oldPath, StringComparison.OrdinalIgnoreCase))
+        {
+            // 仅改大小写或同名：仍同步 JSON 内的 Name 并落盘，避免改名看似无效
+            try
+            {
+                _doc.Name = string.IsNullOrWhiteSpace(newName) ? planName : newName.Trim();
+                _doc.Save(oldPath);
+                _lastSavedJson = _doc.ToJson();
+                RefreshPlans();
+                PushToPreview();
+            }
+            catch (Exception ex)
+            {
+                UpdateStatus($"重命名方案失败：{ex.Message}");
+                return false;
+            }
+            return true;
+        }
         if (File.Exists(newPath))
         {
             UpdateStatus($"已有同名方案「{planName}」，换个名字再试");
@@ -4291,7 +4309,7 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
         try
         {
             CancelAutoSave();          // 先停掉防抖，别让还在排队的那次自动保存写回旧路径
-            File.Move(oldPath, newPath);
+            if (File.Exists(oldPath)) File.Move(oldPath, newPath);
             _filePath = newPath;
             _autoSavePath = newPath;
             _doc.Name = planName;      // 文件名会滤掉非法字符，标题跟着用同一份名字
@@ -5726,7 +5744,7 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
 
     // ================= 户型设置 =================
 
-    /// <summary>点标题栏上的铅笔图标：直接弹出改名输入框。</summary>
+    /// <summary>点击顶部户型名胶囊或铅笔图标：弹出改名输入框。</summary>
     private async void OnRenameDocPressed(object? s, PointerPressedEventArgs e)
     {
         e.Handled = true;
@@ -5736,7 +5754,7 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
         if (input is null) return;
         var name = input.Trim();
         if (name.Length == 0 || name == oldName) return;
-        PushHistory();
+        var snap = _doc.ToJson();
         _doc.Name = name;
         if (!RenamePlanFileTo(name))
         {
@@ -5744,6 +5762,7 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
             UpdateGuide();
             return;
         }
+        PushHistory(snap);
         MarkPropsDirty();
         UpdateGuide();
         UpdateStatus($"已重命名为「{_doc.Name}」");
