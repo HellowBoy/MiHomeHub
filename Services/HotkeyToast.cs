@@ -152,6 +152,7 @@ public static class HotkeyToast
                     !e.Closing
                     && e.Kind == kind
                     && e.PinBottomRight == pinBottomRight
+                    && e.Persistent == (seconds == 0)
                     && string.Equals(e.Head, head, StringComparison.Ordinal)
                     && string.Equals(e.Body, body, StringComparison.Ordinal)
                     && nowMs - e.ShownAtMs < 1500);
@@ -346,6 +347,7 @@ public static class HotkeyToast
         }
 
         Stack.Remove(entry);
+        entry.Cts.Dispose();
         RefreshStackChrome();
         Layout(animate: true);
     }

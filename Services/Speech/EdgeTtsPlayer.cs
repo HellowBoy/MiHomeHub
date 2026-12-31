@@ -45,6 +45,7 @@ public static class EdgeTtsPlayer
 
         int myGen;
         CancellationTokenSource cts;
+        CancellationToken ct;
         lock (Gate)
         {
             StopLocked();
@@ -53,20 +54,21 @@ public static class EdgeTtsPlayer
             _isPaused = false;
             cts = new CancellationTokenSource();
             _cts = cts;
+            ct = cts.Token;
         }
 
         _ = Task.Run(async () =>
         {
             try
             {
-                var mp3 = await SynthesizeAsync(clean, voiceShortName, cts.Token).ConfigureAwait(false);
-                if (cts.IsCancellationRequested || mp3.Length == 0)
+                var mp3 = await SynthesizeAsync(clean, voiceShortName, ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested || mp3.Length == 0)
                 {
-                    if (!cts.IsCancellationRequested) onFallback?.Invoke();
+                    if (!ct.IsCancellationRequested) onFallback?.Invoke();
                     return;
                 }
 
-                PlayMp3(mp3, myGen, cts.Token, onCompleted);
+                PlayMp3(mp3, myGen, ct, onCompleted);
             }
             catch (OperationCanceledException)
             {

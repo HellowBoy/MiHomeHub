@@ -449,7 +449,8 @@ function hideWindowBehindCurtain(wallsGroup: THREE.Group, window: WindowSpec): v
         | { a: number; b: number; sill: number; top: number; body?: THREE.Material }
         | undefined;
       if (!mark) continue;
-      if (mark.a < window.b - 1e-4 && mark.b > window.a + 1e-4) child.visible = false;
+      if (mark.a >= window.b - 1e-4 || mark.b <= window.a + 1e-4) continue;
+      child.visible = false;
       if (child.userData.curtainFill || !mark.body) continue;
       const height = mark.top - mark.sill;
       if (height < 0.02) continue;

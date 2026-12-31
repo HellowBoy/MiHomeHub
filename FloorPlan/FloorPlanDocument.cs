@@ -631,6 +631,7 @@ public sealed class FloorPlanDocument
             doc.Furniture.Add(new FurnitureDto
             {
                 Id = f.Id ?? "",
+                GroupId = f.GroupId,
                 Kind = f.Kind.ToString(),
                 X = f.X, Y = f.Y, W = f.W, D = f.D, H = f.H, Z = f.Z,
                 Color = f.Color is null ? null : ColorToHex(f.Color.Value),
@@ -1216,6 +1217,7 @@ public sealed class FloorPlanDocument
                 placed.WithSeats)
             {
                 Id = placed.Id ?? "",
+                GroupId = placed.GroupId,
                 Angle = f.Angle,
                 SinkAt = f.SinkAt,
                 StoveAt = f.StoveAt,
@@ -1249,7 +1251,7 @@ public sealed class FloorPlanDocument
                             IsOpen = d.IsOn,
                             OpenPercent = d.IsOn ? 100 : 0
                         };
-                        foreach (var motor in layer.Motors)
+                        foreach (var motor in layer.Motors ?? new List<CurtainMotorDto>())
                         {
                             if (string.IsNullOrWhiteSpace(motor.Did)) continue;
                             spec.Motors.Add(new CurtainMotorRef(motor.Did, motor.Siid));
@@ -1628,7 +1630,7 @@ public sealed class FloorPlanDocument
                 {
                     var target = layers.FirstOrDefault(l => string.Equals(l.Role, layer.Role, StringComparison.Ordinal));
                     if (target is null) { target = new CurtainLayerDto { Role = layer.Role }; layers.Add(target); }
-                    foreach (var m in layer.Motors)
+                    foreach (var m in layer.Motors ?? new List<CurtainMotorDto>())
                         if (!target.Motors.Any(x => string.Equals(x.Did, m.Did, StringComparison.Ordinal) && x.Siid == m.Siid))
                             target.Motors.Add(new CurtainMotorDto { Did = m.Did, Siid = m.Siid });
                 }

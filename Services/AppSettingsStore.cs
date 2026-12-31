@@ -2908,8 +2908,21 @@ public static class AppSettingsStore
             curtainTravel = _curtainTravel,
             curtainStyles = _curtainStyles
         });
-        // 写盘出 UI 线程；进程被强杀时可能丢最后一次偏好，可接受
-        _ = Task.Run(() => JsonFile.TryWriteAllText(FilePath, payload));
+        // 写盘出 UI 线程，并用单调版本号 + 锁保证旧快照不会覆盖新快照
+        var version = System.Threading.Interlocked.Increment(ref _saveVersion);
+        _ = Task.Run(() =>
+        {
+            lock (SaveLock)
+            {
+                if (version < _writtenVersion) return;
+                JsonFile.TryWriteAllText(FilePath, payload);
+                _writtenVersion = version;
+            }
+        });
     }
+
+    private static readonly object SaveLock = new();
+    private static long _saveVersion;
+    private static long _writtenVersion;
 }
 

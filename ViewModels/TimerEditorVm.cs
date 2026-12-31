@@ -383,6 +383,7 @@ public sealed partial class TimerEditorVm : ObservableObject
             var key = $"{restore.Siid}.{restore.Piid}";
             picked = TriggerCapabilityOptions.FirstOrDefault(o => string.Equals(o.Value?.ToString(), key, StringComparison.Ordinal));
         }
+        var matched = picked != null;
         picked ??= TriggerCapabilityOptions.FirstOrDefault();
 
         _filling = true;
@@ -398,7 +399,7 @@ public sealed partial class TimerEditorVm : ObservableObject
             TriggerNumValue = restore.NumValue;
             TriggerTextValue = restore.TextValue;
             _filling = false;
-            TriggerHint = picked == null ? "原来的属性已经不可读，重新选一个" : "选好条件和值，点「保存」";
+            TriggerHint = !matched ? "原来的属性已经不可读，请确认新选中的属性" : "选好条件和值，点「保存」";
             UpdatePreview();
             return;
         }
@@ -869,6 +870,7 @@ public sealed partial class TimerEditorVm : ObservableObject
                     string.Equals(o.Value?.ToString(), baseKey, StringComparison.Ordinal));
             }
         }
+        var matched = picked != null;
         picked ??= CapabilityOptions.FirstOrDefault();
 
         _filling = true;
@@ -878,9 +880,9 @@ public sealed partial class TimerEditorVm : ObservableObject
 
         if (restore != null)
         {
-            if (picked == null)
+            if (!matched)
             {
-                DraftHint = "这条动作的属性已经不可写，重新选一个";
+                DraftHint = "这条动作的原属性已经不可写，请重新选择";
                 return;
             }
 

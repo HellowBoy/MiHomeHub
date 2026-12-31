@@ -269,7 +269,7 @@ export class FloorplanViewer {
       this.updateWallCutaway();
       this.scheduleCameraPersist();
     });
-    window.addEventListener('beforeunload', () => this.persistCamera());
+    window.addEventListener('beforeunload', this.onBeforeUnload);
 
     this.hemi = new THREE.HemisphereLight(0xd8e9ff, 0x516d99, 0.95);
     this.scene.add(this.hemi);
@@ -1061,11 +1061,15 @@ export class FloorplanViewer {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
     window.removeEventListener('wheel', this.onWheel, { capture: true } as EventListenerOptions);
+    window.clearTimeout(this.cameraPersistTimer);
+    this.cameraPersistTimer = 0;
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
     this.canvas.removeEventListener('pointerleave', this.onPointerLeave);
+    this.canvas.removeEventListener('contextmenu', this.onContextMenuPrevent);
     this.controls.dispose();
     this.clearRoot();
     this.deviceLayer?.dispose();
@@ -1094,6 +1098,7 @@ export class FloorplanViewer {
       this.verticalScale,
     );
     this.root.add(this.wallsGroup);
+    this.setDoorsVisible(this.doorsVisible);
     this.updateWallCutaway();
     this.rebuildCurtains();
   }
@@ -1807,9 +1812,11 @@ export class FloorplanViewer {
     this.canvas.addEventListener('pointerup', this.onPointerUp);
     this.canvas.addEventListener('pointerleave', this.onPointerLeave);
     // 右键用来弹设备菜单 / 平移视角，不弹浏览器默认右键菜单
-    this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    this.canvas.addEventListener('contextmenu', this.onContextMenuPrevent);
   }
 
+  private onBeforeUnload = (): void => this.persistCamera();
+  private onContextMenuPrevent = (event: MouseEvent): void => event.preventDefault();
   private onResize = (): void => this.resize();
 
   /** 只接管落在 3D 画布上的滚轮；房间列表、设置菜单等浮层照常滚动。 */

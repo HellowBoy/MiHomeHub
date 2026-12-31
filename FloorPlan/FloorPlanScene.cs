@@ -213,6 +213,9 @@ public sealed record FurnitureSpec(
     /// <summary>家具在户型文档里的稳定 Id：控制器通过它挂靠到家具上。</summary>
     public string Id { get; init; } = "";
 
+    /// <summary>所属家具组合 Id：用于在 ToScene/FromScene 往返时保留组合关系。</summary>
+    public string? GroupId { get; init; }
+
     /// <summary>绕自身中心额外旋转的角度（度，顺时针为正）：0 就是默认朝向。</summary>
     public double Angle { get; init; }
 

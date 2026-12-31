@@ -1351,7 +1351,7 @@
                  窗口拉宽自动多排一列，把下面的卡片提上来，不会只剩一张被拉得很宽。
                  小卡按半宽半高铺，一格最多四枚（2×2）；同一列上下两枚正好是一张大卡的高度，
                  所以大卡和小卡可以混在同一行里，整块高度也不再被天气卡单独顶高。 -->
-            <ctl:TrendBoardPanel MinItemWidth="300" Spacing="0" MaxColumns="0" MaxItemWidth="460"
+            <ctl:TrendBoardPanel x:Name="TrendBoard" MinItemWidth="300" Spacing="0" MaxColumns="0" MaxItemWidth="460"
                                  ctl:CardDragSort.Zone="trend"
                                  Order="{Binding TrendCardOrder}" SkipInvisible="True">
                 <!-- 温度：用户没关掉就铺，没有能报温度的传感器时铺预览数据 -->
@@ -1424,7 +1424,7 @@
             </ctl:TrendBoardPanel>
         </StackPanel>
         <!-- 只剩一张趋势卡时，把它和快捷场景并到同一行：左边一张卡，右边场景铺两行 -->
-        <DockPanel IsVisible="{Binding ShowTrendQuickRow}" Margin="0,4,0,0"
+        <DockPanel x:Name="TrendQuickRow" IsVisible="{Binding ShowTrendQuickRow}" Margin="0,4,0,0"
                    ctl:PushInPanel.IsOpen="{Binding ShowTrendQuickRow}">
             <StackPanel DockPanel.Dock="Left" Width="300" VerticalAlignment="Top">
                 <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,4" Background="Transparent"

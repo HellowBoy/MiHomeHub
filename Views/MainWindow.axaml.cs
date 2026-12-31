@@ -1643,6 +1643,65 @@ public partial class MainWindow : SurfaceWindow
         return false;
     }
 
+    // ───────────────────────── 数据看板卡片双击居中放大 / 还原 ─────────────────────────
+
+    public bool IsTrendCardZoomed => TrendCardZoomOverlay.IsVisible;
+
+    public void ShowZoomedTrendCard(ContentControl source, bool isSmall)
+    {
+        if (source.ContentTemplate == null || source.Content == null) return;
+        // 复用原卡片模板与实时数据上下文；按当前画布尺寸自适应放大倍率，保证居中不裁切
+        var baseW = isSmall ? 220.0 : Math.Max(320.0, Math.Min(460.0, source.Bounds.Width > 80 ? source.Bounds.Width : 380.0));
+        var baseH = isSmall ? 120.0 : Math.Max(180.0, source.Bounds.Height > 80 ? source.Bounds.Height : 230.0);
+        var availW = Math.Max(420.0, UiScaleCanvas.Bounds.Width - 96.0);
+        var availH = Math.Max(300.0, UiScaleCanvas.Bounds.Height - 130.0);
+        var targetScale = isSmall ? 2.0 : 1.65;
+        var fitScale = Math.Min(availW / baseW, availH / baseH);
+        var scale = Math.Clamp(Math.Min(targetScale, fitScale), 1.0, 2.2);
+
+        TrendCardZoomContent.Width = baseW;
+        TrendCardZoomContent.Height = double.IsFinite(source.Bounds.Height) && source.Bounds.Height > 60
+            ? source.Bounds.Height
+            : double.NaN;
+        TrendCardZoomContent.ContentTemplate = source.ContentTemplate;
+        TrendCardZoomContent.Content = source.Content;
+        TrendCardZoomScale.LayoutTransform = new ScaleTransform(scale, scale);
+
+        TrendCardZoomOverlay.IsVisible = true;
+        Dispatcher.UIThread.Post(() => TrendCardZoomOverlay.Opacity = 1, DispatcherPriority.Render);
+    }
+
+    public void CloseZoomedTrendCard()
+    {
+        if (!TrendCardZoomOverlay.IsVisible) return;
+        TrendCardZoomOverlay.Opacity = 0;
+        TrendCardZoomOverlay.IsVisible = false;
+        TrendCardZoomContent.Content = null;
+        TrendCardZoomContent.ContentTemplate = null;
+        TrendCardZoomContent.Width = double.NaN;
+        TrendCardZoomContent.Height = double.NaN;
+    }
+
+    private void OnTrendCardZoomOverlayPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Source is Visual src && IsWithin(src, TrendCardZoomHost)) return;
+        CloseZoomedTrendCard();
+        e.Handled = true;
+    }
+
+    private void OnTrendCardZoomCardPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount < 2) return;
+        if (e.Source is Visual src && (
+                src is Button || src.FindAncestorOfType<Button>() is not null ||
+                src is ComboBox || src.FindAncestorOfType<ComboBox>() is not null ||
+                src is Slider || src.FindAncestorOfType<Slider>() is not null ||
+                src is TextBox || src.FindAncestorOfType<TextBox>() is not null))
+            return;
+        CloseZoomedTrendCard();
+        e.Handled = true;
+    }
+
     private void OnSearchBoxPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
@@ -1733,6 +1792,12 @@ public partial class MainWindow : SurfaceWindow
         bool typing = e.Source is TextBox;
         if (e.Key == Key.Escape)
         {
+            if (TrendCardZoomOverlay.IsVisible)
+            {
+                CloseZoomedTrendCard();
+                e.Handled = true;
+                return;
+            }
             // 户型工作区里按 Esc 等同于左上角「返回」：先退一页，退到最外面再收起整个工作区
             if (IsFloorPlanOpen && FloorPlanWorkspace is { } workspace)
             {

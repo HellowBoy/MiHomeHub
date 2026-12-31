@@ -43,6 +43,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private bool _isSpeaking;
     private bool _hasPausedSpeech;
     private bool _syncingAutoSpeakSlider;
+    private bool _volumeDirty;
     private int _pendingVolume;
     private DispatcherTimer? _volSaveTimer;
     private DispatcherTimer? _replaySpinTimer;
@@ -449,6 +450,7 @@ public partial class XiaoAiFloatCaptionWindow : Window
         var nextVol = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
         if (nextVol == _pendingVolume) return;
         _pendingVolume = nextVol;
+        _volumeDirty = true;
         // 拖动期间只做节流与后台 COM 更新，避免每像素同步写 settings.json / 阻塞 UI 线程
         AutoSpeakSlider.SetValue(ToolTip.TipProperty, $"播报音量：{nextVol}%");
         ScheduleVolumeCommit();
@@ -468,6 +470,8 @@ public partial class XiaoAiFloatCaptionWindow : Window
     private void FlushPendingVolume()
     {
         if (_volSaveTimer is not null) _volSaveTimer.Stop();
+        if (!_volumeDirty) return;
+        _volumeDirty = false;
         var vol = _pendingVolume;
         _ = System.Threading.Tasks.Task.Run(() =>
         {

@@ -180,7 +180,8 @@ public partial class MainViewModel : ObservableObject
         HotkeysEnabled = data.Enabled;
         _hotkeyLoading = false;
 
-        IsHotkeyEditorOpen = false;
+        ResetHotkeyEditor();
+        CloseHotkeyEditorRequested?.Invoke();
         GlobalHotkeyService.SetBindings(HotkeysEnabled, LiveHotkeyBindings());
         SyncHotkeyHookState();
         RebuildHotkeyItems();

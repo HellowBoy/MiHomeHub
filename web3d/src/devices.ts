@@ -375,13 +375,11 @@ export class DeviceLayer {
     const haloBase = (device.Icon === 'Light' ? 1.15 : 0.95) * (this.night && on ? 1.08 : 1);
     entry.haloRatio = haloBase / HALO_REFERENCE;
 
-    const old = entry.sprite.material.map;
     const next = makeIconTexture(device.Icon, on, this.night);
     entry.sprite.material.map = next;
     entry.sprite.material.needsUpdate = true;
     entry.texture.dispose();
     entry.texture = next;
-    old?.dispose();
 
     this.paintDom(entry);
   }
@@ -401,8 +399,15 @@ export class DeviceLayer {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
         const mat = (obj as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else mat?.dispose();
+        if (Array.isArray(mat)) {
+          mat.forEach((m) => {
+            (m as THREE.SpriteMaterial).map?.dispose();
+            m.dispose();
+          });
+        } else if (mat) {
+          (mat as THREE.SpriteMaterial).map?.dispose();
+          mat.dispose();
+        }
       });
     }
     this.overlay.remove();

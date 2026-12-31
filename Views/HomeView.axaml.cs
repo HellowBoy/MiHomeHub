@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MiHomeHub.Controls;
 using MiHomeHub.ViewModels;
 
 namespace MiHomeHub.Views;
@@ -17,6 +20,52 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
+        TrendBoard.AddHandler(PointerPressedEvent, OnTrendCardPressed, RoutingStrategies.Tunnel);
+        TrendQuickRow.AddHandler(PointerPressedEvent, OnTrendCardPressed, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>双击数据看板中的任意卡片，居中放大显示；再次双击或点空白/Esc 还原。</summary>
+    private void OnTrendCardPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount < 2) return;
+        if (e.Source is not Visual source) return;
+        // 卡片内部的按钮 / 下拉 / 滑杆 / 输入框 / 滚动条不触发放大
+        if (source is Button || source.FindAncestorOfType<Button>() is not null ||
+            source is ComboBox || source.FindAncestorOfType<ComboBox>() is not null ||
+            source is Slider || source.FindAncestorOfType<Slider>() is not null ||
+            source is TextBox || source.FindAncestorOfType<TextBox>() is not null ||
+            source is ToggleButton || source.FindAncestorOfType<ToggleButton>() is not null ||
+            source is OptionPicker || source.FindAncestorOfType<OptionPicker>() is not null ||
+            source is ScrollBar || source.FindAncestorOfType<ScrollBar>() is not null)
+            return;
+
+        ContentControl? card = null;
+        if (sender is TrendBoardPanel board)
+        {
+            foreach (var child in board.Children)
+            {
+                if (child is ContentControl cc && cc.IsVisible &&
+                    (ReferenceEquals(source, cc) || source.GetVisualAncestors().Contains(cc)))
+                {
+                    card = cc;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            // 单卡模式下，向上找到直接挂有 ContentTemplate 的趋势卡 ContentControl
+            card = source.FindAncestorOfType<ContentControl>();
+            while (card != null && card.ContentTemplate == null)
+                card = card.FindAncestorOfType<ContentControl>();
+        }
+
+        if (card?.ContentTemplate == null || card.Content == null) return;
+        if (TopLevel.GetTopLevel(this) is not MainWindow win) return;
+
+        var isSmall = TrendBoardPanel.GetSmallCard(card);
+        win.ShowZoomedTrendCard(card, isSmall);
+        e.Handled = true;
     }
 
     private void OnGotoScenes(object? sender, RoutedEventArgs e)

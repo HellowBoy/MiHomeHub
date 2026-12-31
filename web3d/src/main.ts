@@ -1042,8 +1042,10 @@ function bindHostBridge(): void {
       case 'autoWeather':
         autoWeather = !!message.on;
         autoWeatherDesc = typeof message.desc === 'string' ? message.desc : '';
-        if (typeof message.weather === 'string') setWeather(message.weather, autoWeather ? 'auto' : undefined);
-        syncAutoWeatherUi();
+        if (autoWeather) weatherMode = 'auto';
+        else if (weatherMode === 'auto') weatherMode = normalizeWeatherChoice(message.weather ?? weather);
+        if (typeof message.weather === 'string') setWeather(message.weather, weatherMode);
+        else syncAutoWeatherUi();
         break;
       case 'autoTheme':
         autoTheme = !!message.on;
@@ -1291,8 +1293,7 @@ function applyPlan(plan: PlanDocument, keepView = false): void {
   // 实时预览沿用当前镜头：不落 2.5D 固定机位，也不重新取景
   if (!keepView) {
     viewer.setLock25D(locked25D, false);
-    // 先按这套户型的包围盒取一次景，再套机位：否则换到更大的户型会贴脸
-    viewer.resetView(false);
+    // viewer.load() 已按包围盒取景并尝试恢复上次保存的机位，这里不再二次 resetView 覆盖机位
   }
   btnLabels.classList.toggle('on', labelsOn);
   btnDevices.classList.toggle('on', devicesOn);

@@ -808,13 +808,13 @@ public partial class FloorPlanWebView : UserControl
     {
         var id = device.Id;
 
-        // 默认样板间：只回写本地演示状态，不碰任何真机。
-        if (_previewOnly)
+        // 默认样板间或关闭真实控制时：只回写本地演示状态，不碰任何真机。
+        if (!RealControlEnabled)
         {
             device.IsOn = on;
             Host.PostJson(JsonSerializer.Serialize(new
             {
-                type = "deviceStates",
+                type = _previewOnly ? "demoStates" : "deviceStates",
                 states = new Dictionary<string, bool> { [id] = on },
             }));
             return;
@@ -829,7 +829,7 @@ public partial class FloorPlanWebView : UserControl
         var motors = new List<CurtainMotorRef>();
         foreach (var layer in device.CurtainLayers ?? new List<FloorPlanDocument.CurtainLayerDto>())
         {
-            foreach (var motor in layer.Motors)
+            foreach (var motor in layer.Motors ?? new List<FloorPlanDocument.CurtainMotorDto>())
             {
                 if (!string.IsNullOrWhiteSpace(motor.Did))
                     motors.Add(new CurtainMotorRef(motor.Did, motor.Siid));
@@ -954,7 +954,7 @@ public partial class FloorPlanWebView : UserControl
         var motors = new List<CurtainMotorRef>();
         foreach (var layer in selected)
         {
-            foreach (var motor in layer.Motors)
+            foreach (var motor in layer.Motors ?? new List<FloorPlanDocument.CurtainMotorDto>())
             {
                 if (!string.IsNullOrWhiteSpace(motor.Did))
                     motors.Add(new CurtainMotorRef(motor.Did, motor.Siid));

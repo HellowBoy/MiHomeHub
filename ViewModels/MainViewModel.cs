@@ -8109,8 +8109,14 @@ UpdateSceneTimeWindowUi();
         var physical = list.Where(r => !r.IsVirtual).ToList();
         ResequenceSceneActions(physical);
 
-        // 拖拽刚结束时整表重填容易和拖拽视觉打架，等这一轮输入处理完再刷
-        Dispatcher.UIThread.Post(() => ApplySceneEditRows(physical), DispatcherPriority.Background);
+        // 拖拽刚结束时整表重填容易和拖拽视觉打架，等这一轮输入处理完再刷；
+        // 期间若已关闭或切到别的场景，不能再用旧行覆盖当前界面。
+        var editingScene = _editingScene;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsSceneEditorOpen || !ReferenceEquals(_editingScene, editingScene)) return;
+            ApplySceneEditRows(physical);
+        }, DispatcherPriority.Background);
 
         if (source.IsDelay && !list.Skip(list.IndexOf(source) + 1).Any(r => !r.IsVirtual))
             Log("延时卡被拖到最后，后面没有动作可等，这段延时已取消");

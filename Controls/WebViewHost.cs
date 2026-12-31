@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 Feiyu
+// Copyright (C) 2026 Feiyu
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -125,6 +125,12 @@ public sealed class WebViewHost : NativeControlHost
 #endif
         AttachedToVisualTree += (_, _) =>
         {
+            if (_topLevel is not null)
+            {
+                _topLevel.ScalingChanged -= OnScalingChanged;
+                if (_topLevel is CustomWindow oldCustom)
+                    oldCustom.PropertyChanged -= OnSurfaceStateChanged;
+            }
             _topLevel = TopLevel.GetTopLevel(this);
             if (_topLevel is not null)
             {
@@ -602,6 +608,11 @@ public sealed class WebViewHost : NativeControlHost
 
             // 每次文档创建都先把圆角样式插进去，页面自己的脚本跑之前就位
             await core.AddScriptToExecuteOnDocumentCreatedAsync(PageEdgeScript);
+            if (_disposed)
+            {
+                controller.Close();
+                return;
+            }
 
             _controller = controller;
             _core = core;

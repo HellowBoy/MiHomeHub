@@ -19,36 +19,35 @@ public static class TtsService
     public static void Speak(string? text, Action? onCompleted = null)
     {
         var key = AppSettingsStore.AiFloatAutoSpeakVoice;
-        int myGen;
         lock (Gate)
         {
-            myGen = ++_generation;
+            var myGen = ++_generation;
             EdgeTtsPlayer.Stop();
             LocalTtsPlayer.Stop();
             _activeIsEdge = TtsVoiceCatalog.IsEdgeVoice(key);
-        }
 
-        if (TtsVoiceCatalog.IsEdgeVoice(key))
-        {
-            var shortName = TtsVoiceCatalog.ExtractEdgeShortName(key);
-            EdgeTtsPlayer.Speak(
-                text ?? "",
-                shortName,
-                onCompleted,
-                onFallback: () =>
-                {
-                    lock (Gate)
+            if (_activeIsEdge)
+            {
+                var shortName = TtsVoiceCatalog.ExtractEdgeShortName(key);
+                EdgeTtsPlayer.Speak(
+                    text ?? "",
+                    shortName,
+                    onCompleted,
+                    onFallback: () =>
                     {
-                        if (myGen != _generation) return;
-                        _activeIsEdge = false;
-                    }
-                    LocalTtsPlayer.Speak(text, onCompleted, localTokenId: null);
-                });
-        }
-        else
-        {
-            var tokenId = key == TtsVoiceCatalog.LocalDefaultKey ? null : TtsVoiceCatalog.ExtractLocalTokenId(key);
-            LocalTtsPlayer.Speak(text, onCompleted, tokenId);
+                        lock (Gate)
+                        {
+                            if (myGen != _generation) return;
+                            _activeIsEdge = false;
+                            LocalTtsPlayer.Speak(text, onCompleted, localTokenId: null);
+                        }
+                    });
+            }
+            else
+            {
+                var tokenId = key == TtsVoiceCatalog.LocalDefaultKey ? null : TtsVoiceCatalog.ExtractLocalTokenId(key);
+                LocalTtsPlayer.Speak(text, onCompleted, tokenId);
+            }
         }
     }
 

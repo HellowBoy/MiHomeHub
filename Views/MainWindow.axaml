@@ -850,6 +850,36 @@
              画布尺寸由 MainWindow.SyncScaleCanvas 按窗口尺寸同步，这里不写死。 -->
         <Panel x:Name="UiScaleCanvas" Width="1212" Height="732">
             <ContentControl x:Name="SurfaceContentHost" />
+            <!-- 数据看板卡片双击居中放大层：复用同一 DataTemplate 与 Content，再次双击/点空白/Esc 还原 -->
+            <Grid x:Name="TrendCardZoomOverlay" IsVisible="False" Opacity="0"
+                  Background="#A0000000"
+                  PointerPressed="OnTrendCardZoomOverlayPressed">
+                <Grid.Transitions>
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
+                    </Transitions>
+                </Grid.Transitions>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                    <LayoutTransformControl x:Name="TrendCardZoomScale"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border x:Name="TrendCardZoomHost"
+                                CornerRadius="16"
+                                BoxShadow="0 20 60 0 #70000000"
+                                Cursor="Hand"
+                                PointerPressed="OnTrendCardZoomCardPressed">
+                            <ContentControl x:Name="TrendCardZoomContent"
+                                            HorizontalContentAlignment="Stretch"
+                                            VerticalContentAlignment="Stretch" />
+                        </Border>
+                    </LayoutTransformControl>
+                    <Border HorizontalAlignment="Center" CornerRadius="999" Padding="12,4"
+                            Background="#B8141720" BorderBrush="#33FFFFFF" BorderThickness="1"
+                            IsHitTestVisible="False">
+                        <TextBlock Text="双击卡片 · 点击空白 · 按 Esc 还原"
+                                   FontSize="11.5" Foreground="#DCE2F0" />
+                    </Border>
+                </StackPanel>
+            </Grid>
         </Panel>
     </LayoutTransformControl>
 </ctl:SurfaceWindow>

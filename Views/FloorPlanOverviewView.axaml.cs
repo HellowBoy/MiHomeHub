@@ -139,11 +139,10 @@ public partial class FloorPlanOverviewView : UserControl
         _document = RestoreSavedPlan();
         _scene = _document.ToScene();
         RestoreTogglePrefs();
-        // 每次进入 3D 总览默认先跟随自动（昼夜按日出日落、天气按实况），手动切换只在当次生效。
-        AppSettingsStore.SetFloorPlanAutoTheme(true);
-        _autoTheme = true;
+        // 初始化时沿用已保存的自动昼夜偏好，不在构造函数里强行覆盖全局设置（以免实时预览窗冲掉主总览的手动档位）。
+        _autoTheme = AppSettingsStore.FloorPlanAutoTheme;
         _night = ComputeAutoNight(DateTime.Now);
-        _themeMode = "auto";
+        _themeMode = _autoTheme ? "auto" : (_night ? "night" : "day");
         ThemePicker.Options = ThemeModes.Select(m => new OptionItem { Label = m.MenuLabel, ShortLabel = m.ShortLabel, Value = m.Key }).ToList();
         ThemePicker.SelectedValue = _themeMode;
         ThemePicker.Command = new RelayCommand<object>(value =>
@@ -1492,7 +1491,7 @@ public partial class FloorPlanOverviewView : UserControl
                     ? "Sheer"
                     : "Blackout";
                 int? percent = null;
-                foreach (var motor in layer.Motors)
+                foreach (var motor in layer.Motors ?? new List<FloorPlanDocument.CurtainMotorDto>())
                 {
                     if (string.IsNullOrWhiteSpace(motor.Did)) continue;
                     percent ??= CurtainPositionProvider?.Invoke(motor.Did, motor.Siid);

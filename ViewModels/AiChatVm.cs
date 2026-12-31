@@ -3608,7 +3608,7 @@ public partial class AiChatVm : ObservableObject
 
         var shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var page = 0;
-        var signal = new SemaphoreSlim(0);
+        using var signal = new SemaphoreSlim(0);
         var action = IconPickAction.None;
 
         void Wake()

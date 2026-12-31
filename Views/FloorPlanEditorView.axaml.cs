@@ -4179,10 +4179,12 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
         try
         {
             FlushAutoSave();     // 切方案前先把还没落盘的那次写完
-            PushHistory();
             _doc = FloorPlanDocument.Load(path);
             _filePath = path;
             _autoSavePath = path;
+            _undoStack.Clear();  // 不同方案互不串撤销栈，避免 Ctrl+Z 把旧方案写进新方案文件
+            _redoStack.Clear();
+            UpdateHistoryButtons();
             TrimRoomAreasToInterior();
             NormalizeWallHeights();
             NormalizeOpeningSizes();
@@ -4213,10 +4215,12 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
         try
         {
             FlushAutoSave();
-            PushHistory();
             _doc = FloorPlanDocument.LoadDefault();
             _filePath = null;
             _autoSavePath = FloorPlanDocument.DefaultPath;
+            _undoStack.Clear();  // 不同方案互不串撤销栈，避免 Ctrl+Z 把旧方案写进默认户型文件
+            _redoStack.Clear();
+            UpdateHistoryButtons();
             TrimRoomAreasToInterior();
             NormalizeWallHeights();
             NormalizeOpeningSizes();
@@ -6047,6 +6051,7 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
                 && rotIndex >= 0 && rotIndex < _doc.Furniture.Count)
             {
                 var target = _doc.Furniture[rotIndex];
+                PushHistory();
                 MarkPropsDirty();
                 target.Flipped = !target.Flipped;
                 BuildProps();
@@ -6392,6 +6397,7 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
 
     private void SelectAllItems()
     {
+        _selected.Clear();
         _selection = null;
         _selOpeningWall = null;
         _selOpening = null;
@@ -10904,7 +10910,11 @@ public partial class FloorPlanEditorView : UserControl, IFloorPlanAiHost
                     PushHistory();
                     _groupMovePushed = true;
                 }
-                foreach (var (type, index, orig) in gm.Items) ApplyItemDelta(type, index, orig, dx, dy);
+                // 先移家具（会带动挂靠设备），再移显式选中的设备，避免设备在家具之前导致双重偏移
+                foreach (var (type, index, orig) in gm.Items)
+                    if (type != "device") ApplyItemDelta(type, index, orig, dx, dy);
+                foreach (var (type, index, orig) in gm.Items)
+                    if (type == "device") ApplyItemDelta(type, index, orig, dx, dy);
                 RequestRender();
                 break;
             }
