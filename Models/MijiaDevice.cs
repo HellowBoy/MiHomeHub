@@ -2537,12 +2537,14 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
 
     /// <summary>是否台式电脑开机卡 / 主机远程开关卡。</summary>
     [JsonIgnore] public bool IsPcBootCard =>
-        (Name ?? "").Contains("开机卡", StringComparison.Ordinal)
-        || (Name ?? "").Contains("电脑开关", StringComparison.Ordinal)
-        || (Name ?? "").Contains("电脑开机", StringComparison.Ordinal)
+        (Name ?? "").Trim() is "主机" or "电脑" or "台式机" or "PC"
+        || (Name ?? "").Contains("开机卡", StringComparison.Ordinal)
+        || (Name ?? "").Contains("电脑", StringComparison.Ordinal)
+        || (Name ?? "").Contains("台式机", StringComparison.Ordinal)
         || (Name ?? "").Contains("主机开关", StringComparison.Ordinal)
-        || (Name ?? "").Contains("台式机开关", StringComparison.Ordinal)
+        || (Name ?? "").Contains("主机开机", StringComparison.Ordinal)
         || (Name ?? "").Contains("PC开机", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains(".plug.pc", StringComparison.OrdinalIgnoreCase)
         || (Model ?? "").Contains("pc_power", StringComparison.OrdinalIgnoreCase)
         || (Model ?? "").Contains("boot_card", StringComparison.OrdinalIgnoreCase)
         || (Model ?? "").Contains("computer_switch", StringComparison.OrdinalIgnoreCase);

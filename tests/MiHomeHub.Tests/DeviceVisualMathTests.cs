@@ -142,4 +142,16 @@ public sealed class DeviceVisualMathTests
         Assert.Equal(1.0, PcBootVisual.BootProgress(3.0, 1.6), 3);
         Assert.Equal(1.0, PcBootVisual.BootProgress(double.NaN, 1.6), 3);
     }
+
+    [Theory]
+    [InlineData("电脑", "cddz.plug.pc04m", true)]
+    [InlineData("主机", "yutai.plug.jdls1", true)]
+    [InlineData("我的开机卡", "custom.switch.v1", true)]
+    [InlineData("展柜电源", "yutai.plug.jdls1", false)]
+    public void MijiaDevice_IsPcBootCard_MatchesExpectedDevices(string name, string model, bool expected)
+    {
+        var dev = new MiHomeHub.Models.MijiaDevice { Name = name, Model = model };
+        Assert.Equal(expected, dev.IsPcBootCard);
+        if (expected) Assert.False(dev.IsSmartPlugDevice);
+    }
 }
