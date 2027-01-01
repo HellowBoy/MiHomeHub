@@ -10170,7 +10170,7 @@ var keyNames = DeviceActionKeys.ChannelNames(_actionDevice, _actionSpec);
             var stage = pre.Groups[1].Value.ToLowerInvariant();
             var no = pre.Groups[2].Value;
             var label = no.Length > 0 ? $"{stage}.{no}" : stage;
-            return $"版本 {version}-{label} · by Feiyu";
+            return $"版本 {version}-{label} · HellowBoy (based on Feiyu)";
         }
         return $"版本 {version} · HellowBoy (based on Feiyu)";
     }
