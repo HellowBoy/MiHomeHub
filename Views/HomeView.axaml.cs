@@ -79,6 +79,15 @@ public partial class HomeView : UserControl
         if (DataContext is MainViewModel vm) vm.ShowAllDevices();
     }
 
+    /// <summary>「在线设备」卡右侧「离线」标签：独立打开离线设备清单，不触发外层按钮的在线清单。</summary>
+    private void OnOfflineTagPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        e.Handled = true;
+        if (DataContext is MainViewModel vm)
+            vm.OpenOfflineListCommand.Execute(null);
+    }
+
     /// <summary>「数据看板」标题行双击：真实数据 ⇄ 演示数据。</summary>
     private void OnTrendHeaderPressed(object? sender, PointerPressedEventArgs e)
     {

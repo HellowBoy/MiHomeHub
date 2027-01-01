@@ -974,6 +974,7 @@ public partial class MainViewModel : ObservableObject
         Curtains,
         Ac,
         Cameras,
+        Online,
         Offline,
     }
 
@@ -5555,7 +5556,7 @@ HomeWatchTick();
         // 不会再把整块四键面板当成一台设备塞进来。
         // 手动隐藏的设备只留在首页「已隐藏」那一段，类型卡弹窗里不再出现；
         // 离线清单例外：掉线是整台设备的事，隐藏与否都该看得见它联不上。
-        var pool = kind == StatListKind.Offline
+        var pool = kind is StatListKind.Offline or StatListKind.Online
             ? _visibleDevices
             : _cardDevices.Where(d => !d.IsHidden).ToList();
         // 灯组的成员灯不单独上屏（组卡代表整组），但整组离线、或组里某一盏掉线时，
@@ -5580,6 +5581,7 @@ HomeWatchTick();
             // 监控没有「开着的排上面」这回事，在线（能拉画面）的排前
             StatListKind.Cameras => OrderDevices(pool.Where(d => d.IsCamera))
                 .OrderBy(d => d.IsOnline ? 0 : 1).ToList(),
+            StatListKind.Online => OrderDevices(pool.Where(d => d.IsOnline)).ToList(),
             _ => OrderDevices(pool.Where(d => !d.IsOnline).Concat(offlineMembers)).ToList(),
         };
         // 页签按整份清单铺（只列真有设备的房间），再按选中房间筛出上屏的那一份
@@ -5606,6 +5608,7 @@ HomeWatchTick();
             StatListKind.Curtains => "全屋窗帘",
             StatListKind.Ac => "全屋空调",
             StatListKind.Cameras => "全屋监控",
+            StatListKind.Online => "在线设备",
             _ => "离线设备",
         };
         // 量词与动词按类型走：写死一个会出现「3 台窗帘」「开窗帘的电源键」
@@ -5629,6 +5632,7 @@ HomeWatchTick();
         StatListSubtitle = HasStatDevices
             ? kind switch
             {
+                StatListKind.Online => $"共 {list.Count} 台 · 当前在线可控制",
                 StatListKind.Offline => $"共 {list.Count} 台 · 云端失联，指令下发不会生效",
                 // 监控卡点进来是看画面，不是开关设备：副标题直接写清楚怎么进去
                 StatListKind.Cameras => $"共 {list.Count} 台 · 在线的点卡片就能看实时画面",
@@ -5643,6 +5647,7 @@ HomeWatchTick();
             StatListKind.Curtains => "家里还没有识别到窗帘",
             StatListKind.Ac => "家里还没有识别到空调",
             StatListKind.Cameras => "家里还没有识别到摄像头",
+            StatListKind.Online => "当前没有在线设备",
             _ => "所有设备都在线，暂无离线设备",
         };
 
@@ -5969,7 +5974,11 @@ HomeWatchTick();
         CameraWallHost.Open(this);
     }
 
-    /// <summary>「在线设备」卡：弹窗列离线设备。</summary>
+    /// <summary>「在线设备」卡左侧：弹窗列在线设备。</summary>
+    [RelayCommand]
+    private void OpenOnlineList() => OpenStatList(StatListKind.Online);
+
+    /// <summary>「在线设备」卡右侧「离线」标签：弹窗列离线设备。</summary>
     [RelayCommand]
     private void OpenOfflineList() => OpenStatList(StatListKind.Offline);
 
