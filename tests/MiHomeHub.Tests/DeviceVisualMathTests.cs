@@ -133,4 +133,13 @@ public sealed class DeviceVisualMathTests
         Assert.True(temp.B > temp.R);
         Assert.True(light.R > light.B);
     }
+
+    [Fact]
+    public void PcBootVisual_BootProgressClampsCleanly()
+    {
+        Assert.Equal(0.0, PcBootVisual.BootProgress(-0.5), 3);
+        Assert.Equal(0.5, PcBootVisual.BootProgress(0.8, 1.6), 3);
+        Assert.Equal(1.0, PcBootVisual.BootProgress(3.0, 1.6), 3);
+        Assert.Equal(1.0, PcBootVisual.BootProgress(double.NaN, 1.6), 3);
+    }
 }

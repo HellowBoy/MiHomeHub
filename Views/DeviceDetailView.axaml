@@ -3235,6 +3235,10 @@
             <ctl:PurifierWaterVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
         </Border>
         <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsPcBootCard}">
+            <ctl:PcBootVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
                 IsVisible="{Binding DrawerDevice.IsSmartPlugDevice}">
             <ctl:PlugVisual Height="104" IsOn="{Binding DrawerDevice.IsOn}" Watts="{Binding DrawerDevice.PowerWatts, FallbackValue=0, TargetNullValue=0}" />
         </Border>

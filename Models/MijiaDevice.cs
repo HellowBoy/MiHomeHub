@@ -2535,12 +2535,25 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         || (Name ?? "").Contains("净水", StringComparison.Ordinal)
         || (Name ?? "").Contains("管线机", StringComparison.Ordinal);
 
-    /// <summary>是否智能插座 / 排插（用于抽屉展示通电功率脉冲动画）。</summary>
+    /// <summary>是否台式电脑开机卡 / 主机远程开关卡。</summary>
+    [JsonIgnore] public bool IsPcBootCard =>
+        (Name ?? "").Contains("开机卡", StringComparison.Ordinal)
+        || (Name ?? "").Contains("电脑开关", StringComparison.Ordinal)
+        || (Name ?? "").Contains("电脑开机", StringComparison.Ordinal)
+        || (Name ?? "").Contains("主机开关", StringComparison.Ordinal)
+        || (Name ?? "").Contains("台式机开关", StringComparison.Ordinal)
+        || (Name ?? "").Contains("PC开机", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("pc_power", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("boot_card", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("computer_switch", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>是否智能插座 / 排插（用于抽屉展示通电功率脉冲动画，排除台式电脑开机卡）。</summary>
     [JsonIgnore] public bool IsSmartPlugDevice =>
-        Category is "outlet" or "power-strip"
-        || (Model ?? "").Contains(".plug.", StringComparison.OrdinalIgnoreCase)
-        || (Name ?? "").Contains("插座", StringComparison.Ordinal)
-        || (Name ?? "").Contains("排插", StringComparison.Ordinal);
+        !IsPcBootCard
+        && (Category is "outlet" or "power-strip"
+            || (Model ?? "").Contains(".plug.", StringComparison.OrdinalIgnoreCase)
+            || (Name ?? "").Contains("插座", StringComparison.Ordinal)
+            || (Name ?? "").Contains("排插", StringComparison.Ordinal));
 
     /// <summary>是否第三方家电（洗衣机 / 干衣机 / 蒸烤箱 / 第三方洗碗机）：抽屉显示运行状态卡，不套空调面板。</summary>
     [JsonIgnore] public bool IsAppliance => Category is "washer" or "dryer" or "oven"
