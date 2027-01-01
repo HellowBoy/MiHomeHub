@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Feiyu
+// Copyright (C) 2026-2027 HellowBoy
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -149,6 +150,12 @@ public sealed class McpServer : IDisposable
                 return;
             }
 
+            if (!IsAllowedOrigin(req.Headers["Origin"]))
+            {
+                await WriteTextAsync(resp, 403, "application/json; charset=utf-8", "{\"error\":\"forbidden_origin\"}").ConfigureAwait(false);
+                return;
+            }
+
             if (!IsAuthorized(req))
             {
                 await WriteTextAsync(resp, 401, "application/json; charset=utf-8", "{\"error\":\"unauthorized\"}").ConfigureAwait(false);
@@ -198,6 +205,16 @@ public sealed class McpServer : IDisposable
         }
     }
 
+    /// <summary>校验 Origin 头以防御 DNS 重绑定攻击（MCP Streamable HTTP 规范要求）。无 Origin 的原生桌面客户端放行。</summary>
+    public static bool IsAllowedOrigin(string? origin)
+    {
+        if (string.IsNullOrWhiteSpace(origin)) return true;
+        if (!Uri.TryCreate(origin.Trim(), UriKind.Absolute, out var uri)) return false;
+        return uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+               || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+               || uri.Host.Equals("::1", StringComparison.OrdinalIgnoreCase);
+    }
+
     private bool IsAuthorized(HttpListenerRequest req)
     {
         var expected = _options.Token;
@@ -245,6 +262,9 @@ public sealed class McpServer : IDisposable
             return responses.Count == 0 ? (202, null) : (200, responses.ToJsonString(JsonOptions));
         }
 
+        if (root is null)
+            return (400, BuildError(null, -32600, "Invalid Request"));
+
         return await HandleSingleJsonRpcAsync(root, ct).ConfigureAwait(false);
     }
 
@@ -272,6 +292,8 @@ public sealed class McpServer : IDisposable
                     ["capabilities"] = new JsonObject
                     {
                         ["tools"] = new JsonObject { ["listChanged"] = false },
+                        ["resources"] = new JsonObject { ["subscribe"] = false, ["listChanged"] = false },
+                        ["prompts"] = new JsonObject { ["listChanged"] = false },
                     },
                     ["serverInfo"] = new JsonObject
                     {
@@ -282,6 +304,34 @@ public sealed class McpServer : IDisposable
 
             case "ping":
                 return (200, BuildResult(idNode, new JsonObject()));
+
+            case "resources/list":
+                return (200, BuildResult(idNode, new JsonObject
+                {
+                    ["resources"] = McpResourcesAndPrompts.BuildResourcesList(),
+                }));
+
+            case "resources/read":
+            {
+                var uri = paramsObj?["uri"]?.GetValue<string>() ?? "";
+                var (found, res) = await McpResourcesAndPrompts.ReadResourceAsync(uri, _contextFactory).ConfigureAwait(false);
+                if (!found) return (200, BuildError(idNode, -32002, $"Resource not found: {uri}"));
+                return (200, BuildResult(idNode, res));
+            }
+
+            case "prompts/list":
+                return (200, BuildResult(idNode, new JsonObject
+                {
+                    ["prompts"] = McpResourcesAndPrompts.BuildPromptsList(),
+                }));
+
+            case "prompts/get":
+            {
+                var promptName = paramsObj?["name"]?.GetValue<string>() ?? "";
+                var (found, prompt) = McpResourcesAndPrompts.GetPrompt(promptName);
+                if (!found) return (200, BuildError(idNode, -32602, $"Prompt not found: {promptName}"));
+                return (200, BuildResult(idNode, prompt));
+            }
 
             case "tools/list":
                 return (200, BuildResult(idNode, new JsonObject

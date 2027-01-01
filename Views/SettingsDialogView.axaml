@@ -2621,10 +2621,27 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                     <TextBlock Text="仅监听 127.0.0.1 并校验 Bearer Token，不影响内置 AI 小爱管家" FontSize="12"
                                                Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" />
                                 </StackPanel>
-                                <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
-                                              OnContent="" OffContent=""
+                                <ToggleButton Grid.Column="1" Classes="Switch" VerticalAlignment="Center"
                                               IsChecked="{Binding McpEnabled, Mode=TwoWay}" />
                             </Grid>
+
+                            <Border CornerRadius="10" Padding="12,10"
+                                    Background="{DynamicResource Surface5Brush}"
+                                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="接入说明" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Text2Brush}" />
+                                    <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
+                                               Foreground="{DynamicResource Text3Brush}"
+                                               Text="1. 开启服务后点「复制客户端配置」，粘贴到 Cursor / Cherry Studio / Claude Desktop / Antigravity 的 MCP 配置文件即可连接。" />
+                                    <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
+                                               Foreground="{DynamicResource Text3Brush}"
+                                               Text="2. 已支持标准三类能力：Tools（查询与控制）、Resources（home/summary、devices/list、scenes/list）、Prompts（健康体检、能耗审计、离家检查）。" />
+                                    <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
+                                               Foreground="{DynamicResource Text3Brush}"
+                                               Text="3. 默认仅允许本机 127.0.0.1 访问，并已启用 Bearer Token 与 Origin 防 DNS 重绑定校验。" />
+                                </StackPanel>
+                            </Border>
 
                             <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="10">
                                 <TextBlock Grid.Row="0" Grid.Column="0" Text="监听端口" FontSize="12.5"
