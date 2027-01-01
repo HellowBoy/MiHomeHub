@@ -3190,6 +3190,7 @@
                                Classes.is-on="{Binding DrawerDevice.IsOn}"
                                Text="{Binding DrawerDevice.ValveStateText}" />
                 </Grid>
+                <ctl:ValveVisual Height="96" IsOpen="{Binding DrawerDevice.IsOn}" />
                 <Border Classes="SegTrack">
                     <UniformGrid Columns="2">
                         <Button Classes="SegBtn" Content="打开" VerticalAlignment="Center"
@@ -3722,6 +3723,7 @@
                                IsVisible="{Binding DrawerDevice.AirerSchema.HasPosition}"
                                Text="{Binding DrawerDevice.AirerPositionText}" />
                 </Grid>
+                <ctl:AirerVisual Height="128" Position="{Binding DrawerDevice.AirerTarget}" />
                 <StackPanel Spacing="7" IsVisible="{Binding DrawerDevice.CanSetAirerPosition}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="高度" FontSize="12.5" VerticalAlignment="Center"
@@ -3753,6 +3755,10 @@
         </Border>
         <!-- 灯光：亮度 + 色温（拖动松手后生效）；浴霸的照明也共用这块面板 -->
         <StackPanel Spacing="12" IsVisible="{Binding DrawerDevice.ShowLightPanel}">
+            <ctl:LightGlowVisual Height="104"
+                                 IsOn="{Binding DrawerDevice.IsOn}"
+                                 Brightness="{Binding DrawerDevice.Brightness}"
+                                 ColorTemp="{Binding DrawerDevice.ColorTemp}" />
             <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                     IsEnabled="{Binding DrawerDevice.IsOnline}">
                 <StackPanel Spacing="9">
