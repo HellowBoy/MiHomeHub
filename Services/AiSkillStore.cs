@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Feiyu
+// Copyright (C) 2026-2027 HellowBoy
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -113,13 +114,17 @@ public static partial class AiSkillStore
         return client;
     }
 
-    /// <summary>全部已安装的技能（含停用的），按名称排序。</summary>
+    /// <summary>全部已安装的技能（含内置技能与停用的），按名称排序；用户同 id 技能优先覆盖内置版本。</summary>
     public static IReadOnlyList<AiSkill> All()
     {
         lock (Gate)
         {
             EnsureLoadedLocked();
-            return _cache!.OrderBy(s => s.Name, StringComparer.CurrentCulture).ToList();
+            var userIds = _cache!.Select(s => s.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return _cache!
+                .Concat(BuiltInSkills.All.Where(b => !userIds.Contains(b.Id)))
+                .OrderBy(s => s.Name, StringComparer.CurrentCulture)
+                .ToList();
         }
     }
 
@@ -147,9 +152,12 @@ public static partial class AiSkillStore
             EnsureLoadedLocked();
             var hit = _cache!.FirstOrDefault(s => string.Equals(s.Id, query, StringComparison.OrdinalIgnoreCase))
                       ?? _cache!.FirstOrDefault(s => string.Equals(s.Name, query, StringComparison.OrdinalIgnoreCase));
-            if (hit is null) return false;
-            skill = hit;
-            return true;
+            if (hit is not null)
+            {
+                skill = hit;
+                return true;
+            }
+            return BuiltInSkills.TryFind(query, out skill);
         }
     }
 

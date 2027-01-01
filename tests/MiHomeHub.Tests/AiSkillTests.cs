@@ -171,7 +171,7 @@ public class AiSkillTests
 
             // 同名再装一次是更新，不会冒出第二份
             Assert.NotNull(AiSkillStore.Install(preview, out _));
-            Assert.Single(AiSkillStore.All());
+            Assert.Single(AiSkillStore.All(), s => s.Source != "builtin");
 
             // 读附带文件：正常路径能读，越权路径被拒
             Assert.True(AiSkillStore.TryReadSkillFile(installed, "references/guide.md", out var guide, out _));
@@ -197,7 +197,7 @@ public class AiSkillTests
 
             // 停用后工具拒读，系统提示只列启用的技能
             Assert.True(AiSkillStore.SetEnabled("pdf", false));
-            Assert.False(AiSkillStore.Enabled().Any());
+            Assert.False(AiSkillStore.Enabled().Any(s => s.Source != "builtin"));
             var blocked = await AiHomeTools.ExecuteAsync(
                 new AiToolCall("c4", "load_skill", """{"name":"pdf"}"""), ctx);
             Assert.False(blocked.Ok);
@@ -216,7 +216,7 @@ public class AiSkillTests
 
             // 移除：目录与记录一起清掉
             Assert.True(AiSkillStore.Remove("pdf"));
-            Assert.Empty(AiSkillStore.All());
+            Assert.Empty(AiSkillStore.All().Where(s => s.Source != "builtin"));
             Assert.False(Directory.Exists(installed.Directory));
             Assert.False(AiSkillStore.TryFind("pdf", out _));
         }
