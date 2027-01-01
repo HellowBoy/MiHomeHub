@@ -502,6 +502,62 @@ Tag="3" Click="OnTabClick" Content="外观" />
                 </Border>
 
                 <!-- 引导教程：首次启动自动弹出一次，用户随时可在此重新查看 -->
+                <!-- 电脑状态联动：锁屏/解锁/休眠/唤醒/启动自动执行米家场景 -->
+                <Border Classes="Card">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource AccentSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource Accent2Brush}" Data="{StaticResource GeoBolt}" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="电脑状态联动" FontSize="14.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="锁屏、解锁、休眠、唤醒或启动软件时自动执行指定的米家手动场景"
+                                           Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="2" Classes="Pill" VerticalAlignment="Center"
+                                          IsChecked="{Binding PcLinkageEnabled, Mode=TwoWay}" />
+                        </Grid>
+                        <StackPanel Spacing="10" IsVisible="{Binding PcLinkageEnabled}">
+                            <Border Height="1" Background="{DynamicResource LineBrush}" Opacity="0.6" />
+                            <Grid ColumnDefinitions="110,*">
+                                <TextBlock Text="锁屏时执行" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                                <ctl:OptionPicker Grid.Column="1" Options="{Binding PcLinkageSceneOptions}"
+                                                  SelectedValue="{Binding PcLockSceneId, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="110,*">
+                                <TextBlock Text="解锁时执行" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                                <ctl:OptionPicker Grid.Column="1" Options="{Binding PcLinkageSceneOptions}"
+                                                  SelectedValue="{Binding PcUnlockSceneId, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="110,*">
+                                <TextBlock Text="休眠时执行" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                                <ctl:OptionPicker Grid.Column="1" Options="{Binding PcLinkageSceneOptions}"
+                                                  SelectedValue="{Binding PcSuspendSceneId, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="110,*">
+                                <TextBlock Text="唤醒时执行" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                                <ctl:OptionPicker Grid.Column="1" Options="{Binding PcLinkageSceneOptions}"
+                                                  SelectedValue="{Binding PcResumeSceneId, Mode=TwoWay}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="110,*">
+                                <TextBlock Text="启动时执行" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text2Brush}" />
+                                <ctl:OptionPicker Grid.Column="1" Options="{Binding PcLinkageSceneOptions}"
+                                                  SelectedValue="{Binding PcStartupSceneId, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Classes="Card">
                     <StackPanel Spacing="16">
                         <TextBlock Text="引导教程" FontSize="14.5" FontWeight="SemiBold"

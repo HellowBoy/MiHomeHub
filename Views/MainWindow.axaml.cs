@@ -165,6 +165,7 @@ public partial class MainWindow : SurfaceWindow
             // 上次 AI 生成户型中途退出 / 结果还没打开：等窗口站稳后回到编辑器把结果恢复出来
             Dispatcher.UIThread.Post(TryRecoverFloorPlanAiAfterStartup, DispatcherPriority.Background);
             // 安装后第一次启动自动弹出功能引导教程（错开首屏设备测量高峰）
+            EnsurePcEventWatcher();
             DispatcherTimer.RunOnce(() => Vm?.TryAutoOpenOnboarding(), TimeSpan.FromMilliseconds(800));
         };
         // 拖动结束的写盘挂在定时器上，关闭时补一次，避免最后一次变化随静默期丢掉
@@ -186,6 +187,8 @@ public partial class MainWindow : SurfaceWindow
                 _observedMainViewModel.DeleteConfirmRequested -= OnDeleteConfirmRequested;
             }
             CloseFloatingXiaoAiWindow();
+            _pcEventWatcher?.Dispose();
+            _pcEventWatcher = null;
             _observedMainViewModel = null;
         };
     }
@@ -221,6 +224,12 @@ public partial class MainWindow : SurfaceWindow
     /// 系统收到「用户取消」(-128)，用户看着像点退出没反应。
     /// </summary>
     private XiaoAiFloatWindow? _xiaoAiFloatWindow;
+    private PcEventWatcher? _pcEventWatcher;
+
+    private void EnsurePcEventWatcher()
+    {
+        _pcEventWatcher ??= new PcEventWatcher(this, kind => Vm?.HandlePcEvent(kind));
+    }
 
     private void SyncFloatingXiaoAiWindow(bool show)
     {

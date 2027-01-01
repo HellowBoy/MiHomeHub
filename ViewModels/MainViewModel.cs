@@ -1690,6 +1690,7 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(HasRoomScenes));
             OnPropertyChanged(nameof(RoomScenesHidden));
             OnPropertyChanged(nameof(ShowRoomScenes));
+            RefreshPcLinkageSceneOptions();
         };
         _auth = MijiaAuth.LoadOrEmpty();
         // 画面源、云回看等共用组件统一使用这份内存会话，临时登录或未落盘的凭证也能用
@@ -2568,6 +2569,7 @@ HomeWatchTick();
             _ = LoadThirdPartyDevicesAsync(force: true, home.Id);
 
             Log($"「{homeName}」已加载 {_allDevices.Count} 个设备、{SceneItems.Count} 个场景");
+            NotifyPcLinkageStartupReady();
 
             // 这里原来会立刻做一次完整 GC + 收缩工作集。它跑在线程池上，但压缩 GC 会暂停所有
             // 托管线程（UI 也在内），时间点正好是首屏卡片刚铺完、用户刚开始操作的几百毫秒里，

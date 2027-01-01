@@ -387,6 +387,14 @@ public static class AppSettingsStore
 
     /// <summary>用户主动忽略离线启动提醒的设备 DID 列表（如季节性收纳设备）。</summary>
     public static string[] MutedOfflineDids { get; private set; } = Array.Empty<string>();
+
+    /// <summary>是否启用电脑状态（锁屏/解锁/休眠/唤醒/启动）联动米家场景。</summary>
+    public static bool PcLinkageEnabled { get; private set; }
+    public static string PcLockSceneId { get; private set; } = "";
+    public static string PcUnlockSceneId { get; private set; } = "";
+    public static string PcSuspendSceneId { get; private set; } = "";
+    public static string PcResumeSceneId { get; private set; } = "";
+    public static string PcStartupSceneId { get; private set; } = "";
     /// <summary>
     /// 摄像头告警提示的消失方式独立设置：<see cref="CameraAlertDismissFollow"/> 跟随通用 /
     /// <see cref="DismissCustom"/> 自定义秒数 / 0 常驻 / &gt;0 秒数；默认常驻不自动关闭。
@@ -1020,6 +1028,18 @@ public static class AppSettingsStore
                         dids.Add(did);
                 MutedOfflineDids = dids.Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal).ToArray();
             }
+            if (root.TryGetProperty("pcLinkageEnabled", out var pcl))
+                PcLinkageEnabled = pcl.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("pcLockSceneId", out var pcLock) && pcLock.ValueKind == JsonValueKind.String)
+                PcLockSceneId = pcLock.GetString() ?? "";
+            if (root.TryGetProperty("pcUnlockSceneId", out var pcUnlock) && pcUnlock.ValueKind == JsonValueKind.String)
+                PcUnlockSceneId = pcUnlock.GetString() ?? "";
+            if (root.TryGetProperty("pcSuspendSceneId", out var pcSuspend) && pcSuspend.ValueKind == JsonValueKind.String)
+                PcSuspendSceneId = pcSuspend.GetString() ?? "";
+            if (root.TryGetProperty("pcResumeSceneId", out var pcResume) && pcResume.ValueKind == JsonValueKind.String)
+                PcResumeSceneId = pcResume.GetString() ?? "";
+            if (root.TryGetProperty("pcStartupSceneId", out var pcStart) && pcStart.ValueKind == JsonValueKind.String)
+                PcStartupSceneId = pcStart.GetString() ?? "";
             if (root.TryGetProperty("cameraAlertDismiss", out var camDismiss) && camDismiss.ValueKind == JsonValueKind.Number)
             {
                 // 新版一定会连自定义秒数一起写盘；没有这个键的才是旧版 -1=跟随 的口径，不能再拿旧规则去改新值
@@ -1719,6 +1739,28 @@ public static class AppSettingsStore
         if (MutedOfflineDids.Length == 0) return;
         MutedOfflineDids = Array.Empty<string>();
         Save();
+    }
+
+    public static void SetPcLinkageEnabled(bool enabled)
+    {
+        if (PcLinkageEnabled == enabled) return;
+        PcLinkageEnabled = enabled;
+        Save();
+    }
+
+    public static void SetPcLinkageScene(PcEventKind kind, string? sceneId)
+    {
+        var value = sceneId?.Trim() ?? "";
+        var changed = kind switch
+        {
+            PcEventKind.Lock => PcLockSceneId != value && ((PcLockSceneId = value) != null),
+            PcEventKind.Unlock => PcUnlockSceneId != value && ((PcUnlockSceneId = value) != null),
+            PcEventKind.Suspend => PcSuspendSceneId != value && ((PcSuspendSceneId = value) != null),
+            PcEventKind.Resume => PcResumeSceneId != value && ((PcResumeSceneId = value) != null),
+            PcEventKind.Startup => PcStartupSceneId != value && ((PcStartupSceneId = value) != null),
+            _ => false,
+        };
+        if (changed) Save();
     }
 
     public static void SetCameraAlertDismiss(int mode)
@@ -2893,6 +2935,12 @@ public static class AppSettingsStore
             offlineReminderOnStart = OfflineReminderOnStart,
             offlineNotifiedDids = OfflineNotifiedDids,
             mutedOfflineDids = MutedOfflineDids,
+            pcLinkageEnabled = PcLinkageEnabled,
+            pcLockSceneId = PcLockSceneId,
+            pcUnlockSceneId = PcUnlockSceneId,
+            pcSuspendSceneId = PcSuspendSceneId,
+            pcResumeSceneId = PcResumeSceneId,
+            pcStartupSceneId = PcStartupSceneId,
             cameraAlertDismiss = CameraAlertDismiss,
             cameraAlertDismissCustomSeconds = CameraAlertDismissCustomSeconds,
             cameraAlertDids = CameraAlertDids,
