@@ -411,6 +411,16 @@ public static class AppSettingsStore
     private static Dictionary<string, HomeBoardLayout> _homeBoardLayouts = new(StringComparer.Ordinal);
     private static string _activeBoardLayoutHomeId = "";
 
+    // ===== P1-5: 局域网本地控制优先 =====
+    public static bool LanControlEnabled { get; private set; }
+    public static int LanControlTimeoutMs { get; private set; } = 800;
+
+    // ===== P2-10: Webhook / MQTT HTTP 事件桥接 =====
+    public static bool BridgeEnabled { get; private set; }
+    public static string BridgeWebhookUrl { get; private set; } = "";
+    public static string BridgeAuthHeader { get; private set; } = "";
+    public static string BridgeEventFilter { get; private set; } = "all";
+
     /// <summary>是否启用电脑状态（锁屏/解锁/休眠/唤醒/启动）联动米家场景。</summary>
     public static bool PcLinkageEnabled { get; private set; }
     public static string PcLockSceneId { get; private set; } = "";
@@ -1094,6 +1104,18 @@ public static class AppSettingsStore
                 }
             }
             _activeBoardLayoutHomeId = HomeId;
+            if (root.TryGetProperty("lanControlEnabled", out var lce))
+                LanControlEnabled = lce.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("lanControlTimeoutMs", out var lct) && lct.TryGetInt32(out var lctv) && lctv is >= 200 and <= 5000)
+                LanControlTimeoutMs = lctv;
+            if (root.TryGetProperty("bridgeEnabled", out var be))
+                BridgeEnabled = be.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("bridgeWebhookUrl", out var bwu) && bwu.ValueKind == JsonValueKind.String)
+                BridgeWebhookUrl = bwu.GetString() ?? "";
+            if (root.TryGetProperty("bridgeAuthHeader", out var bah) && bah.ValueKind == JsonValueKind.String)
+                BridgeAuthHeader = bah.GetString() ?? "";
+            if (root.TryGetProperty("bridgeEventFilter", out var bef) && bef.ValueKind == JsonValueKind.String)
+                BridgeEventFilter = bef.GetString() ?? "all";
             if (root.TryGetProperty("pcLinkageEnabled", out var pcl))
                 PcLinkageEnabled = pcl.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("pcLockSceneId", out var pcLock) && pcLock.ValueKind == JsonValueKind.String)
@@ -1901,6 +1923,22 @@ public static class AppSettingsStore
     }
 
     public static int SavedHomeLayoutCount => _homeBoardLayouts.Count;
+
+    public static void SetLanControl(bool enabled, int timeoutMs)
+    {
+        LanControlEnabled = enabled;
+        LanControlTimeoutMs = Math.Clamp(timeoutMs, 200, 5000);
+        Save();
+    }
+
+    public static void SetBridgeConfig(bool enabled, string? url, string? authHeader, string? filter)
+    {
+        BridgeEnabled = enabled;
+        BridgeWebhookUrl = (url ?? "").Trim();
+        BridgeAuthHeader = (authHeader ?? "").Trim();
+        BridgeEventFilter = string.IsNullOrWhiteSpace(filter) ? "all" : filter.Trim();
+        Save();
+    }
 
     public static void SetPcLinkageEnabled(bool enabled)
     {
@@ -3103,6 +3141,12 @@ public static class AppSettingsStore
             tariffPeakStartHour = TariffPeakStartHour,
             tariffPeakEndHour = TariffPeakEndHour,
             perHomeLayoutIsolated = PerHomeLayoutIsolated,
+            lanControlEnabled = LanControlEnabled,
+            lanControlTimeoutMs = LanControlTimeoutMs,
+            bridgeEnabled = BridgeEnabled,
+            bridgeWebhookUrl = BridgeWebhookUrl,
+            bridgeAuthHeader = BridgeAuthHeader,
+            bridgeEventFilter = BridgeEventFilter,
             homeBoardLayouts = _homeBoardLayouts.ToDictionary(
                 kv => kv.Key,
                 kv => new
