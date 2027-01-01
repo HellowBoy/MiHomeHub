@@ -815,6 +815,14 @@
                 </DataTemplate>
             </ctl:DeferredView.ContentTemplate>
         </ctl:DeferredView>
+        <!-- ================= 峰谷电价与高耗电排行弹窗 ================= -->
+        <ctl:DeferredView Grid.Row="0" Grid.RowSpan="2" ZIndex="200" When="{Binding IsEnergyInsightsOpen}">
+            <ctl:DeferredView.ContentTemplate>
+                <DataTemplate x:DataType="vm:MainViewModel">
+                    <views:EnergyInsightsDialogView />
+                </DataTemplate>
+            </ctl:DeferredView.ContentTemplate>
+        </ctl:DeferredView>
         <!-- ================= 操作日志弹窗（走 DialogPopup 基类：遮罩 + 居中卡片，跨满整个窗口） ================= -->
         <ctl:DeferredView Grid.Row="0" Grid.RowSpan="2" ZIndex="200" When="{Binding IsLogOpen}">
             <ctl:DeferredView.ContentTemplate>

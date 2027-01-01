@@ -2151,6 +2151,14 @@ HomeWatchTick();
         OnPropertyChanged(nameof(HomeChipTip));
         // 天气按家庭分开记：家庭一换，天气胶囊与天气卡都切到这家自己的城市
         ApplyWeatherHome(value.Id);
+        // 数据看板布局按家庭独立保存/恢复（P1-7）
+        if (AppSettingsStore.SwitchBoardLayoutHome(value.Id))
+        {
+            ApplyTrendCardOrderToOptions(AppSettingsStore.GetTrendCardOrder());
+            SplitTrendCardOptions();
+            ReapplyTrendCardChoices();
+        }
+        OnPropertyChanged(nameof(CanCycleHomes));
         // 首次从无到有只是回填，不重复拉；用户下拉切换时才重载该家庭设备
         if (_suppressHomeReload) return;
         AppSettingsStore.SetHomeId(value.Id);
@@ -2409,6 +2417,35 @@ HomeWatchTick();
             return;
         }
         SelectedHome = home; // OnSelectedHomeChanged 里会发起加载
+    }
+
+    public bool CanCycleHomes => HomeOptions.Count > 1;
+
+    public bool PerHomeLayoutIsolated
+    {
+        get => AppSettingsStore.PerHomeLayoutIsolated;
+        set
+        {
+            if (AppSettingsStore.PerHomeLayoutIsolated == value) return;
+            AppSettingsStore.SetPerHomeLayoutIsolated(value);
+            OnPropertyChanged();
+            if (value && SelectedHome != null)
+                Log($"已开启多家庭独立看板布局（当前：{SelectedHome.Name}）");
+        }
+    }
+
+    /// <summary>一键切换到下一个家庭（多家庭快捷轮换）。</summary>
+    [RelayCommand]
+    private Task SwitchNextHomeAsync()
+    {
+        if (HomeOptions.Count <= 1) return Task.CompletedTask;
+        var idx = -1;
+        for (var i = 0; i < HomeOptions.Count; i++)
+        {
+            if (HomeOptions[i].Id == SelectedHome?.Id) { idx = i; break; }
+        }
+        var next = HomeOptions[(idx + 1) % HomeOptions.Count];
+        return SwitchHomeAsync(next);
     }
 
     /// <summary>家庭下拉切换后的重载：家庭列表已在手里，直接按选中项拉设备。</summary>
@@ -6679,6 +6716,7 @@ HomeWatchTick();
         IsLogOpen = false;
         IsDeviceReplaceOpen = false;
         IsSceneHealthOpen = false;
+        IsEnergyInsightsOpen = false;
     }
 
     /// <summary>

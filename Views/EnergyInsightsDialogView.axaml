@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
+             xmlns:svc="clr-namespace:MiHomeHub.Services"
+             xmlns:ctl="clr-namespace:MiHomeHub.Controls"
+             xmlns:views="clr-namespace:MiHomeHub.Views"
+             x:Class="MiHomeHub.Views.EnergyInsightsDialogView"
+             x:DataType="vm:MainViewModel">
+    <ctl:DialogPopup CardWidth="720" CardMaxHeight="720"
+                     Title="峰谷电价与高耗电排行"
+                     Subtitle="按实时功率估算电费成本，快速定位耗电大户"
+                     IsOpen="{Binding IsEnergyInsightsOpen}"
+                     CloseCommand="{Binding CloseEnergyInsightsCommand}">
+        <StackPanel Spacing="12">
+            <!-- 顶部三项概览 -->
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <Border Classes="Card" Padding="14,10">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="当前实时总功率" FontSize="11.5" Foreground="{DynamicResource Text3Brush}" />
+                        <TextBlock Text="{Binding EnergyTotalWattsText}" FontSize="20" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Classes="Card" Padding="14,10">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="当前电价时段" FontSize="11.5" Foreground="{DynamicResource Text3Brush}" />
+                        <TextBlock Text="{Binding EnergyCurrentPeriodText}" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Accent2Brush}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="Card" Padding="14,10">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="按当前负载估算" FontSize="11.5" Foreground="{DynamicResource Text3Brush}" />
+                        <TextBlock Text="{Binding EnergyEstDailyCostText}" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AmberTextBrush}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 峰谷电价设置卡片 -->
+            <Border Classes="Card" Padding="14,12">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                        <CheckBox IsChecked="{Binding TariffEnabled, Mode=TwoWay}"
+                                  Content="启用峰谷分时电价" FontSize="12.5"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding TariffSaveStatus}" FontSize="11.5"
+                                   VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource Accent2Brush}" />
+                        <Button Grid.Column="2" Classes="BtnGhost" Height="28" Padding="10,0"
+                                Command="{Binding RefreshEnergyInsightsCommand}">
+                            <TextBlock Text="刷新" FontSize="12" />
+                        </Button>
+                        <Button Grid.Column="3" Classes="BtnGhost" Height="28" Padding="10,0"
+                                Command="{Binding SaveTariffConfigCommand}">
+                            <TextBlock Text="保存电价" FontSize="12" />
+                        </Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="峰时 / 平价 (元/度)" FontSize="11" Foreground="{DynamicResource Text3Brush}" />
+                            <TextBox Text="{Binding TariffPeakPriceText, Mode=TwoWay}" FontSize="12.5" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="谷时 (元/度)" FontSize="11" Foreground="{DynamicResource Text3Brush}" />
+                            <TextBox Text="{Binding TariffValleyPriceText, Mode=TwoWay}"
+                                     IsEnabled="{Binding TariffEnabled}" FontSize="12.5" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="4">
+                            <TextBlock Text="峰时开始 (时)" FontSize="11" Foreground="{DynamicResource Text3Brush}" />
+                            <TextBox Text="{Binding TariffPeakStartText, Mode=TwoWay}"
+                                     IsEnabled="{Binding TariffEnabled}" FontSize="12.5" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Spacing="4">
+                            <TextBlock Text="峰时结束 (时)" FontSize="11" Foreground="{DynamicResource Text3Brush}" />
+                            <TextBox Text="{Binding TariffPeakEndText, Mode=TwoWay}"
+                                     IsEnabled="{Binding TariffEnabled}" FontSize="12.5" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding EnergySummarySubtext}" FontSize="11"
+                               Foreground="{DynamicResource Text3Brush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- 高耗电设备排行 -->
+            <ScrollViewer MaxHeight="340" IsVisible="{Binding EnergyHasDevices}">
+                <ItemsControl ItemsSource="{Binding EnergyRankingItems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="svc:PowerRankItem">
+                            <Border Classes="Card" Margin="0,0,0,8" Padding="14,10">
+                                <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="{Binding RankText}" FontSize="13.5" FontWeight="Bold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Accent2Brush}" />
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock Text="{Binding RoomDisplay}" FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Text3Brush}" />
+                                            <TextBlock Text="{Binding EnergyText}" FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Text3Brush}" />
+                                        </StackPanel>
+                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding SharePercent}"
+                                                     Height="6" CornerRadius="3"
+                                                     Foreground="{DynamicResource Accent2Brush}"
+                                                     Background="{DynamicResource Surface5Brush}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="{Binding PowerText}" FontSize="13.5" FontWeight="Bold"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="{Binding CostText}" FontSize="11"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource AmberTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <views:EmptyState IsVisible="{Binding !EnergyHasDevices}"
+                              Margin="0,14,0,14"
+                              Icon="{StaticResource GeoBolt}"
+                              Title="暂无实时功率数据"
+                              Description="当前家庭下没有上报功率或累计电量的计量设备" />
+        </StackPanel>
+    </ctl:DialogPopup>
+</UserControl>

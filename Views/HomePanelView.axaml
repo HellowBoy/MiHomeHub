@@ -226,7 +226,19 @@
                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="4,0" />
                     <!-- 家庭：选中项带强调色与行尾勾选 -->
                     <StackPanel Spacing="2">
-                        <TextBlock Classes="PanelSection" Text="家庭" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,6,2">
+                            <TextBlock Classes="PanelSection" Text="家庭" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="PanelText" Content="下一个"
+                                    Margin="0,0,8,0" VerticalAlignment="Center"
+                                    IsVisible="{Binding CanCycleHomes}"
+                                    Command="{Binding SwitchNextHomeCommand}"
+                                    ToolTip.Tip="快速切换到下一个家庭" />
+                            <CheckBox Grid.Column="2" IsChecked="{Binding PerHomeLayoutIsolated, Mode=TwoWay}"
+                                      Content="独立布局" FontSize="11"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Text3Brush}"
+                                      ToolTip.Tip="为每个家庭单独保存数据看板卡片顺序、显隐与数据源" />
+                        </Grid>
                         <ItemsControl ItemsSource="{Binding HomeOptions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="m:HomeOption">

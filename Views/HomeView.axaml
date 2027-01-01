@@ -1443,6 +1443,10 @@
                             FontSize="11.5"
                             Command="{Binding OpenScaleCenterCommand}"
                             ToolTip.Tip="用电、用水、用气、网速显示不准时，都在这里按设备校准" />
+                    <Button Classes="BtnGhost" Content="电价 · 排行" Height="26" Padding="10,0"
+                            FontSize="11.5"
+                            Command="{Binding OpenEnergyInsightsCommand}"
+                            ToolTip.Tip="设置峰谷电价并查看当前高耗电设备排行" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding EnvTrendCaption}"
                            FontSize="11" Foreground="{DynamicResource Text3Brush}"
@@ -1545,6 +1549,10 @@
                                 VerticalAlignment="Center"
                                 Command="{Binding OpenScaleCenterCommand}"
                                 ToolTip.Tip="用电、用水、用气、网速显示不准时，都在这里按设备校准" />
+                        <Button Classes="BtnGhost" Content="电价 · 排行" Height="26" Padding="10,0" FontSize="11.5"
+                                VerticalAlignment="Center"
+                                Command="{Binding OpenEnergyInsightsCommand}"
+                                ToolTip.Tip="设置峰谷电价并查看当前高耗电设备排行" />
                     </StackPanel>
                     <TextBlock Grid.Column="1" Text="{Binding EnvTrendCaption}"
                                FontSize="11" Foreground="{DynamicResource Text3Brush}"

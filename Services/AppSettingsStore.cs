@@ -391,6 +391,26 @@ public static class AppSettingsStore
     /// <summary>用户收藏/置顶的常用设备 DID 列表。</summary>
     public static string[] FavoriteDeviceDids { get; private set; } = Array.Empty<string>();
 
+    // ===== P1-6: 峰谷电价配置 =====
+    public static bool TariffEnabled { get; private set; } = true;
+    public static double TariffPeakPrice { get; private set; } = 0.65;
+    public static double TariffValleyPrice { get; private set; } = 0.32;
+    public static int TariffPeakStartHour { get; private set; } = 8;
+    public static int TariffPeakEndHour { get; private set; } = 22;
+
+    // ===== P1-7: 多家庭数据看板布局隔离 =====
+    public sealed class HomeBoardLayout
+    {
+        public Dictionary<string, bool> TrendCards { get; set; } = new(StringComparer.Ordinal);
+        public List<string> TrendCardOrder { get; set; } = new();
+        public Dictionary<string, string> TrendSources { get; set; } = new(StringComparer.Ordinal);
+        public bool DataBoardHidden { get; set; }
+    }
+
+    public static bool PerHomeLayoutIsolated { get; private set; } = true;
+    private static Dictionary<string, HomeBoardLayout> _homeBoardLayouts = new(StringComparer.Ordinal);
+    private static string _activeBoardLayoutHomeId = "";
+
     /// <summary>是否启用电脑状态（锁屏/解锁/休眠/唤醒/启动）联动米家场景。</summary>
     public static bool PcLinkageEnabled { get; private set; }
     public static string PcLockSceneId { get; private set; } = "";
@@ -1039,6 +1059,41 @@ public static class AppSettingsStore
                         dids.Add(did);
                 FavoriteDeviceDids = dids.Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal).ToArray();
             }
+            if (root.TryGetProperty("tariffEnabled", out var te))
+                TariffEnabled = te.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("tariffPeakPrice", out var tpp) && tpp.TryGetDouble(out var tppv) && tppv >= 0 && tppv <= 20)
+                TariffPeakPrice = Math.Round(tppv, 4);
+            if (root.TryGetProperty("tariffValleyPrice", out var tvp) && tvp.TryGetDouble(out var tvpv) && tvpv >= 0 && tvpv <= 20)
+                TariffValleyPrice = Math.Round(tvpv, 4);
+            if (root.TryGetProperty("tariffPeakStartHour", out var tps) && tps.TryGetInt32(out var tpsv) && tpsv is >= 0 and <= 23)
+                TariffPeakStartHour = tpsv;
+            if (root.TryGetProperty("tariffPeakEndHour", out var tpeEl) && tpeEl.TryGetInt32(out var tpev) && tpev is >= 0 and <= 24)
+                TariffPeakEndHour = tpev;
+            if (root.TryGetProperty("perHomeLayoutIsolated", out var phli))
+                PerHomeLayoutIsolated = phli.ValueKind != JsonValueKind.False;
+            if (root.TryGetProperty("homeBoardLayouts", out var hbl) && hbl.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in hbl.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind != JsonValueKind.Object) continue;
+                    var layout = new HomeBoardLayout();
+                    if (prop.Value.TryGetProperty("trendCards", out var htc) && htc.ValueKind == JsonValueKind.Object)
+                        foreach (var cardProp in htc.EnumerateObject())
+                            layout.TrendCards[cardProp.Name] = cardProp.Value.ValueKind == JsonValueKind.True;
+                    if (prop.Value.TryGetProperty("trendCardOrder", out var htco) && htco.ValueKind == JsonValueKind.Array)
+                        foreach (var item in htco.EnumerateArray())
+                            if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } k && !layout.TrendCardOrder.Contains(k))
+                                layout.TrendCardOrder.Add(k);
+                    if (prop.Value.TryGetProperty("trendSources", out var hts) && hts.ValueKind == JsonValueKind.Object)
+                        foreach (var srcProp in hts.EnumerateObject())
+                            if (srcProp.Value.ValueKind == JsonValueKind.String && srcProp.Value.GetString() is { Length: > 0 } did)
+                                layout.TrendSources[srcProp.Name] = did;
+                    if (prop.Value.TryGetProperty("dataBoardHidden", out var hdbh))
+                        layout.DataBoardHidden = hdbh.ValueKind == JsonValueKind.True;
+                    _homeBoardLayouts[prop.Name] = layout;
+                }
+            }
+            _activeBoardLayoutHomeId = HomeId;
             if (root.TryGetProperty("pcLinkageEnabled", out var pcl))
                 PcLinkageEnabled = pcl.ValueKind == JsonValueKind.True;
             if (root.TryGetProperty("pcLockSceneId", out var pcLock) && pcLock.ValueKind == JsonValueKind.String)
@@ -1774,6 +1829,78 @@ public static class AppSettingsStore
         Save();
         return added;
     }
+
+    public static EnergyTariffConfig GetTariffConfig() => new()
+    {
+        Enabled = TariffEnabled,
+        PeakPrice = TariffPeakPrice,
+        ValleyPrice = TariffValleyPrice,
+        PeakStartHour = TariffPeakStartHour,
+        PeakEndHour = TariffPeakEndHour
+    };
+
+    public static void SetTariffConfig(bool enabled, double peakPrice, double valleyPrice, int peakStartHour, int peakEndHour)
+    {
+        TariffEnabled = enabled;
+        TariffPeakPrice = Math.Round(Math.Clamp(peakPrice, 0, 20), 4);
+        TariffValleyPrice = Math.Round(Math.Clamp(valleyPrice, 0, 20), 4);
+        TariffPeakStartHour = Math.Clamp(peakStartHour, 0, 23);
+        TariffPeakEndHour = Math.Clamp(peakEndHour, 0, 24);
+        Save();
+    }
+
+    public static void SetPerHomeLayoutIsolated(bool isolated)
+    {
+        if (PerHomeLayoutIsolated == isolated) return;
+        PerHomeLayoutIsolated = isolated;
+        if (isolated && !string.IsNullOrEmpty(HomeId))
+            SaveCurrentBoardLayoutTo(HomeId);
+        Save();
+    }
+
+    public static void SaveCurrentBoardLayoutTo(string homeId)
+    {
+        if (string.IsNullOrWhiteSpace(homeId)) return;
+        _homeBoardLayouts[homeId] = new HomeBoardLayout
+        {
+            TrendCards = new Dictionary<string, bool>(_trendCards, StringComparer.Ordinal),
+            TrendCardOrder = new List<string>(_trendCardOrder),
+            TrendSources = new Dictionary<string, string>(_trendSources, StringComparer.Ordinal),
+            DataBoardHidden = DataBoardHidden
+        };
+    }
+
+    /// <summary>
+    /// 切换家庭时保存旧家庭看板布局并载入目标家庭已保存的独立布局。
+    /// 若目标家庭尚无专属布局，则保留当前布局作为其初始快照。
+    /// 返回 true 表示实际发生了布局切换（调用方应刷新看板）。
+    /// </summary>
+    public static bool SwitchBoardLayoutHome(string? newHomeId)
+    {
+        var next = (newHomeId ?? "").Trim();
+        if (!PerHomeLayoutIsolated || next.Length == 0) return false;
+        if (string.Equals(_activeBoardLayoutHomeId, next, StringComparison.Ordinal)) return false;
+
+        if (!string.IsNullOrEmpty(_activeBoardLayoutHomeId))
+            SaveCurrentBoardLayoutTo(_activeBoardLayoutHomeId);
+
+        _activeBoardLayoutHomeId = next;
+        if (_homeBoardLayouts.TryGetValue(next, out var saved))
+        {
+            _trendCards = new Dictionary<string, bool>(saved.TrendCards, StringComparer.Ordinal);
+            _trendCardOrder = new List<string>(saved.TrendCardOrder);
+            _trendSources = new Dictionary<string, string>(saved.TrendSources, StringComparer.Ordinal);
+            DataBoardHidden = saved.DataBoardHidden;
+            Save();
+            return true;
+        }
+
+        SaveCurrentBoardLayoutTo(next);
+        Save();
+        return false;
+    }
+
+    public static int SavedHomeLayoutCount => _homeBoardLayouts.Count;
 
     public static void SetPcLinkageEnabled(bool enabled)
     {
@@ -2970,6 +3097,22 @@ public static class AppSettingsStore
             offlineNotifiedDids = OfflineNotifiedDids,
             mutedOfflineDids = MutedOfflineDids,
             favoriteDeviceDids = FavoriteDeviceDids,
+            tariffEnabled = TariffEnabled,
+            tariffPeakPrice = TariffPeakPrice,
+            tariffValleyPrice = TariffValleyPrice,
+            tariffPeakStartHour = TariffPeakStartHour,
+            tariffPeakEndHour = TariffPeakEndHour,
+            perHomeLayoutIsolated = PerHomeLayoutIsolated,
+            homeBoardLayouts = _homeBoardLayouts.ToDictionary(
+                kv => kv.Key,
+                kv => new
+                {
+                    trendCards = kv.Value.TrendCards,
+                    trendCardOrder = kv.Value.TrendCardOrder,
+                    trendSources = kv.Value.TrendSources,
+                    dataBoardHidden = kv.Value.DataBoardHidden
+                },
+                StringComparer.Ordinal),
             pcLinkageEnabled = PcLinkageEnabled,
             pcLockSceneId = PcLockSceneId,
             pcUnlockSceneId = PcUnlockSceneId,
