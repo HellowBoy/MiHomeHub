@@ -99,4 +99,39 @@ public sealed class McpServerUpgradesTests
         var errRoot = JsonNode.Parse(errBody!)!;
         Assert.Equal(-32602, errRoot["error"]!["code"]!.GetValue<int>());
     }
+
+    [Fact]
+    public async Task HubTools_ReadOnlyToolsExposedAndExecutable()
+    {
+        using var server = CreateServer();
+
+        var (_, listBody) = await server.HandleJsonRpcAsync("{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/list\"}");
+        var tools = JsonNode.Parse(listBody!)!["result"]!["tools"]!.AsArray();
+        Assert.Contains(tools, t => t!["name"]!.GetValue<string>() == "scene_health_check");
+        Assert.Contains(tools, t => t!["name"]!.GetValue<string>() == "energy_tariff_ranking");
+        Assert.Contains(tools, t => t!["name"]!.GetValue<string>() == "offline_diagnostics");
+        Assert.Contains(tools, t => t!["name"]!.GetValue<string>() == "list_favorites");
+        Assert.Contains(tools, t => t!["name"]!.GetValue<string>() == "away_check_status");
+        Assert.Contains(tools, t => t!["name"]!.GetValue<string>() == "maintenance_alerts");
+
+        // allowWrite=false 时不暴露写工具
+        Assert.DoesNotContain(tools, t => t!["name"]!.GetValue<string>() == "toggle_favorite_device");
+
+        var (_, callBody) = await server.HandleJsonRpcAsync(
+            "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"energy_tariff_ranking\",\"arguments\":{\"top\":5}}}");
+        var callRoot = JsonNode.Parse(callBody!)!;
+        Assert.False(callRoot["result"]!["isError"]!.GetValue<bool>());
+        Assert.Contains("\"totalWatts\":18", callRoot["result"]!["content"]![0]!["text"]!.GetValue<string>());
+
+        var (_, healthBody) = await server.HandleJsonRpcAsync(
+            "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\",\"params\":{\"name\":\"scene_health_check\",\"arguments\":{}}}");
+        var healthRoot = JsonNode.Parse(healthBody!)!;
+        Assert.False(healthRoot["result"]!["isError"]!.GetValue<bool>());
+        Assert.Contains("\"totalScenes\":1", healthRoot["result"]!["content"]![0]!["text"]!.GetValue<string>());
+
+        var (_, deniedBody) = await server.HandleJsonRpcAsync(
+            "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":{\"name\":\"toggle_favorite_device\",\"arguments\":{\"did\":\"d1\"}}}");
+        var deniedRoot = JsonNode.Parse(deniedBody!)!;
+        Assert.True(deniedRoot["result"]!["isError"]!.GetValue<bool>());
+    }
 }

@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Feiyu
+// Copyright (C) 2026-2027 HellowBoy
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -59,6 +60,8 @@ public static class McpToolAdapter
                 ["inputSchema"] = schema ?? new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
             });
         }
+        foreach (var extra in McpHubTools.BuildToolsJson(allowWrite))
+            arr.Add(extra);
         return arr;
     }
 
@@ -73,6 +76,9 @@ public static class McpToolAdapter
         var name = (toolName ?? "").Trim();
         if (name.Length == 0)
             return ErrorResult("缺少工具名称 name");
+
+        if (McpHubTools.IsHandled(name))
+            return McpHubTools.Execute(name, arguments, ctx, allowWrite);
 
         if (AiHomeTools.InteractiveSpecs.Any(s => string.Equals(s.Name, name, StringComparison.Ordinal)))
             return ErrorResult($"工具「{name}」仅限内置 AI 管家交互使用，MCP 暂不支持");

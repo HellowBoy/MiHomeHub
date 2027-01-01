@@ -1823,6 +1823,15 @@ public static class AppSettingsStore
         Save();
     }
 
+    public static void UnmuteOfflineDid(string did)
+    {
+        if (string.IsNullOrEmpty(did) || MutedOfflineDids.Length == 0) return;
+        var next = MutedOfflineDids.Where(d => !string.Equals(d, did, StringComparison.Ordinal)).ToArray();
+        if (next.Length == MutedOfflineDids.Length) return;
+        MutedOfflineDids = next;
+        Save();
+    }
+
     public static void ClearMutedOfflineDids()
     {
         if (MutedOfflineDids.Length == 0) return;
