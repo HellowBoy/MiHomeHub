@@ -2428,6 +2428,13 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         || (Name ?? "").Contains("香薰", StringComparison.Ordinal)
         || (Name ?? "").Contains("加湿", StringComparison.Ordinal);
 
+    /// <summary>是否空气净化器（用于抽屉展示洁净气流环动画）。</summary>
+    [JsonIgnore] public bool IsAirPurifier =>
+        Category is "air-purifier"
+        || (Model ?? "").Contains("airpurifier", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("purifier", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("净化器", StringComparison.Ordinal);
+
     /// <summary>是否第三方家电（洗衣机 / 干衣机 / 蒸烤箱 / 第三方洗碗机）：抽屉显示运行状态卡，不套空调面板。</summary>
     [JsonIgnore] public bool IsAppliance => Category is "washer" or "dryer" or "oven"
                                             || (Category == "dishwasher" && IsThirdParty);

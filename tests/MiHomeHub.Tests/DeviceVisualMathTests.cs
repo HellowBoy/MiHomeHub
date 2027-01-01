@@ -88,4 +88,12 @@ public sealed class DeviceVisualMathTests
         Assert.True(door.R > door.B);
         Assert.True(motion.G > motion.R);
     }
+
+    [Fact]
+    public void FanVisual_AngularVelocityClampsAndScalesWithSpeed()
+    {
+        Assert.Equal(0.0, FanVisual.AngularVelocityDegPerSec(-0.5), 2);
+        Assert.Equal(270.0, FanVisual.AngularVelocityDegPerSec(0.5), 2);
+        Assert.Equal(540.0, FanVisual.AngularVelocityDegPerSec(1.5), 2);
+    }
 }

@@ -3189,6 +3189,22 @@
                 IsVisible="{Binding DrawerDevice.IsDiffuserOrHumidifier}">
             <ctl:DiffuserVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
         </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsFan}">
+            <ctl:FanVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsAirPurifier}">
+            <ctl:PurifierVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsHeater}">
+            <ctl:HeaterVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsVacuum}">
+            <ctl:VacuumVisual Height="112" IsActive="{Binding DrawerDevice.IsOn}" />
+        </Border>
         <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                 IsVisible="{Binding DrawerDevice.IsValveDevice}">
             <StackPanel Spacing="11">
