@@ -96,3 +96,8 @@ Copyright (C) 2026 Feiyu
 - 新增壁挂式温控面板动画，重设计多模网关拓扑脉冲动画，并补齐温湿度/光照/人体雷达/水浸/烟感燃气等全品类传感器专属动画。
 - 完善本地 HTTP MCP 服务：新增 Resources、Prompts、Origin 防 DNS 重绑定校验与 8 个 MiHomeHub 原生工具，并更新设置页与 README 说明。
 - 所有修改依 **GPL-3.0-only** 许可证提供，完整源码托管于 https://github.com/HellowBoy/MiHomeHub 。
+
+2027-01-01（`v1.2.2` 发布 · 维护者：HellowBoy）：
+
+- 内置 8 个纯文本提示型 `SKILL.md` 技能（全屋健康体检、峰谷电价与能耗审计、离家前安全检查、场景与自动化编排助手、摄像头巡检助手、3D 户型与摆设向导、设备离线与局域网排查、外部 MCP 接入向导），支持用户安装同名自定义技能覆盖。
+- 所有修改依 **GPL-3.0-only** 许可证提供，完整源码托管于 https://github.com/HellowBoy/MiHomeHub 。
