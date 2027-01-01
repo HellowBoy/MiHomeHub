@@ -86,6 +86,16 @@ public partial class MainViewModel
                 if (action.IsDelay)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(action.DelaySeconds, 1, 86_400)));
+                    if (_client == null || !IsLoggedIn)
+                    {
+                        Log($"联动「{rule.DisplayName}」延迟期间已退出登录，后续动作已中止");
+                        return;
+                    }
+                    if (!EnsureTimerRunner().Timers.Any(t => t.Id == rule.Id && t.Enabled))
+                    {
+                        Log($"联动「{rule.DisplayName}」延迟期间已被停用或删除，后续动作已中止");
+                        return;
+                    }
                     ok++;
                     continue;
                 }
@@ -114,6 +124,8 @@ public partial class MainViewModel
                 ? rule.ActionSummary
                 : ok > 0 ? $"{ok} 项成功、{fail} 项失败" : $"{fail} 项动作都没有执行成功";
             HotkeyToast.Show($"联动 · {rule.DisplayName}", body, toastKind, HotkeyToastGlyph.Clock);
+            EventBridgeService.PublishIfEnabled("scene.executed", $"联动 · {rule.DisplayName}", body,
+                new { mode = "linkage", id = rule.Id, ok, fail });
         }
         catch (Exception ex)
         {

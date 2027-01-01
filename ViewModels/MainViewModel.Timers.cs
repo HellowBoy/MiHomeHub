@@ -160,11 +160,15 @@ public partial class MainViewModel
                 ? $"{result.Ok} 项成功、{result.Fail} 项失败"
                 : $"{result.Fail} 项动作都没有执行成功";
         HotkeyToast.Show($"定时 · {name}", toastBody, toastKind, HotkeyToastGlyph.Clock);
+        EventBridgeService.PublishIfEnabled("scene.executed", $"定时 · {name}", toastBody,
+            new { mode = "timer", id = result.Timer.Id, ok = result.Ok, fail = result.Fail });
     }
 
     /// <summary>执行一条动作：设备直接写属性，执行场景走米家手动场景下发。</summary>
     private async Task ExecuteTimerActionAsync(HomeTimerAction action)
     {
+        if (_client == null || !IsLoggedIn)
+            throw new InvalidOperationException("当前未登录米家");
         if (action.IsScene)
         {
             var scene = _scenes.FirstOrDefault(s => string.Equals(s.SceneId, action.SceneId, StringComparison.Ordinal));
@@ -357,7 +361,8 @@ public partial class MainViewModel
         // 副本沿用原定时的自定义图标
         CustomIconStore.Copy(CustomIconStore.TimerScope, source.Id, CustomIconStore.TimerScope, copy.Id);
         RebuildTimerCards();
-        Log($"已新建定时副本「{copy.DisplayName}」（默认暂停）");
+        var kindLabel = copy.Mode == HomeTimerMode.Condition ? "联动" : "定时";
+        Log($"已新建{kindLabel}副本「{copy.DisplayName}」（默认暂停）");
     }
 
     private static HomeTimerAction CloneTimerAction(HomeTimerAction a) => new()
