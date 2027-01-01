@@ -6678,6 +6678,7 @@ HomeWatchTick();
         IsHomeOpen = false;
         IsLogOpen = false;
         IsDeviceReplaceOpen = false;
+        IsSceneHealthOpen = false;
     }
 
     /// <summary>

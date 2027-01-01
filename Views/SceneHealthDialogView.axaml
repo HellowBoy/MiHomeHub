@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
+             xmlns:svc="clr-namespace:MiHomeHub.Services"
+             xmlns:ctl="clr-namespace:MiHomeHub.Controls"
+             xmlns:views="clr-namespace:MiHomeHub.Views"
+             x:Class="MiHomeHub.Views.SceneHealthDialogView"
+             x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.HealthChip">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="CornerRadius" Value="15"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.HealthChip:pointerover">
+            <Setter Property="Background" Value="{DynamicResource RaisedBtnHoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RaisedBtnHoverLineBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <Style Selector="Button.HealthChip.on">
+            <Setter Property="Background" Value="{DynamicResource SelBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SelBgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SelTextBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ctl:DialogPopup CardWidth="740" CardMaxHeight="700"
+                     Title="健康体检"
+                     Subtitle="扫描场景与自动化中的失效设备、离线引用与配置隐患"
+                     IsOpen="{Binding IsSceneHealthOpen}"
+                     CloseCommand="{Binding CloseSceneHealthCommand}">
+        <StackPanel Spacing="12">
+            <!-- 汇总条 -->
+            <Border Classes="Card" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding SceneHealthSummary}" FontSize="12.5"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Text2Brush}" />
+                    <Button Grid.Column="1" Classes="BtnGhost" Height="28" Padding="10,0"
+                            Command="{Binding CopySceneHealthReportCommand}"
+                            ToolTip.Tip="复制完整体检报告到剪贴板">
+                        <TextBlock Text="复制报告" FontSize="12" />
+                    </Button>
+                    <Button Grid.Column="2" Classes="BtnGhost" Height="28" Padding="10,0"
+                            Command="{Binding RescanSceneHealthCommand}"
+                            ToolTip.Tip="重新扫描当前场景与自动化">
+                        <TextBlock Text="重新扫描" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- 筛选胶囊 -->
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*" ColumnSpacing="8">
+                <Button Classes="HealthChip" Classes.on="{Binding IsHealthFilterAll}"
+                        Command="{Binding SelectHealthFilterCommand}" CommandParameter="all">
+                    <TextBlock Text="{Binding SceneHealthTotalIssues, StringFormat='全部 {0}'}" />
+                </Button>
+                <Button Grid.Column="1" Classes="HealthChip" Classes.on="{Binding IsHealthFilterError}"
+                        Command="{Binding SelectHealthFilterCommand}" CommandParameter="error">
+                    <TextBlock Text="{Binding SceneHealthErrorCount, StringFormat='严重 {0}'}" />
+                </Button>
+                <Button Grid.Column="2" Classes="HealthChip" Classes.on="{Binding IsHealthFilterWarning}"
+                        Command="{Binding SelectHealthFilterCommand}" CommandParameter="warning">
+                    <TextBlock Text="{Binding SceneHealthWarningCount, StringFormat='警告 {0}'}" />
+                </Button>
+                <Button Grid.Column="3" Classes="HealthChip" Classes.on="{Binding IsHealthFilterInfo}"
+                        Command="{Binding SelectHealthFilterCommand}" CommandParameter="info">
+                    <TextBlock Text="{Binding SceneHealthInfoCount, StringFormat='提示 {0}'}" />
+                </Button>
+                <TextBlock Grid.Column="4" Text="{Binding SceneHealthCopyStatus}" FontSize="11.5"
+                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Accent2Brush}" />
+            </Grid>
+
+            <!-- 问题列表 -->
+            <ScrollViewer MaxHeight="440" IsVisible="{Binding !SceneHealthIsEmpty}">
+                <ItemsControl ItemsSource="{Binding SceneHealthItems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="svc:SceneHealthIssue">
+                            <Border Classes="Card" Margin="0,0,0,8" Padding="14,11">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <!-- 严重度竖条 -->
+                                    <Panel VerticalAlignment="Stretch" Width="4">
+                                        <Border CornerRadius="2" IsVisible="{Binding IsError}"
+                                                Background="{DynamicResource DangerBrush}" />
+                                        <Border CornerRadius="2" IsVisible="{Binding IsWarning}"
+                                                Background="{DynamicResource AmberTextBrush}" />
+                                        <Border CornerRadius="2" IsVisible="{Binding IsInfo}"
+                                                Background="{DynamicResource Accent2Brush}" />
+                                    </Panel>
+
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border CornerRadius="6" Padding="6,2" IsVisible="{Binding IsError}"
+                                                    Background="{DynamicResource DangerSoftBrush}">
+                                                <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource DangerBrush}" />
+                                            </Border>
+                                            <Border CornerRadius="6" Padding="6,2" IsVisible="{Binding IsWarning}"
+                                                    Background="{DynamicResource Surface5Brush}">
+                                                <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AmberTextBrush}" />
+                                            </Border>
+                                            <Border CornerRadius="6" Padding="6,2" IsVisible="{Binding IsInfo}"
+                                                    Background="{DynamicResource AccentSoftBrush}">
+                                                <TextBlock Text="{Binding KindLabel}" FontSize="10.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Accent2Brush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding SceneTypeLabel}" FontSize="11"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Text3Brush}" />
+                                            <TextBlock Text="{Binding SceneName}" FontSize="13.5" FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextBrush}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="12"
+                                                   Foreground="{DynamicResource Text2Brush}" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="11.5" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Text3Brush}" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Classes="BtnGhost" Height="28" Padding="10,0"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).EditHealthSceneCommand}"
+                                            CommandParameter="{Binding}">
+                                        <TextBlock Text="编辑" FontSize="12" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 空状态 -->
+            <views:EmptyState IsVisible="{Binding SceneHealthIsEmpty}"
+                              Margin="0,18,0,18"
+                              Icon="{StaticResource GeoBolt}"
+                              Title="{Binding SceneHealthEmptyTitle}"
+                              Description="{Binding SceneHealthEmptyDesc}" />
+        </StackPanel>
+    </ctl:DialogPopup>
+</UserControl>
