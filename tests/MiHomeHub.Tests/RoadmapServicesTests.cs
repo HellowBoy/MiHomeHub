@@ -35,21 +35,6 @@ public sealed class RoadmapServicesTests
     }
 
     [Fact]
-    public void UiPresetCatalog_ContainsValidUniquePresets()
-    {
-        Assert.True(UiPresetCatalog.All.Count >= 4);
-        foreach (var preset in UiPresetCatalog.All)
-        {
-            Assert.False(string.IsNullOrWhiteSpace(preset.Id));
-            Assert.False(string.IsNullOrWhiteSpace(preset.Title));
-            Assert.StartsWith("#", preset.AccentHex);
-            Assert.NotEmpty(preset.VisibleTrendKeys);
-            Assert.Equal(preset.Id, UiPresetCatalog.Find(preset.Id)?.Id);
-        }
-        Assert.Null(UiPresetCatalog.Find("nonexistent-preset"));
-    }
-
-    [Fact]
     public void EventBridgeService_FilterAndPayloadSerialization()
     {
         Assert.True(EventBridgeService.MatchesFilter("all", "device.on"));

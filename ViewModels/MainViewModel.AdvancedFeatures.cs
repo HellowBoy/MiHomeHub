@@ -84,36 +84,6 @@ public partial class MainViewModel
         }
     }
 
-    // ===== P2-9: 主题与仪表盘预设 =====
-    public IReadOnlyList<UiPreset> UiPresets => UiPresetCatalog.All;
-
-    [ObservableProperty] private string _presetApplyStatus = "";
-
-    [RelayCommand]
-    private void ApplyUiPreset(UiPreset? preset)
-    {
-        if (preset == null) return;
-
-        ThemeMode = preset.Theme;
-        Accent.Hex = preset.AccentHex;
-
-        var visibleSet = new HashSet<string>(preset.VisibleTrendKeys, StringComparer.Ordinal);
-        foreach (var key in UiPresetCatalog.AllTrendKeys)
-            AppSettingsStore.SetTrendCardShown(key, visibleSet.Contains(key));
-
-        var ordered = preset.VisibleTrendKeys
-            .Concat(UiPresetCatalog.AllTrendKeys.Where(k => !visibleSet.Contains(k)))
-            .ToList();
-        AppSettingsStore.SetTrendCardOrder(ordered);
-
-        ApplyTrendCardOrderToOptions(AppSettingsStore.GetTrendCardOrder());
-        SplitTrendCardOptions();
-        ReapplyTrendCardChoices();
-
-        PresetApplyStatus = $"已应用「{preset.Title}」预设";
-        Log($"已应用主题与仪表盘预设：{preset.Title}");
-    }
-
     // ===== P2-10: Webhook / MQTT HTTP 事件桥接 =====
     [ObservableProperty] private string _bridgeTestStatus = "";
     [ObservableProperty] private bool _bridgeTestBusy;
