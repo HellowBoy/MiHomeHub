@@ -3190,6 +3190,19 @@
             <ctl:DiffuserVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
         </Border>
         <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.ShowEnvSensorVisualCard}">
+            <ctl:SensorVisual Height="104"
+                              IsTriggered="{Binding DrawerDevice.SensorActive}"
+                              KindText="{Binding DrawerDevice.SensorKindText}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.ShowStandaloneLightVisual}">
+            <ctl:LightGlowVisual Height="104"
+                                 IsOn="{Binding DrawerDevice.IsOn}"
+                                 Brightness="100"
+                                 ColorTemp="4000" />
+        </Border>
+        <Border Classes="DrCard"
                 IsVisible="{Binding DrawerDevice.IsFan}">
             <ctl:FanVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
         </Border>

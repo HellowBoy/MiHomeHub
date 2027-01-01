@@ -807,10 +807,73 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         || Model.Contains("sensor_occupy", StringComparison.OrdinalIgnoreCase)
         || Model.Contains("fence", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>传感器类型文案，用在状态卡的副标题上。</summary>
+    /// <summary>是否水浸传感器 / 水浸卫士。</summary>
+    [JsonIgnore] public bool IsWaterLeakSensor =>
+        Category is "submersion-sensor" or "water-sensor" or "water-leak"
+        || (Model ?? "").Contains("submersion", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("water_leak", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("flood", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("水浸", StringComparison.Ordinal)
+        || (Name ?? "").Contains("水侵", StringComparison.Ordinal)
+        || (Name ?? "").Contains("漏水", StringComparison.Ordinal);
+
+    /// <summary>是否天然气卫士 / 燃气报警器（排除燃气热水器）。</summary>
+    [JsonIgnore] public bool IsGasSensor =>
+        !IsWaterHeater
+        && (Category is "gas-sensor"
+            || (Model ?? "").Contains("sensor_gas", StringComparison.OrdinalIgnoreCase)
+            || (Model ?? "").Contains("gas_sensor", StringComparison.OrdinalIgnoreCase)
+            || (Model ?? "").Contains("natgas", StringComparison.OrdinalIgnoreCase)
+            || (Name ?? "").Contains("天然气", StringComparison.Ordinal)
+            || (Name ?? "").Contains("燃气卫士", StringComparison.Ordinal)
+            || (Name ?? "").Contains("燃气报警", StringComparison.Ordinal)
+            || (Name ?? "").Contains("煤气", StringComparison.Ordinal)
+            || (Name ?? "").Contains("甲烷", StringComparison.Ordinal));
+
+    /// <summary>是否烟雾报警器 / 烟感卫士。</summary>
+    [JsonIgnore] public bool IsSmokeSensor =>
+        Category is "smoke-sensor"
+        || (Model ?? "").Contains("sensor_smoke", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("smoke", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("烟感", StringComparison.Ordinal)
+        || (Name ?? "").Contains("烟雾", StringComparison.Ordinal);
+
+    /// <summary>是否温湿度传感器 / 温湿度计（排除空调、温控器与热水器）。</summary>
+    [JsonIgnore] public bool IsTempHumiditySensor =>
+        !IsAc && !IsThermostatDevice && !IsWaterHeater
+        && (Category is "temperature-humidity-sensor" or "thermometer"
+            || (Model ?? "").Contains("sensor_ht", StringComparison.OrdinalIgnoreCase)
+            || (Model ?? "").Contains("temp_humidity", StringComparison.OrdinalIgnoreCase)
+            || (Model ?? "").Contains("ht_sensor", StringComparison.OrdinalIgnoreCase)
+            || (Name ?? "").Contains("温湿度", StringComparison.Ordinal)
+            || (Name ?? "").Contains("温度计", StringComparison.Ordinal)
+            || (Name ?? "").Contains("湿度计", StringComparison.Ordinal));
+
+    /// <summary>是否光照度传感器。</summary>
+    [JsonIgnore] public bool IsLightLuxSensor =>
+        Category is "illumination-sensor" or "light-sensor"
+        || (Model ?? "").Contains("illumination", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("light_sensor", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("光照", StringComparison.Ordinal);
+
+    /// <summary>是否在抽屉展示独立的环境/安防传感器动画卡片（避免与人体/门窗状态卡重复）。</summary>
+    [JsonIgnore] public bool ShowEnvSensorVisualCard =>
+        !HasSensorCard
+        && (IsWaterLeakSensor || IsGasSensor || IsSmokeSensor || IsTempHumiditySensor || IsLightLuxSensor);
+
+    /// <summary>是否在抽屉展示独立的灯具动画卡片（用于被标记为灯但没有亮度/色温面板的开关/灯带）。</summary>
+    [JsonIgnore] public bool ShowStandaloneLightVisual =>
+        !ShowLightPanel && IsLightLike;
+
+    /// <summary>传感器类型文案，用在状态卡与动画卡片的分类识别上。</summary>
     [JsonIgnore]
     public string SensorKindText => IsContactSensor ? "门窗传感器"
         : IsFenceSensor ? "电子围栏传感器"
+        : IsWaterLeakSensor ? "水浸卫士"
+        : IsGasSensor ? "天然气卫士"
+        : IsSmokeSensor ? "烟感报警器"
+        : IsTempHumiditySensor ? "温湿度传感器"
+        : IsLightLuxSensor ? "光照度传感器"
         : IsPresenceLike ? "人在传感器" : IsMotionSensor ? "人体传感器" : "传感器";
 
     /// <summary>这类传感器在做什么，一句话说明。</summary>
@@ -2431,8 +2494,9 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         Category is "humidifier"
         || (Model ?? "").Contains("humidifier", StringComparison.OrdinalIgnoreCase)
         || (Model ?? "").Contains("diffuser", StringComparison.OrdinalIgnoreCase)
-        || (Model ?? "").Contains("aromatherap", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("aroma", StringComparison.OrdinalIgnoreCase)
         || (Name ?? "").Contains("香薰", StringComparison.Ordinal)
+        || (Name ?? "").Contains("香蒸", StringComparison.Ordinal)
         || (Name ?? "").Contains("加湿", StringComparison.Ordinal);
 
     /// <summary>是否空气净化器（用于抽屉展示洁净气流环动画）。</summary>
