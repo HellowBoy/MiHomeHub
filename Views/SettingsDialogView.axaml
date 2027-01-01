@@ -504,7 +504,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                 <!-- 引导教程：首次启动自动弹出一次，用户随时可在此重新查看 -->
                 <!-- 电脑状态联动：锁屏/解锁/休眠/唤醒/启动自动执行米家场景 -->
                 <Border Classes="Card">
-                    <StackPanel Spacing="14">
+                    <StackPanel Spacing="16">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <Border Classes="SetIc" Background="{DynamicResource AccentSoftBrush}">
                                 <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -519,7 +519,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                 <TextBlock Text="锁屏、解锁、休眠、唤醒或启动软件时自动执行指定的米家手动场景"
                                            Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ToggleSwitch Grid.Column="2" Classes="Pill" VerticalAlignment="Center"
+                            <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                           IsChecked="{Binding PcLinkageEnabled, Mode=TwoWay}" />
                         </Grid>
                         <StackPanel Spacing="10" IsVisible="{Binding PcLinkageEnabled}">
@@ -887,20 +887,30 @@ Tag="3" Click="OnTabClick" Content="外观" />
 
                 <!-- P1-5：局域网本地控制优先 -->
                 <Border Classes="Card">
-                    <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="局域网本地控制优先" FontSize="13.5" FontWeight="Normal"
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource GreenSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource GreenBrush}" StrokeThickness="1.8"
+                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                              Data="M4.5,9.5 A11,11 0 0 1 19.5,9.5 M7.8,13 A6.5,6.5 0 0 1 16.2,13 M12,17.2 L12.01,17.2" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="局域网本地控制优先" FontSize="14.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
                                 <TextBlock Text="对支持 miIO 协议且同网段可达的设备优先走本地直连，超时自动回退云端"
-                                           Classes="Hint Sub" TextWrapping="Wrap" />
+                                           Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ToggleButton Grid.Column="1" Classes="Switch" VerticalAlignment="Center"
+                            <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                           IsChecked="{Binding LanControlEnabled}" />
                         </Grid>
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Opacity="0.6" />
                         <Grid ColumnDefinitions="Auto,96,Auto,*" ColumnSpacing="10">
-                            <TextBlock Text="超时(ms)" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Text3Brush}" />
+                            <TextBlock Text="超时 (ms)" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Text2Brush}" />
                             <TextBox Grid.Column="1" Text="{Binding LanControlTimeoutText, Mode=TwoWay}"
                                      FontSize="12" Height="32" />
                             <Button Grid.Column="2" Classes="BtnGhost" Height="32" Padding="12,0"
@@ -917,28 +927,38 @@ Tag="3" Click="OnTabClick" Content="外观" />
 
                 <!-- P2-10：Webhook / MQTT HTTP 事件桥接 -->
                 <Border Classes="Card">
-                    <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="Webhook / 事件桥接" FontSize="13.5" FontWeight="Normal"
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource BlueSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource BlueBrush}" StrokeThickness="1.8"
+                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                              Data="M10,14.2 A4.2,4.2 0 0 0 16,14.2 L19.2,11 A4.2,4.2 0 0 0 13.2,5 L11.6,6.6 M14,9.8 A4.2,4.2 0 0 0 8,9.8 L4.8,13 A4.2,4.2 0 0 0 10.8,19.2 L12.4,17.6" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="Webhook / 事件桥接" FontSize="14.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
                                 <TextBlock Text="向 Home Assistant、Node-RED、n8n 或 MQTT HTTP Bridge 推送事件 JSON"
-                                           Classes="Hint Sub" TextWrapping="Wrap" />
+                                           Classes="Hint Sub" Margin="0,2,0,0" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ToggleButton Grid.Column="1" Classes="Switch" VerticalAlignment="Center"
+                            <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
                                           IsChecked="{Binding BridgeEnabled}" />
                         </Grid>
-                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-                            <TextBlock Text="目标 URL" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Text3Brush}" />
+                        <Border Height="1" Background="{DynamicResource LineBrush}" Opacity="0.6" />
+                        <Grid ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                            <TextBlock Text="目标 URL" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Text2Brush}" />
                             <TextBox Grid.Column="1" Text="{Binding BridgeWebhookUrl, Mode=TwoWay}" Height="32"
                                      Watermark="http://127.0.0.1:8123/api/webhook/mihomehub" FontSize="12" />
-                            <TextBlock Grid.Row="1" Text="鉴权头" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Text3Brush}" />
+                            <TextBlock Grid.Row="1" Text="鉴权头" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Text2Brush}" />
                             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding BridgeAuthHeader, Mode=TwoWay}" Height="32"
                                      Watermark="可选：Bearer token 或完整 Authorization 值" FontSize="12" />
-                            <TextBlock Grid.Row="2" Text="事件过滤" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Text3Brush}" />
+                            <TextBlock Grid.Row="2" Text="事件过滤" FontSize="12.5" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Text2Brush}" />
                             <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="164,Auto,*" ColumnSpacing="10">
                                 <ComboBox SelectedIndex="{Binding BridgeEventFilterIndex, Mode=TwoWay}" Height="32"
                                           HorizontalAlignment="Stretch" FontSize="12">
@@ -1615,14 +1635,24 @@ Tag="3" Click="OnTabClick" Content="外观" />
 
                 <!-- P2-9：一键主题与仪表盘预设 -->
                 <Border Classes="Card">
-                    <StackPanel Spacing="12">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="2">
-                                <TextBlock Text="主题与仪表盘预设" FontSize="13.5" FontWeight="Normal"
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource Accent2Brush}" StrokeThickness="1.8"
+                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                              Data="M4,5 A1,1 0 0 1 5,4 H10 A1,1 0 0 1 11,5 V10 A1,1 0 0 1 10,11 H5 A1,1 0 0 1 4,10 Z M13,5 A1,1 0 0 1 14,4 H19 A1,1 0 0 1 20,5 V10 A1,1 0 0 1 19,11 H14 A1,1 0 0 1 13,10 Z M4,14 A1,1 0 0 1 5,13 H10 A1,1 0 0 1 11,14 V19 A1,1 0 0 1 10,20 H5 A1,1 0 0 1 4,19 Z M13,14 A1,1 0 0 1 14,13 H19 A1,1 0 0 1 20,14 V19 A1,1 0 0 1 19,20 H14 A1,1 0 0 1 13,19 Z" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock Text="主题与仪表盘预设" FontSize="14.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextBrush}" />
-                                <TextBlock Text="一键切换主题明暗、强调色和首页数据看板卡片组合" Classes="Hint Sub" />
+                                <TextBlock Text="一键切换主题明暗、强调色和首页数据看板卡片组合"
+                                           Classes="Hint Sub" Margin="0,2,0,0" />
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="{Binding PresetApplyStatus}" FontSize="11.5"
+                            <TextBlock Grid.Column="2" Text="{Binding PresetApplyStatus}" FontSize="11.5"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Accent2Brush}" />
                         </Grid>
