@@ -97,7 +97,9 @@ Copyright (C) 2026 Feiyu
 - 完善本地 HTTP MCP 服务：新增 Resources、Prompts、Origin 防 DNS 重绑定校验与 8 个 MiHomeHub 原生工具，并更新设置页与 README 说明。
 - 所有修改依 **GPL-3.0-only** 许可证提供，完整源码托管于 https://github.com/HellowBoy/MiHomeHub 。
 
-2027-01-01（`v1.2.2` 发布 · 维护者：HellowBoy）：
+2027-01-01（`v1.2.2` 发布及后续更新 · 维护者：HellowBoy）：
 
 - 内置 8 个纯文本提示型 `SKILL.md` 技能（全屋健康体检、峰谷电价与能耗审计、离家前安全检查、场景与自动化编排助手、摄像头巡检助手、3D 户型与摆设向导、设备离线与局域网排查、外部 MCP 接入向导），支持用户安装同名自定义技能覆盖。
+- 重新设计灯（现代吊灯体积光锥）、香薰机/加湿器（陶瓷机身与分层超声波雾柱）、天然气卫士（壁挂格栅与火焰声波报警）、温湿度（玻璃温度计与动态水波滴）、水浸（3/4 视角圆盘与三层涟漪）、烟感（吸顶百叶圆顶与升腾烟雾）6 类动画，并补齐水浸/燃气/烟感/温湿度/光照及标记灯具的独立动画卡片与分类识别（`IsDiffuserOrHumidifier` 同步覆盖「香蒸」）。
+- 对比 `main` 分支完成全量源码 GPL-3.0 第 5(a) 条版权与修改标注审计，为全部修改文件补充 `HellowBoy (modifications)` 声明并保留原作者版权；新增 `CHANGELOG.md` 汇总功能更新记录。
 - 所有修改依 **GPL-3.0-only** 许可证提供，完整源码托管于 https://github.com/HellowBoy/MiHomeHub 。

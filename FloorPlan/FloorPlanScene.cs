@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Feiyu
+// Copyright (C) 2026-2027 HellowBoy (modifications)
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System;
 using System.Collections.Generic;
 using SkiaSharp;
