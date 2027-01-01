@@ -45,4 +45,47 @@ public sealed class DeviceVisualMathTests
         Assert.True(cool.B > cool.R);
         Assert.True(neutral.G > warm.G);
     }
+
+    [Fact]
+    public void AcVisual_AirflowColorMatchesModeAndTemperature()
+    {
+        var heat = AcVisual.AirflowColor("制热", 22);
+        var cool = AcVisual.AirflowColor("制冷", 26);
+        var dry = AcVisual.AirflowColor("除湿", 24);
+        var fallbackWarm = AcVisual.AirflowColor(null, 28);
+        var fallbackCool = AcVisual.AirflowColor(null, 22);
+
+        Assert.True(heat.R > heat.B);
+        Assert.True(cool.B > cool.R);
+        Assert.True(dry.G > dry.R);
+        Assert.Equal(heat, fallbackWarm);
+        Assert.Equal(cool, fallbackCool);
+    }
+
+    [Fact]
+    public void SpeakerVisual_BarLevelStaysBoundedAndScalesWithVolume()
+    {
+        var low = SpeakerVisual.BarLevel(0, 1.0, 0);
+        var high = SpeakerVisual.BarLevel(0, 1.0, 100);
+
+        Assert.InRange(low, 0.15, 1.0);
+        Assert.InRange(high, 0.15, 1.0);
+        Assert.True(high >= low);
+    }
+
+    [Fact]
+    public void SensorVisual_AccentMatchesCategoryAndTriggerState()
+    {
+        var idle = SensorVisual.AccentForKind("人体传感器", false);
+        var water = SensorVisual.AccentForKind("水浸卫士", true);
+        var smoke = SensorVisual.AccentForKind("烟感报警器", true);
+        var door = SensorVisual.AccentForKind("门窗传感器", true);
+        var motion = SensorVisual.AccentForKind("人体传感器", true);
+
+        Assert.NotEqual(idle, motion);
+        Assert.True(water.B > water.R);
+        Assert.True(smoke.R > smoke.B);
+        Assert.True(door.R > door.B);
+        Assert.True(motion.G > motion.R);
+    }
 }

@@ -2413,6 +2413,21 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     /// <summary>是否空调（决定抽屉显示模式/温度/风速面板）。</summary>
     [JsonIgnore] public bool IsAc => Category == "air-conditioner";
 
+    /// <summary>是否网关中枢（用于抽屉展示信号波环动画）。</summary>
+    [JsonIgnore] public bool IsGatewayDevice =>
+        Category is "gateway"
+        || (Model ?? "").Contains(".gateway", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("网关", StringComparison.Ordinal);
+
+    /// <summary>是否香薰机 / 加湿器（用于抽屉展示雾气动画）。</summary>
+    [JsonIgnore] public bool IsDiffuserOrHumidifier =>
+        Category is "humidifier"
+        || (Model ?? "").Contains("humidifier", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("diffuser", StringComparison.OrdinalIgnoreCase)
+        || (Model ?? "").Contains("aromatherap", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("香薰", StringComparison.Ordinal)
+        || (Name ?? "").Contains("加湿", StringComparison.Ordinal);
+
     /// <summary>是否第三方家电（洗衣机 / 干衣机 / 蒸烤箱 / 第三方洗碗机）：抽屉显示运行状态卡，不套空调面板。</summary>
     [JsonIgnore] public bool IsAppliance => Category is "washer" or "dryer" or "oven"
                                             || (Category == "dishwasher" && IsThirdParty);

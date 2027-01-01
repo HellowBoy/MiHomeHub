@@ -1659,6 +1659,9 @@
                         <TextBlock Classes="Hint" Text="{Binding DrawerDevice.SensorKindHint}" />
                     </StackPanel>
                 </StackPanel>
+                <ctl:SensorVisual Height="96"
+                                  IsTriggered="{Binding DrawerDevice.SensorActive}"
+                                  KindText="{Binding DrawerDevice.SensorKindText}" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <StackPanel Spacing="4" IsVisible="{Binding DrawerDevice.SensorStateKnown}"
                                 VerticalAlignment="Center">
@@ -3178,6 +3181,14 @@
         </Border>
         <!-- 水阀 / 燃气阀这类阀门：规格里往往就是一个单路 switch（lemesh 水阀报的是 device:switch），
              照墙壁开关铺 240 的键帽会是一块空白按键。改用一张阀门卡，状态和操作都只说打开 / 关闭 -->
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsGatewayDevice}">
+            <ctl:GatewayVisual Height="96" IsOnline="{Binding DrawerDevice.IsOnline}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsDiffuserOrHumidifier}">
+            <ctl:DiffuserVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
         <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                 IsVisible="{Binding DrawerDevice.IsValveDevice}">
             <StackPanel Spacing="11">
@@ -3429,6 +3440,9 @@
                 IsVisible="{Binding DrawerDevice.IsSpeaker}"
                 IsEnabled="{Binding DrawerDevice.IsOnline}">
             <StackPanel Spacing="9">
+                <ctl:SpeakerVisual Height="88"
+                                   IsActive="{Binding DrawerDevice.IsOnline}"
+                                   Volume="{Binding DrawerDevice.SpeakerVolume}" />
                 <!-- 播放控制：主键居中、两侧副键让位。
                      图标一律 Stretch=Fill 铺满自己的框，再由对齐居中——
                      Uniform 会在框里留空，落点跟着几何边界走，看着就偏了；
@@ -3974,6 +3988,9 @@
         </Border>
         <!-- 空调：模式 + 目标温度 + 风速（按钮按设备规格生成） -->
         <StackPanel Spacing="12" IsVisible="{Binding DrawerDevice.IsAc}">
+            <ctl:AcVisual Height="112"
+                          IsOn="{Binding DrawerDevice.IsOn}"
+                          TargetTemp="{Binding DrawerDevice.AcTargetTempInput}" />
             <StackPanel Spacing="12"
                         Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                         IsEnabled="{Binding DrawerDevice.IsOnline}"
