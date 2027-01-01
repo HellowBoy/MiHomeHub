@@ -4457,10 +4457,16 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     /// <summary>该空调的控制参数（按设备规格解析），决定抽屉里模式/温度/风速的显示与下发。</summary>
     [property: JsonIgnore] [ObservableProperty] private AcControlSchema? _acSchema;
 
+    /// <summary>当前空调/温控模式中文名称（如「制冷」「制热」「除湿」「送风」）。</summary>
+    [JsonIgnore]
+    public string AcModeLabel =>
+        _acSchema?.Modes.FirstOrDefault(o => o.Value == AcMode)?.Label ?? "";
+
     partial void OnAcModeChanged(int value)
     {
-        if (_acSchema == null) return;
-        foreach (var o in _acSchema.Modes) o.IsSelected = o.Value == value;
+        if (_acSchema != null)
+            foreach (var o in _acSchema.Modes) o.IsSelected = o.Value == value;
+        OnPropertyChanged(nameof(AcModeLabel));
     }
 
     partial void OnAcFanLevelChanged(int value)
@@ -4471,9 +4477,12 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
 
     partial void OnAcSchemaChanged(AcControlSchema? value)
     {
-        if (value == null) return;
-        foreach (var o in value.Modes) o.IsSelected = o.Value == AcMode;
-        foreach (var o in value.Fans) o.IsSelected = o.Value == AcFanLevel;
+        if (value != null)
+        {
+            foreach (var o in value.Modes) o.IsSelected = o.Value == AcMode;
+            foreach (var o in value.Fans) o.IsSelected = o.Value == AcFanLevel;
+        }
+        OnPropertyChanged(nameof(AcModeLabel));
     }
 
     // ===== 风扇：档位 / 摆风 / 模式（siid/piid 由设备规格解析） =====

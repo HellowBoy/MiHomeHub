@@ -123,6 +123,11 @@ public sealed class DeviceVisualMathTests
         Assert.True(comfy.G > comfy.R);
         Assert.True(warm.R > warm.B);
         Assert.NotEqual(warm, off);
+
+        var dry = ThermostatVisual.AccentForMode("除湿", 17.0, true);
+        var heat = ThermostatVisual.AccentForMode("制热", 17.0, true);
+        Assert.True(dry.G > dry.R);
+        Assert.True(heat.R > heat.B);
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -11,7 +12,9 @@ using Avalonia.Threading;
 namespace MiHomeHub.Controls;
 
 /// <summary>
-/// 温控面板可视化：壁挂式圆盘温控器，展示环形温控弧、目标温度刻度和柔和冷暖呼吸光晕。
+/// 温控面板可视化：左盘右览双区布局——
+/// 左侧为带 24 道精密刻度、模式配色与动态光环的旋转温控圆盘，
+/// 右侧展示当前模式状态胶囊、室温/湿度环境读数与舒适区间提示。
 /// </summary>
 public sealed class ThermostatVisual : Control
 {
@@ -21,8 +24,20 @@ public sealed class ThermostatVisual : Control
     public static readonly StyledProperty<double> TargetTempProperty =
         AvaloniaProperty.Register<ThermostatVisual, double>(nameof(TargetTemp), 22.0);
 
+    public static readonly StyledProperty<string?> ModeTextProperty =
+        AvaloniaProperty.Register<ThermostatVisual, string?>(nameof(ModeText));
+
+    public static readonly StyledProperty<double> CurrentTempProperty =
+        AvaloniaProperty.Register<ThermostatVisual, double>(nameof(CurrentTemp), double.NaN);
+
+    public static readonly StyledProperty<double> CurrentHumidityProperty =
+        AvaloniaProperty.Register<ThermostatVisual, double>(nameof(CurrentHumidity), double.NaN);
+
     public bool IsOn { get => GetValue(IsOnProperty); set => SetValue(IsOnProperty, value); }
     public double TargetTemp { get => GetValue(TargetTempProperty); set => SetValue(TargetTempProperty, value); }
+    public string? ModeText { get => GetValue(ModeTextProperty); set => SetValue(ModeTextProperty, value); }
+    public double CurrentTemp { get => GetValue(CurrentTempProperty); set => SetValue(CurrentTempProperty, value); }
+    public double CurrentHumidity { get => GetValue(CurrentHumidityProperty); set => SetValue(CurrentHumidityProperty, value); }
 
     private double _pulse;
     private double _displayTemp = 22.0;
@@ -31,7 +46,7 @@ public sealed class ThermostatVisual : Control
 
     static ThermostatVisual()
     {
-        AffectsRender<ThermostatVisual>(IsOnProperty, TargetTempProperty);
+        AffectsRender<ThermostatVisual>(IsOnProperty, TargetTempProperty, ModeTextProperty, CurrentTempProperty, CurrentHumidityProperty);
     }
 
     public ThermostatVisual()
@@ -56,7 +71,7 @@ public sealed class ThermostatVisual : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsOnProperty || change.Property == TargetTempProperty)
+        if (change.Property == IsOnProperty || change.Property == TargetTempProperty || change.Property == ModeTextProperty)
         {
             if (VisualRoot == null)
             {
@@ -82,11 +97,23 @@ public sealed class ThermostatVisual : Control
         return Color.Parse("#FB923C");
     }
 
+    /// <summary>优先按运行模式匹配配色，无模式信息时回退到温度区间配色。</summary>
+    public static Color AccentForMode(string? modeText, double temp, bool isOn)
+    {
+        if (!isOn) return Color.Parse("#64748B");
+        var m = (modeText ?? "").Trim();
+        if (m.Contains("热", StringComparison.Ordinal)) return Color.Parse("#FB923C");
+        if (m.Contains("冷", StringComparison.Ordinal)) return Color.Parse("#38BDF8");
+        if (m.Contains("湿", StringComparison.Ordinal)) return Color.Parse("#2DD4BF");
+        if (m.Contains("风", StringComparison.Ordinal)) return Color.Parse("#34D399");
+        return AccentForTemp(temp, true);
+    }
+
     private void EnsureTimer()
     {
         if (_timer != null) return;
         _lastTick = DateTime.UtcNow;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(36) };
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _timer.Tick += OnTick;
         _timer.Start();
     }
@@ -106,8 +133,8 @@ public sealed class ThermostatVisual : Control
         _lastTick = now;
 
         var target = ClampTemp(TargetTemp);
-        _displayTemp += (target - _displayTemp) * Math.Min(1.0, dt * 7.0);
-        if (IsOn) _pulse = (_pulse + dt * 2.0) % (Math.PI * 2);
+        _displayTemp += (target - _displayTemp) * Math.Min(1.0, dt * 7.5);
+        if (IsOn) _pulse = (_pulse + dt * 0.52) % 1.0;
 
         InvalidateVisual();
         if (!IsOn && Math.Abs(_displayTemp - target) < 0.02)
@@ -125,58 +152,191 @@ public sealed class ThermostatVisual : Control
         if (w < 20 || h < 20) return;
 
         var isLight = ActualThemeVariant == ThemeVariant.Light;
-        var bg = isLight ? Color.Parse("#F1F4F9") : Color.Parse("#141720");
-        var border = isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2B3142");
-        var body = isLight ? Color.Parse("#FFFFFF") : Color.Parse("#1E2330");
-        var accent = AccentForTemp(_displayTemp, IsOn);
+        var panelBg = isLight ? Color.Parse("#FFFFFF") : Color.Parse("#1C2130");
+        var border = isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2C3346");
+        var muted = isLight ? Color.Parse("#64748B") : Color.Parse("#94A3B8");
+        var primary = isLight ? Color.Parse("#0F172A") : Color.Parse("#F1F5F9");
+        var accent = AccentForMode(ModeText, _displayTemp, IsOn);
+        var t = _pulse * Math.PI * 2;
 
-        ctx.DrawRectangle(new SolidColorBrush(bg), new Pen(new SolidColorBrush(border), 1),
-            new RoundedRect(new Rect(0, 0, w, h), 12));
-
-        var cx = w * 0.5;
+        // 宽屏使用「左圆盘 + 右信息列」均衡布局，避免两侧大面积留白
+        var splitLayout = w >= 220;
+        var panelR = Math.Clamp(Math.Min(h * 0.42, splitLayout ? 56.0 : w * 0.36), 34.0, 56.0);
+        var cx = splitLayout ? Math.Max(panelR + 22, w * 0.30) : w * 0.5;
         var cy = h * 0.5;
-        var panelR = Math.Min(w, h) * 0.39;
 
-        // 温控面板呼吸背景光晕
+        // 温控面板呼吸径向光晕（随模式变色）
         if (IsOn)
         {
-            var glowAlpha = (byte)(36 + 22 * (0.5 + 0.5 * Math.Sin(_pulse)));
-            ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(glowAlpha, accent.R, accent.G, accent.B)),
-                null, new Point(cx, cy), panelR + 10, panelR + 10);
+            var glowR = panelR + 18 + 4 * Math.Sin(t);
+            var aura = new RadialGradientBrush
+            {
+                Center = new RelativePoint(cx, cy, RelativeUnit.Absolute),
+                GradientOrigin = new RelativePoint(cx, cy, RelativeUnit.Absolute),
+                RadiusX = new RelativeScalar(glowR, RelativeUnit.Absolute),
+                RadiusY = new RelativeScalar(glowR, RelativeUnit.Absolute),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(Color.FromArgb((byte)(72 + 24 * Math.Sin(t)), accent.R, accent.G, accent.B), 0.0),
+                    new GradientStop(Color.FromArgb((byte)(28 + 10 * Math.Sin(t)), accent.R, accent.G, accent.B), 0.62),
+                    new GradientStop(Color.FromArgb(0, accent.R, accent.G, accent.B), 1.0),
+                }
+            };
+            ctx.DrawEllipse(aura, null, new Point(cx, cy), glowR, glowR);
         }
 
-        // 圆形玻璃面板
-        ctx.DrawEllipse(new SolidColorBrush(body), new Pen(new SolidColorBrush(border), 1.6),
+        // 圆形玻璃表盘主体
+        var dialBrush = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(cx - panelR, cy - panelR, RelativeUnit.Absolute),
+            EndPoint = new RelativePoint(cx + panelR, cy + panelR, RelativeUnit.Absolute),
+            GradientStops = new GradientStops
+            {
+                new GradientStop(isLight ? Color.Parse("#FFFFFF") : Color.Parse("#252B3D"), 0.0),
+                new GradientStop(panelBg, 0.7),
+                new GradientStop(isLight ? Color.Parse("#EDF2F7") : Color.Parse("#151924"), 1.0),
+            }
+        };
+        ctx.DrawEllipse(dialBrush, new Pen(new SolidColorBrush(IsOn ? Color.FromArgb(140, accent.R, accent.G, accent.B) : border), 1.4),
             new Point(cx, cy), panelR, panelR);
 
-        // 底层轨道弧（135° -> 405°）
-        var arcR = panelR - 8;
+        // 24 道精密刻度线（135° -> 405°）
+        var frac = TempFraction(_displayTemp);
+        var tickOuter = panelR - 6.0;
+        for (var i = 0; i <= 24; i++)
+        {
+            var deg = 135.0 + (270.0 * i / 24.0);
+            var rad = deg * Math.PI / 180.0;
+            var isMajor = i % 6 == 0;
+            var len = isMajor ? 5.2 : 3.2;
+            var active = i / 24.0 <= frac + 0.01 && IsOn;
+            var tc = active
+                ? accent
+                : (isLight ? Color.FromArgb(120, 148, 163, 184) : Color.FromArgb(90, 100, 116, 139));
+            ctx.DrawLine(new Pen(new SolidColorBrush(tc), isMajor ? 1.6 : 1.0, lineCap: PenLineCap.Round),
+                new Point(cx + Math.Cos(rad) * (tickOuter - len), cy + Math.Sin(rad) * (tickOuter - len)),
+                new Point(cx + Math.Cos(rad) * tickOuter, cy + Math.Sin(rad) * tickOuter));
+        }
+
+        // 底层轨道弧
+        var arcR = panelR - 14.5;
         DrawArc(ctx, cx, cy, arcR, 135, 270,
-            new Pen(new SolidColorBrush(isLight ? Color.Parse("#E2E8F0") : Color.Parse("#2E3548")), 4.5, lineCap: PenLineCap.Round));
+            new Pen(new SolidColorBrush(isLight ? Color.Parse("#E2E8F0") : Color.Parse("#2B3347")), 4.8, lineCap: PenLineCap.Round));
 
-        // 有效温控进度弧
-        var sweep = Math.Max(8, 270 * TempFraction(_displayTemp));
+        // 有效温控进度弧 + 光点流动
+        var sweep = Math.Max(8, 270 * frac);
         DrawArc(ctx, cx, cy, arcR, 135, sweep,
-            new Pen(new SolidColorBrush(accent), 4.5, lineCap: PenLineCap.Round));
+            new Pen(new SolidColorBrush(accent), 4.8, lineCap: PenLineCap.Round));
 
-        // 目标温度读数
-        var text = $"{_displayTemp:0.#}°";
-        var formatted = new FormattedText(
-            text,
-            System.Globalization.CultureInfo.CurrentCulture,
-            FlowDirection.LeftToRight,
-            new Typeface("Segoe UI", FontStyle.Normal, FontWeight.SemiBold),
-            Math.Max(14, panelR * 0.44),
-            new SolidColorBrush(isLight ? Color.Parse("#0F172A") : Color.Parse("#F1F5F9")));
-        ctx.DrawText(formatted, new Point(cx - formatted.Width * 0.5, cy - formatted.Height * 0.52));
+        if (IsOn)
+        {
+            var flowDeg = 135 + sweep * _pulse;
+            var flowRad = flowDeg * Math.PI / 180.0;
+            ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)), null,
+                new Point(cx + Math.Cos(flowRad) * arcR, cy + Math.Sin(flowRad) * arcR), 2.1, 2.1);
+        }
 
-        // 弧尾指示圆点
+        // 弧尾旋钮圆点
         var endRad = (135 + sweep) * Math.PI / 180.0;
         var kx = cx + Math.Cos(endRad) * arcR;
         var ky = cy + Math.Sin(endRad) * arcR;
-        ctx.DrawEllipse(new SolidColorBrush(accent), new Pen(new SolidColorBrush(body), 1.5),
-            new Point(kx, ky), 4.5, 4.5);
+        ctx.DrawEllipse(new SolidColorBrush(accent), new Pen(new SolidColorBrush(panelBg), 1.8),
+            new Point(kx, ky), 5.0, 5.0);
+        ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)), null,
+            new Point(kx, ky), 1.8, 1.8);
+
+        // 表盘中心大号目标温度 + 副标签
+        var tempFt = MakeText($"{_displayTemp:0.#}°", Math.Max(18, panelR * 0.44), FontWeight.Bold, primary);
+        ctx.DrawText(tempFt, new Point(cx - tempFt.Width * 0.5, cy - tempFt.Height * 0.56));
+
+        var subLabel = IsOn ? "目标温度" : "已关机";
+        var subFt = MakeText(subLabel, 9.5, FontWeight.Medium, muted);
+        ctx.DrawText(subFt, new Point(cx - subFt.Width * 0.5, cy + panelR * 0.24));
+
+        // 底部量程端值（5° / 35°）
+        var minFt = MakeText("5°", 8.5, FontWeight.Normal, muted);
+        var maxFt = MakeText("35°", 8.5, FontWeight.Normal, muted);
+        ctx.DrawText(minFt, new Point(cx - panelR * 0.44 - minFt.Width * 0.5, cy + panelR * 0.62));
+        ctx.DrawText(maxFt, new Point(cx + panelR * 0.44 - maxFt.Width * 0.5, cy + panelR * 0.62));
+
+        // ---- 右侧：模式状态与环境读数信息列 ----
+        if (!splitLayout) return;
+
+        var rx = cx + panelR + 24.0;
+        var rw = Math.Max(60.0, w - rx - 8.0);
+        var ry = cy - 36.0;
+
+        // 1. 模式状态胶囊
+        var modeName = (ModeText ?? "").Trim();
+        var statusLabel = !IsOn
+            ? "待机已关闭"
+            : (string.IsNullOrEmpty(modeName) ? "运行中" : $"{modeName}中");
+        var pillW = Math.Min(rw, 108.0);
+        var pillRect = new Rect(rx, ry, pillW, 24);
+        ctx.DrawRectangle(
+            new SolidColorBrush(Color.FromArgb(isLight ? (byte)32 : (byte)42, accent.R, accent.G, accent.B)),
+            new Pen(new SolidColorBrush(Color.FromArgb(110, accent.R, accent.G, accent.B)), 1.0),
+            new RoundedRect(pillRect, 12));
+
+        var dotAlpha = IsOn ? (byte)(170 + 85 * Math.Sin(t)) : (byte)150;
+        ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(dotAlpha, accent.R, accent.G, accent.B)),
+            null, new Point(rx + 12, ry + 12), 3.4, 3.4);
+        var pillFt = MakeText(statusLabel, 11.5, FontWeight.SemiBold, IsOn ? accent : muted);
+        ctx.DrawText(pillFt, new Point(rx + 21, ry + (24 - pillFt.Height) * 0.5));
+
+        // 2. 环境温度 / 湿度（有真实读数时显示，否则展示舒适度判定）
+        var infoY = ry + 34.0;
+        var hasAmbient = !double.IsNaN(CurrentTemp) && CurrentTemp > -40 && CurrentTemp < 80;
+        var hasHum = !double.IsNaN(CurrentHumidity) && CurrentHumidity >= 0 && CurrentHumidity <= 100;
+
+        if (hasAmbient)
+        {
+            var roomFt = MakeText($"当前室温  {CurrentTemp:0.#}℃", 11.5, FontWeight.Medium, primary);
+            ctx.DrawText(roomFt, new Point(rx, infoY));
+            infoY += 20.0;
+        }
+        if (hasHum)
+        {
+            var humFt = MakeText($"当前湿度  {CurrentHumidity:0}%", 11.5, FontWeight.Medium, primary);
+            ctx.DrawText(humFt, new Point(rx, infoY));
+            infoY += 20.0;
+        }
+
+        // 3. 舒适度区间提示
+        var comfortText = _displayTemp <= 19.0
+            ? "偏凉 · 建议 20–26°"
+            : _displayTemp <= 25.5
+                ? "舒适区间 · 节能"
+                : "偏暖 · 建议 20–26°";
+        var comfortFt = MakeText(comfortText, 10.5, FontWeight.Normal, muted);
+        ctx.DrawText(comfortFt, new Point(rx, infoY + (hasAmbient || hasHum ? 2 : 4)));
+
+        // 底部迷你温区色条
+        var barY = infoY + (hasAmbient || hasHum ? 20 : 22);
+        var barW = Math.Min(rw, 128.0);
+        if (barY + 5 < h - 4)
+        {
+            var grad = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(rx, barY, RelativeUnit.Absolute),
+                EndPoint = new RelativePoint(rx + barW, barY, RelativeUnit.Absolute),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(Color.Parse("#38BDF8"), 0.0),
+                    new GradientStop(Color.Parse("#34D399"), 0.5),
+                    new GradientStop(Color.Parse("#FB923C"), 1.0),
+                }
+            };
+            ctx.DrawRectangle(grad, null, new RoundedRect(new Rect(rx, barY, barW, 4), 2));
+            var markerX = rx + barW * frac;
+            ctx.DrawEllipse(new SolidColorBrush(primary), new Pen(new SolidColorBrush(panelBg), 1.4),
+                new Point(markerX, barY + 2), 4.0, 4.0);
+        }
     }
+
+    private static FormattedText MakeText(string text, double size, FontWeight weight, Color color) =>
+        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface("Segoe UI", FontStyle.Normal, weight), size, new SolidColorBrush(color));
 
     private static void DrawArc(DrawingContext ctx, double cx, double cy, double r, double startDeg, double sweepDeg, Pen pen)
     {

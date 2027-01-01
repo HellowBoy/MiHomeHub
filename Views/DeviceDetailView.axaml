@@ -3243,10 +3243,14 @@
             <ctl:PlugVisual Height="104" IsOn="{Binding DrawerDevice.IsOn}" Watts="{Binding DrawerDevice.PowerWatts, FallbackValue=0, TargetNullValue=0}" />
         </Border>
         <Border Classes="DrCard"
+                Padding="10,6"
                 IsVisible="{Binding DrawerDevice.IsThermostatDevice}">
-            <ctl:ThermostatVisual Height="132"
+            <ctl:ThermostatVisual Height="138"
                                   IsOn="{Binding DrawerDevice.IsOn}"
-                                  TargetTemp="{Binding DrawerDevice.AcTargetTempInput, FallbackValue=22}" />
+                                  TargetTemp="{Binding DrawerDevice.AcTargetTempInput, FallbackValue=22}"
+                                  ModeText="{Binding DrawerDevice.AcModeLabel}"
+                                  CurrentTemp="{Binding DrawerDevice.TemperatureC, FallbackValue=NaN, TargetNullValue=NaN}"
+                                  CurrentHumidity="{Binding DrawerDevice.Humidity, FallbackValue=NaN, TargetNullValue=NaN}" />
         </Border>
         <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                 IsVisible="{Binding DrawerDevice.IsValveDevice}">
