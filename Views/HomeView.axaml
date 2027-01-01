@@ -1345,6 +1345,70 @@
                             </Viewbox>
                         </Panel>
                     </Button>
+                    <!-- 常用收藏：跨房间置顶设备，在设备详情页点击「收藏」添加 -->
+                    <Button Classes="StatCard" Margin="0,0,10,10" Command="{Binding OpenFavoritesListCommand}"
+                            IsVisible="{Binding HasFavorites}"
+                            ToolTip.Tip="点击查看常用收藏设备">
+                        <Panel>
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Viewbox Classes="StatIc">
+                                        <Panel Width="24" Height="24">
+                                            <Path Classes="StatIc" Stroke="{DynamicResource StatPurpleBrush}"
+                                                  Data="{StaticResource GeoGrid}" />
+                                        </Panel>
+                                    </Viewbox>
+                                    <TextBlock Text="常用收藏" FontSize="11" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Text3Brush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+                                    <TextBlock Text="{Binding FavoriteCount}" FontSize="21" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource StatPurpleBrush}" />
+                                    <TextBlock Text="台" FontSize="11.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Bottom"
+                                               Margin="0,0,0,3" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Viewbox Classes="StatGo">
+                                <Panel Width="24" Height="24">
+                                    <Path Classes="StatGoIc" Stroke="{DynamicResource StatPurpleBrush}"
+                                          Data="{StaticResource GeoArrow}" />
+                                </Panel>
+                            </Viewbox>
+                        </Panel>
+                    </Button>
+                    <!-- 离家检查：当前仍在线开启的灯/空调/窗帘/电暖器/风扇/插座，点击可一键全关 -->
+                    <Button Classes="StatCard" Margin="0,0,10,10" Command="{Binding OpenAwayCheckListCommand}"
+                            IsVisible="{Binding HasAwayOpenDevices}"
+                            ToolTip.Tip="离家前快速查看仍开着的设备，支持一键全关">
+                        <Panel>
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Viewbox Classes="StatIc">
+                                        <Panel Width="24" Height="24">
+                                            <Path Classes="StatIc" Stroke="{DynamicResource StatTealBrush}"
+                                                  Data="{StaticResource GeoPower}" />
+                                        </Panel>
+                                    </Viewbox>
+                                    <TextBlock Text="离家检查" FontSize="11" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Text3Brush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+                                    <TextBlock Text="{Binding AwayOpenCount}" FontSize="21" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource StatTealBrush}" />
+                                    <TextBlock Text="台开着" FontSize="11.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Bottom"
+                                               Margin="0,0,0,3" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Viewbox Classes="StatGo">
+                                <Panel Width="24" Height="24">
+                                    <Path Classes="StatGoIc" Stroke="{DynamicResource StatTealBrush}"
+                                          Data="{StaticResource GeoArrow}" />
+                                </Panel>
+                            </Viewbox>
+                        </Panel>
+                    </Button>
                 </WrapPanel>
             </StackPanel>
         </Grid>

@@ -388,6 +388,9 @@ public static class AppSettingsStore
     /// <summary>用户主动忽略离线启动提醒的设备 DID 列表（如季节性收纳设备）。</summary>
     public static string[] MutedOfflineDids { get; private set; } = Array.Empty<string>();
 
+    /// <summary>用户收藏/置顶的常用设备 DID 列表。</summary>
+    public static string[] FavoriteDeviceDids { get; private set; } = Array.Empty<string>();
+
     /// <summary>是否启用电脑状态（锁屏/解锁/休眠/唤醒/启动）联动米家场景。</summary>
     public static bool PcLinkageEnabled { get; private set; }
     public static string PcLockSceneId { get; private set; } = "";
@@ -1027,6 +1030,14 @@ public static class AppSettingsStore
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } did)
                         dids.Add(did);
                 MutedOfflineDids = dids.Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal).ToArray();
+            }
+            if (root.TryGetProperty("favoriteDeviceDids", out var favDids) && favDids.ValueKind == JsonValueKind.Array)
+            {
+                var dids = new List<string>();
+                foreach (var item in favDids.EnumerateArray())
+                    if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } did)
+                        dids.Add(did);
+                FavoriteDeviceDids = dids.Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal).ToArray();
             }
             if (root.TryGetProperty("pcLinkageEnabled", out var pcl))
                 PcLinkageEnabled = pcl.ValueKind == JsonValueKind.True;
@@ -1739,6 +1750,29 @@ public static class AppSettingsStore
         if (MutedOfflineDids.Length == 0) return;
         MutedOfflineDids = Array.Empty<string>();
         Save();
+    }
+
+    public static bool IsFavoriteDevice(string? did) =>
+        !string.IsNullOrEmpty(did) && Array.IndexOf(FavoriteDeviceDids, did) >= 0;
+
+    public static bool ToggleFavoriteDevice(string? did)
+    {
+        if (string.IsNullOrEmpty(did)) return false;
+        var next = FavoriteDeviceDids.ToHashSet(StringComparer.Ordinal);
+        bool added;
+        if (next.Contains(did))
+        {
+            next.Remove(did);
+            added = false;
+        }
+        else
+        {
+            next.Add(did);
+            added = true;
+        }
+        FavoriteDeviceDids = next.OrderBy(d => d, StringComparer.Ordinal).ToArray();
+        Save();
+        return added;
     }
 
     public static void SetPcLinkageEnabled(bool enabled)
@@ -2935,6 +2969,7 @@ public static class AppSettingsStore
             offlineReminderOnStart = OfflineReminderOnStart,
             offlineNotifiedDids = OfflineNotifiedDids,
             mutedOfflineDids = MutedOfflineDids,
+            favoriteDeviceDids = FavoriteDeviceDids,
             pcLinkageEnabled = PcLinkageEnabled,
             pcLockSceneId = PcLockSceneId,
             pcUnlockSceneId = PcUnlockSceneId,

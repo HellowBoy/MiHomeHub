@@ -966,6 +966,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _hasMaintenanceWarnings;
     [ObservableProperty] private bool _showOfflineTools;
     [ObservableProperty] private bool _hasMutedOffline;
+    [ObservableProperty] private int _favoriteCount;
+    [ObservableProperty] private bool _hasFavorites;
+    [ObservableProperty] private int _awayOpenCount;
+    [ObservableProperty] private bool _hasAwayOpenDevices;
+    [ObservableProperty] private bool _showAwayCheckActions;
+    public string DrawerFavoriteLabel => DrawerDevice is { } d && AppSettingsStore.IsFavoriteDevice(d.Did) ? "已收藏" : "收藏";
     [ObservableProperty] private bool _hasOffline;
 
     /// <summary>
@@ -981,6 +987,8 @@ public partial class MainViewModel : ObservableObject
         Online,
         Offline,
         Maintenance,
+        Favorites,
+        AwayCheck,
     }
 
     private StatListKind _statListKind = StatListKind.Lights;
@@ -5315,6 +5323,11 @@ HomeWatchTick();
         CameraTotalText = $"/ {cameras.Count}";
         MaintenanceCount = _visibleDevices.Count(IsMaintenanceDevice);
         HasMaintenanceWarnings = MaintenanceCount > 0;
+        FavoriteCount = _visibleDevices.Count(d => AppSettingsStore.IsFavoriteDevice(d.Did));
+        HasFavorites = FavoriteCount > 0;
+        AwayOpenCount = _visibleDevices.Count(IsAwayCheckDevice);
+        HasAwayOpenDevices = AwayOpenCount > 0;
+        OnPropertyChanged(nameof(DrawerFavoriteLabel));
         RefreshStatList();
         UpdateBanner();
         // 桌面分区按 did 从这里取实例：列表换代后让它们重绑一次（同实例时内部直接跳过）
@@ -5566,6 +5579,7 @@ HomeWatchTick();
         // 手动隐藏的设备只留在首页「已隐藏」那一段，类型卡弹窗里不再出现；
         // 离线清单例外：掉线是整台设备的事，隐藏与否都该看得见它联不上。
         var pool = kind is StatListKind.Offline or StatListKind.Online or StatListKind.Maintenance
+            or StatListKind.Favorites or StatListKind.AwayCheck
             ? _visibleDevices
             : _cardDevices.Where(d => !d.IsHidden).ToList();
         // 灯组的成员灯不单独上屏（组卡代表整组），但整组离线、或组里某一盏掉线时，
@@ -5593,6 +5607,8 @@ HomeWatchTick();
             StatListKind.Online => OrderDevices(pool.Where(d => d.IsOnline)).ToList(),
             StatListKind.Maintenance => OrderDevices(pool.Where(IsMaintenanceDevice))
                 .OrderBy(d => d.HasBattery && d.BatteryPercent >= 0 ? d.BatteryPercent : 101).ToList(),
+            StatListKind.Favorites => OrderDevices(pool.Where(d => AppSettingsStore.IsFavoriteDevice(d.Did))).ToList(),
+            StatListKind.AwayCheck => OrderDevices(pool.Where(IsAwayCheckDevice)).ToList(),
             _ => OrderDevices(pool.Where(d => !d.IsOnline).Concat(offlineMembers)).ToList(),
         };
         // 页签按整份清单铺（只列真有设备的房间），再按选中房间筛出上屏的那一份
@@ -5621,6 +5637,8 @@ HomeWatchTick();
             StatListKind.Cameras => "全屋监控",
             StatListKind.Online => "在线设备",
             StatListKind.Maintenance => "低电 / 耗材",
+            StatListKind.Favorites => "常用收藏",
+            StatListKind.AwayCheck => "离家检查",
             _ => "离线设备",
         };
         // 量词与动词按类型走：写死一个会出现「3 台窗帘」「开窗帘的电源键」
@@ -5646,6 +5664,8 @@ HomeWatchTick();
             {
                 StatListKind.Online => $"共 {list.Count} 台 · 当前在线可控制",
                 StatListKind.Maintenance => $"共 {list.Count} 台 · 低电量 (≤20%) 或耗材即将到期",
+                StatListKind.Favorites => $"共 {list.Count} 台 · 跨房间常用设备",
+                StatListKind.AwayCheck => $"共 {list.Count} 台仍开着 · 离家前可一键全关",
                 StatListKind.Offline => AppSettingsStore.MutedOfflineDids.Length > 0
                     ? $"共 {list.Count} 台 · 已忽略 {list.Count(d => AppSettingsStore.IsOfflineAlertMuted(d.Did))} 台启动提醒"
                     : $"共 {list.Count} 台 · 云端失联，指令下发不会生效",
@@ -5664,6 +5684,8 @@ HomeWatchTick();
             StatListKind.Cameras => "家里还没有识别到摄像头",
             StatListKind.Online => "当前没有在线设备",
             StatListKind.Maintenance => "所有设备电量充足，耗材状态正常",
+            StatListKind.Favorites => "还没有收藏设备，打开任意设备详情点「收藏」即可加入",
+            StatListKind.AwayCheck => "太棒了，所有待检查设备均已关闭",
             _ => "所有设备都在线，暂无离线设备",
         };
 
@@ -5675,6 +5697,7 @@ HomeWatchTick();
         ShowStatBatchActions = batchKind && all.Count > 0;
         ShowOfflineTools = kind == StatListKind.Offline && (all.Count > 0 || AppSettingsStore.MutedOfflineDids.Length > 0);
         HasMutedOffline = kind == StatListKind.Offline && AppSettingsStore.MutedOfflineDids.Length > 0;
+        ShowAwayCheckActions = kind == StatListKind.AwayCheck && list.Count > 0;
         if (batchKind)
         {
             var (allOn, allOff) = BatchUnitCounts(all, kind);
@@ -6003,6 +6026,39 @@ HomeWatchTick();
     /// <summary>「低电 / 耗材」汇总卡：弹窗列低电量或耗材预警设备。</summary>
     [RelayCommand]
     private void OpenMaintenanceList() => OpenStatList(StatListKind.Maintenance);
+
+    /// <summary>「常用收藏」汇总卡：弹窗列已收藏的跨房间常用设备。</summary>
+    [RelayCommand]
+    private void OpenFavoritesList() => OpenStatList(StatListKind.Favorites);
+
+    /// <summary>「离家检查」汇总卡：弹窗列仍开着的灯光/空调/电暖器/风扇/插座/窗帘，支持一键全关。</summary>
+    [RelayCommand]
+    private void OpenAwayCheckList() => OpenStatList(StatListKind.AwayCheck);
+
+    [RelayCommand]
+    private void ToggleDrawerDeviceFavorite()
+    {
+        if (DrawerDevice is not { } d || string.IsNullOrEmpty(d.Did)) return;
+        var added = AppSettingsStore.ToggleFavoriteDevice(d.Did);
+        OnPropertyChanged(nameof(DrawerFavoriteLabel));
+        UpdateStats();
+        Log(added ? $"已收藏「{d.Name}」" : $"已取消收藏「{d.Name}」");
+    }
+
+    [RelayCommand]
+    private async Task TurnOffAllAwayDevicesAsync()
+    {
+        var targets = _statScopeDevices.Where(d => d.IsOnline && d.IsOn).ToList();
+        if (targets.Count == 0) return;
+        foreach (var device in targets)
+            await TurnOffDeviceAsync(device);
+        UpdateStats();
+        Log($"离家检查：已关闭 {targets.Count} 台设备");
+    }
+
+    private static bool IsAwayCheckDevice(MijiaDevice d) =>
+        d.IsOnline && !d.IsHidden && d.IsOn &&
+        (d.IsLightLike || d.IconKey is "ac" or "curtain" or "heater" or "fan" or "outlet" or "switch" or "socket");
 
     private static bool IsMaintenanceDevice(MijiaDevice d) =>
         !d.IsHidden && (d.HasConsumableWarning || (d.HasBattery && d.BatteryPercent is >= 0 and <= 20));

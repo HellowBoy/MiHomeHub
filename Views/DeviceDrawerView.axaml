@@ -205,6 +205,12 @@
                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                     </Button>
                                     <Button Classes="IconPill"
+                                            Command="{Binding ToggleDrawerDeviceFavoriteCommand}"
+                                            ToolTip.Tip="收藏或取消收藏到首页「常用收藏」">
+                                        <TextBlock Text="{Binding DrawerFavoriteLabel}" FontSize="11" VerticalAlignment="Center"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    </Button>
+                                    <Button Classes="IconPill"
                                             Command="{Binding OpenDrawerInfoPopupCommand}"
                                             ToolTip.Tip="改设备名称、房间和图标；单键开关改名会同步到米家">
                                         <StackPanel Orientation="Horizontal" Spacing="4">

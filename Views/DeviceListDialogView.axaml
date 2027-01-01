@@ -171,6 +171,11 @@
                             Command="{Binding UnmuteAllOfflineDevicesCommand}"
                             ToolTip.Tip="恢复所有已忽略设备的启动离线提醒" />
                 </StackPanel>
+                <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="14,0" FontSize="12.5"
+                        Content="全部关闭"
+                        IsVisible="{Binding ShowAwayCheckActions}"
+                        Command="{Binding TurnOffAllAwayDevicesCommand}"
+                        ToolTip.Tip="一键关闭当前列表中所有在线开启的设备" />
             </StackPanel>
         </ctl:DialogPopup.HeaderActions>
         <StackPanel>
