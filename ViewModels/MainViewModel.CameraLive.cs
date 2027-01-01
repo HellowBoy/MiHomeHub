@@ -341,6 +341,8 @@ public partial class MainViewModel
 
     partial void OnDrawerDeviceChanged(MijiaDevice? value)
     {
+        OnPropertyChanged(nameof(IsDrawerDeviceFavorite));
+        OnPropertyChanged(nameof(DrawerFavoriteLabel));
         // 换到另一台（或退出详情）：旧那一路必须当场收掉。
         // 否则解码线程还在往画面上灌上一台的帧，新设备一打开就已经是「在播」的状态，
         // 用户看到的就是「点了别的摄像头，还是上一次的监控」，还得先手动停止。

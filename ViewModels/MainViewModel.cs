@@ -972,7 +972,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private int _awayOpenCount;
     [ObservableProperty] private bool _hasAwayOpenDevices;
     [ObservableProperty] private bool _showAwayCheckActions;
-    public string DrawerFavoriteLabel => DrawerDevice is { } d && AppSettingsStore.IsFavoriteDevice(d.Did) ? "已收藏" : "收藏";
+    public bool IsDrawerDeviceFavorite => DrawerDevice is { } d && AppSettingsStore.IsFavoriteDevice(d.Did);
+    public string DrawerFavoriteLabel => IsDrawerDeviceFavorite ? "已收藏" : "收藏";
     [ObservableProperty] private bool _hasOffline;
 
     /// <summary>
@@ -5365,6 +5366,7 @@ HomeWatchTick();
         HasFavorites = FavoriteCount > 0;
         AwayOpenCount = _visibleDevices.Count(IsAwayCheckDevice);
         HasAwayOpenDevices = AwayOpenCount > 0;
+        OnPropertyChanged(nameof(IsDrawerDeviceFavorite));
         OnPropertyChanged(nameof(DrawerFavoriteLabel));
         RefreshStatList();
         UpdateBanner();
@@ -6078,6 +6080,7 @@ HomeWatchTick();
     {
         if (DrawerDevice is not { } d || string.IsNullOrEmpty(d.Did)) return;
         var added = AppSettingsStore.ToggleFavoriteDevice(d.Did);
+        OnPropertyChanged(nameof(IsDrawerDeviceFavorite));
         OnPropertyChanged(nameof(DrawerFavoriteLabel));
         UpdateStats();
         Log(added ? $"已收藏「{d.Name}」" : $"已取消收藏「{d.Name}」");
