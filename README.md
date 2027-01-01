@@ -166,6 +166,18 @@ bash build/macos/publish-test-build.sh --rid osx-arm64
 
 在别人电脑上用时，扫码前把登录面板里的「仅本次生效」打开：凭证只留在内存里，退出或关闭应用就什么都不剩，需要时重新扫码即可。
 
+## 新增功能与本地 MCP 接入（v1.2+）
+
+- **19 类设备实时矢量动画**：窗帘（6 样式）、温控面板圆盘、多模网关拓扑脉冲、全品类传感器（人体雷达/门磁/温湿度/光照/水浸/烟感燃气）、智能门锁、晾衣架、阀门、灯光、空调、音箱、香薰/加湿器、风扇、空气净化器、电暖器、扫地机、洗衣机/干衣机、热水器/饮水机、净水器、智能插座；离屏或静止自动停表。
+- **首页与智能增强**：离线设备诊断与忽略提醒、低电/耗材汇总卡、常用收藏（含金色实心星标）与离家检查一键全关、峰谷电价与高耗电排行、多家庭快捷切换与独立看板布局、电脑状态联动、场景健康体检、局域网 miIO 本地控制优先、Webhook / MQTT HTTP 事件桥接。
+- **托盘与外观**：托盘组件与托盘控制中心菜单实时跟随深色 / 浅色 / 毛玻璃三主题切换。
+- **本地 HTTP MCP 服务**（`设置 → AI → 本地 MCP 服务`，默认关闭）：
+  - 仅监听 `127.0.0.1`，强制 Bearer Token 与 `Origin` 防 DNS 重绑定校验，点击「复制客户端配置」即可接入 Cursor / Cherry Studio / Claude Desktop / Antigravity。
+  - **Resources**：`mihomehub://home/summary`、`mihomehub://devices/list`、`mihomehub://scenes/list`。
+  - **Prompts**：`home_health_check`、`energy_audit`、`away_check`。
+  - **只读诊断 Tools**：`scene_health_check`、`energy_tariff_ranking`、`offline_diagnostics`、`list_favorites`、`away_check_status`、`maintenance_alerts`（另含原有查询工具）。
+  - **受控写 Tools**（需勾选「允许控制设备与场景」）：`toggle_favorite_device`、`set_offline_alert_mute` 及设备/场景控制工具。
+
 ## 文档
 
 - [构建与打包](docs/一键编译与打包.md)

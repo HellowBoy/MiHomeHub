@@ -2636,10 +2636,13 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                                Text="1. 开启服务后点「复制客户端配置」，粘贴到 Cursor / Cherry Studio / Claude Desktop / Antigravity 的 MCP 配置文件即可连接。" />
                                     <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
                                                Foreground="{DynamicResource Text3Brush}"
-                                               Text="2. 已支持标准三类能力：Tools（查询与控制）、Resources（home/summary、devices/list、scenes/list）、Prompts（健康体检、能耗审计、离家检查）。" />
+                                               Text="2. 已支持标准三类能力：Resources（home/summary、devices/list、scenes/list）、Prompts（健康体检、能耗审计、离家检查）与 Tools。" />
                                     <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
                                                Foreground="{DynamicResource Text3Brush}"
-                                               Text="3. 默认仅允许本机 127.0.0.1 访问，并已启用 Bearer Token 与 Origin 防 DNS 重绑定校验。" />
+                                               Text="3. 内置只读诊断工具：scene_health_check、energy_tariff_ranking、offline_diagnostics、list_favorites、away_check_status、maintenance_alerts。" />
+                                    <TextBlock FontSize="11.5" TextWrapping="Wrap" LineHeight="18"
+                                               Foreground="{DynamicResource Text3Brush}"
+                                               Text="4. 开启「允许控制设备与场景」后额外开放：toggle_favorite_device、set_offline_alert_mute 及设备/场景控制工具；仅监听 127.0.0.1 并校验 Bearer Token 与 Origin。" />
                                 </StackPanel>
                             </Border>
 
