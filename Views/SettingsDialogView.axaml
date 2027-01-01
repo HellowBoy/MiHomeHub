@@ -1656,7 +1656,7 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Accent2Brush}" />
                         </Grid>
-                        <ItemsControl ItemsSource="{Binding UiPresets}" Margin="-4,0">
+                        <ItemsControl ItemsSource="{Binding UiPresets}" Margin="-5,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Columns="2" />
@@ -1664,18 +1664,40 @@ Tag="3" Click="OnTabClick" Content="外观" />
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="svc:UiPreset">
-                                    <Button Classes="BtnGhost" Margin="4" Padding="12,11"
-                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                    <Button Margin="5" Padding="14,12" MinHeight="60"
+                                            CornerRadius="12"
+                                            Background="{DynamicResource GhostBtnBrush}"
+                                            BorderBrush="{DynamicResource LineBrush}"
+                                            BorderThickness="1"
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            VerticalContentAlignment="Center"
+                                            Cursor="Hand"
                                             Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ApplyUiPresetCommand}"
                                             CommandParameter="{Binding}">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                            <Border Width="14" Height="14" CornerRadius="7" VerticalAlignment="Center"
+                                        <Button.Template>
+                                            <ControlTemplate>
+                                                <Border Name="Bd"
+                                                        CornerRadius="{TemplateBinding CornerRadius}"
+                                                        Background="{TemplateBinding Background}"
+                                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                                        Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                            <Border Width="16" Height="16" CornerRadius="8" VerticalAlignment="Center"
                                                     Background="{Binding AccentHex}"
                                                     BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" />
-                                            <StackPanel Grid.Column="1" Spacing="2">
-                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource TextBrush}" />
-                                                <TextBlock Text="{Binding Description}" FontSize="11"
+                                                <TextBlock Text="{Binding Description}" FontSize="11.5"
                                                            TextTrimming="CharacterEllipsis"
                                                            Foreground="{DynamicResource Text3Brush}" />
                                             </StackPanel>
