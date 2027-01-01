@@ -11,7 +11,8 @@ using Avalonia.Threading;
 namespace MiHomeHub.Controls;
 
 /// <summary>
-/// 网关中枢可视化：在线时围绕网关主机向外发射柔和的 Mesh / Zigbee / BLE 信号波环。
+/// 多模网关中枢可视化（重设计）：
+/// 圆角扁平中枢主机 + 中央呼吸状态环 + 三路子设备 Mesh 节点（Zigbee / BLE / Wi-Fi）脉冲连线。
 /// </summary>
 public sealed class GatewayVisual : Control
 {
@@ -20,7 +21,7 @@ public sealed class GatewayVisual : Control
 
     public bool IsOnline { get => GetValue(IsOnlineProperty); set => SetValue(IsOnlineProperty, value); }
 
-    private double _wave;
+    private double _phase;
     private DispatcherTimer? _timer;
     private DateTime _lastTick;
 
@@ -62,7 +63,7 @@ public sealed class GatewayVisual : Control
     {
         if (_timer != null) return;
         _lastTick = DateTime.UtcNow;
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(36) };
         _timer.Tick += OnTick;
         _timer.Start();
     }
@@ -80,7 +81,7 @@ public sealed class GatewayVisual : Control
         var now = DateTime.UtcNow;
         var dt = Math.Min(0.1, (now - _lastTick).TotalSeconds);
         _lastTick = now;
-        _wave = (_wave + dt * 0.55) % 1.0;
+        _phase = (_phase + dt * 0.65) % 1.0;
         InvalidateVisual();
     }
 
@@ -94,34 +95,64 @@ public sealed class GatewayVisual : Control
         var isLight = ActualThemeVariant == ThemeVariant.Light;
         var bg = isLight ? Color.Parse("#F1F4F9") : Color.Parse("#141720");
         var border = isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2B3142");
+        var hubBody = isLight ? Color.Parse("#FFFFFF") : Color.Parse("#212636");
         var accent = IsOnline ? Color.Parse("#34D399") : Color.Parse("#64748B");
+        var subLine = isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2F364A");
 
         ctx.DrawRectangle(new SolidColorBrush(bg), new Pen(new SolidColorBrush(border), 1),
             new RoundedRect(new Rect(0, 0, w, h), 12));
 
         var cx = w * 0.5;
-        var cy = h * 0.5;
+        var cy = h * 0.52;
 
-        if (IsOnline)
+        // 三个外围子设备节点位置（呈稳定三角分布）
+        var nodes = new[]
         {
-            for (var i = 0; i < 3; i++)
+            new Point(cx - Math.Min(w * 0.34, 92), cy - 18),
+            new Point(cx + Math.Min(w * 0.34, 92), cy - 18),
+            new Point(cx + Math.Min(w * 0.24, 66), cy + 26),
+        };
+        var nodeColors = new[]
+        {
+            Color.Parse("#7C6AF6"), // Zigbee
+            Color.Parse("#38BDF8"), // BLE Mesh
+            Color.Parse("#34D399"), // Wi-Fi
+        };
+
+        // 拓扑连线 + 沿线滑动的数据脉冲光点
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            var pt = nodes[i];
+            var nc = IsOnline ? nodeColors[i] : Color.Parse("#64748B");
+            ctx.DrawLine(new Pen(new SolidColorBrush(subLine), 1.4,
+                dashStyle: new DashStyle(new[] { 4.0, 4.0 }, 0)), new Point(cx, cy), pt);
+
+            if (IsOnline)
             {
-                var p = (_wave + i / 3.0) % 1.0;
-                var rx = 20 + p * 66;
-                var ry = 14 + p * 26;
-                var alpha = (byte)((1.0 - p) * 140);
-                ctx.DrawEllipse(null,
-                    new Pen(new SolidColorBrush(Color.FromArgb(alpha, accent.R, accent.G, accent.B)), 1.8),
-                    new Point(cx, cy), rx, ry);
+                var p = (_phase + i * 0.33) % 1.0;
+                var px = cx + (pt.X - cx) * p;
+                var py = cy + (pt.Y - cy) * p;
+                ctx.DrawEllipse(new SolidColorBrush(nc), null, new Point(px, py), 3.0, 3.0);
             }
+
+            ctx.DrawEllipse(new SolidColorBrush(hubBody), new Pen(new SolidColorBrush(nc), 1.8), pt, 6.5, 6.5);
+            ctx.DrawEllipse(new SolidColorBrush(nc), null, pt, 2.5, 2.5);
         }
 
-        // 网关主机盒子
-        ctx.DrawRectangle(new SolidColorBrush(isLight ? Color.Parse("#FFFFFF") : Color.Parse("#232836")),
-            new Pen(new SolidColorBrush(border), 1.5),
-            new RoundedRect(new Rect(cx - 28, cy - 12, 56, 24), 7));
-        ctx.DrawEllipse(new SolidColorBrush(accent), null, new Point(cx - 12, cy), 3.2, 3.2);
+        // 柔和中枢信号扩散环
+        if (IsOnline)
+        {
+            var r = 24 + _phase * 20;
+            var alpha = (byte)((1.0 - _phase) * 120);
+            ctx.DrawEllipse(null,
+                new Pen(new SolidColorBrush(Color.FromArgb(alpha, accent.R, accent.G, accent.B)), 1.6),
+                new Point(cx, cy), r, r);
+        }
+
+        // 小米多模网关造型（圆角方形扁平主机 + 呼吸中心灯环）
+        ctx.DrawRectangle(new SolidColorBrush(hubBody), new Pen(new SolidColorBrush(border), 1.8),
+            new RoundedRect(new Rect(cx - 22, cy - 22, 44, 44), 12));
+        ctx.DrawEllipse(null, new Pen(new SolidColorBrush(accent), 2.4), new Point(cx, cy), 10, 10);
         ctx.DrawEllipse(new SolidColorBrush(accent), null, new Point(cx, cy), 3.2, 3.2);
-        ctx.DrawEllipse(new SolidColorBrush(accent), null, new Point(cx + 12, cy), 3.2, 3.2);
     }
 }

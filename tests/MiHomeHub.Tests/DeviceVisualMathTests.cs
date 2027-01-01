@@ -106,4 +106,31 @@ public sealed class DeviceVisualMathTests
         Assert.Equal(0.0, LockVisual.ShackleLiftPx(-0.5), 2);
         Assert.Equal(14.0, LockVisual.ShackleLiftPx(2.0), 2);
     }
+
+    [Fact]
+    public void ThermostatVisual_TempFractionAndAccent()
+    {
+        Assert.Equal(0.0, ThermostatVisual.TempFraction(5.0), 2);
+        Assert.Equal(0.5, ThermostatVisual.TempFraction(20.0), 2);
+        Assert.Equal(1.0, ThermostatVisual.TempFraction(35.0), 2);
+
+        var cold = ThermostatVisual.AccentForTemp(17.0, true);
+        var comfy = ThermostatVisual.AccentForTemp(22.0, true);
+        var warm = ThermostatVisual.AccentForTemp(28.0, true);
+        var off = ThermostatVisual.AccentForTemp(28.0, false);
+
+        Assert.True(cold.B > cold.R);
+        Assert.True(comfy.G > comfy.R);
+        Assert.True(warm.R > warm.B);
+        Assert.NotEqual(warm, off);
+    }
+
+    [Fact]
+    public void SensorVisual_TempHumidityAndLightHaveDistinctColors()
+    {
+        var temp = SensorVisual.AccentForKind("温湿度传感器", false);
+        var light = SensorVisual.AccentForKind("光照度传感器", false);
+        Assert.True(temp.B > temp.R);
+        Assert.True(light.R > light.B);
+    }
 }

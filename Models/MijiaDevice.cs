@@ -2413,6 +2413,13 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     /// <summary>是否空调（决定抽屉显示模式/温度/风速面板）。</summary>
     [JsonIgnore] public bool IsAc => Category == "air-conditioner";
 
+    /// <summary>是否温控面板 / 地暖温控器（用于抽屉展示圆盘温控动画）。</summary>
+    [JsonIgnore] public bool IsThermostatDevice =>
+        Category is "thermostat"
+        || (Model ?? "").Contains("thermostat", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("温控", StringComparison.Ordinal)
+        || (Name ?? "").Contains("地暖", StringComparison.Ordinal);
+
     /// <summary>是否网关中枢（用于抽屉展示信号波环动画）。</summary>
     [JsonIgnore] public bool IsGatewayDevice =>
         Category is "gateway"

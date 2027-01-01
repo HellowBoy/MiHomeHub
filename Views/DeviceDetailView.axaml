@@ -3225,6 +3225,12 @@
                 IsVisible="{Binding DrawerDevice.IsSmartPlugDevice}">
             <ctl:PlugVisual Height="104" IsOn="{Binding DrawerDevice.IsOn}" Watts="{Binding DrawerDevice.PowerWatts, FallbackValue=0, TargetNullValue=0}" />
         </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsThermostatDevice}">
+            <ctl:ThermostatVisual Height="132"
+                                  IsOn="{Binding DrawerDevice.IsOn}"
+                                  TargetTemp="{Binding DrawerDevice.AcTargetTempInput, FallbackValue=22}" />
+        </Border>
         <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                 IsVisible="{Binding DrawerDevice.IsValveDevice}">
             <StackPanel Spacing="11">
@@ -4025,6 +4031,7 @@
         <!-- 空调：模式 + 目标温度 + 风速（按钮按设备规格生成） -->
         <StackPanel Spacing="12" IsVisible="{Binding DrawerDevice.IsAc}">
             <ctl:AcVisual Height="112"
+                          IsVisible="{Binding !DrawerDevice.IsThermostatDevice}"
                           IsOn="{Binding DrawerDevice.IsOn}"
                           TargetTemp="{Binding DrawerDevice.AcTargetTempInput}" />
             <StackPanel Spacing="12"
