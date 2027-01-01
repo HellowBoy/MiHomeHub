@@ -11,8 +11,8 @@ using Avalonia.Threading;
 namespace MiHomeHub.Controls;
 
 /// <summary>
-/// 灯光亮度与色温可视化：按 <see cref="IsOn"/>、<see cref="Brightness"/>（0–100）与
-/// <see cref="ColorTemp"/>（Kelvin，2700–6500）平滑过渡光晕强度与冷暖色调。
+/// 灯光亮度与色温可视化：现代吊灯造型，按 <see cref="IsOn"/>、<see cref="Brightness"/>（0–100）与
+/// <see cref="ColorTemp"/>（Kelvin，2700–6500）平滑过渡体积光锥、桌面反射与冷暖色调。
 /// </summary>
 public sealed class LightGlowVisual : Control
 {
@@ -45,6 +45,7 @@ public sealed class LightGlowVisual : Control
 
     private double _displayLevel;
     private double _displayTemp = 4000.0;
+    private double _breathPhase;
     private DispatcherTimer? _timer;
     private DateTime _lastTick;
 
@@ -63,6 +64,7 @@ public sealed class LightGlowVisual : Control
         base.OnAttachedToVisualTree(e);
         _displayLevel = TargetLevel();
         _displayTemp = ClampTemp(ColorTemp);
+        if (IsOn || _displayLevel > 0.005) EnsureTimer();
         InvalidateVisual();
     }
 
@@ -136,9 +138,11 @@ public sealed class LightGlowVisual : Control
 
         _displayLevel += (targetLvl - _displayLevel) * lerp;
         _displayTemp += (targetK - _displayTemp) * lerp;
+        _breathPhase = (_breathPhase + dt * 0.42) % 1.0;
         InvalidateVisual();
 
-        if (Math.Abs(_displayLevel - targetLvl) < 0.004 && Math.Abs(_displayTemp - targetK) < 8.0)
+        var settled = Math.Abs(_displayLevel - targetLvl) < 0.004 && Math.Abs(_displayTemp - targetK) < 8.0;
+        if (settled && targetLvl <= 0.001)
         {
             _displayLevel = targetLvl;
             _displayTemp = targetK;
@@ -154,39 +158,133 @@ public sealed class LightGlowVisual : Control
         if (w < 20 || h < 20) return;
 
         var isLight = ActualThemeVariant == ThemeVariant.Light;
-        var bg = isLight ? Color.Parse("#EEF2F7") : Color.Parse("#11131A");
+        var bg = isLight ? Color.Parse("#ECEFF5") : Color.Parse("#101219");
         var border = isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2B3142");
-        var fixture = isLight ? Color.Parse("#475569") : Color.Parse("#64748B");
+        var fixtureDark = isLight ? Color.Parse("#334155") : Color.Parse("#475569");
+        var fixtureMid = isLight ? Color.Parse("#64748B") : Color.Parse("#64748B");
+        var cordColor = isLight ? Color.Parse("#475569") : Color.Parse("#525D75");
 
         ctx.DrawRectangle(new SolidColorBrush(bg), new Pen(new SolidColorBrush(border), 1),
             new RoundedRect(new Rect(0, 0, w, h), 12));
 
         var cx = w * 0.5;
-        var lampY = 26.0;
+        var rimY = 38.0;
+        var floorY = h - 10.0;
         var rgb = ColorFromKelvin(_displayTemp);
+        var breath = 1.0 + 0.045 * Math.Sin(_breathPhase * Math.PI * 2);
+        var lvl = Math.Clamp(_displayLevel * breath, 0.0, 1.0);
 
-        // 光晕扩散层（开关 + 亮度驱动）
+        // 背景环境漫反射（仅亮灯时）
         if (_displayLevel > 0.01)
         {
-            var outerAlpha = (byte)Math.Clamp(_displayLevel * 90, 0, 120);
-            var innerAlpha = (byte)Math.Clamp(_displayLevel * 185, 0, 210);
-            var rx = 40.0 + _displayLevel * Math.Min(w * 0.36, 96.0);
-            var ry = 28.0 + _displayLevel * Math.Min(h * 0.56, 56.0);
+            var ambientR = Math.Min(w * 0.44, 150.0) * (0.55 + 0.45 * lvl);
+            var ambientBrush = new RadialGradientBrush
+            {
+                Center = new RelativePoint(cx, rimY + 6, RelativeUnit.Absolute),
+                GradientOrigin = new RelativePoint(cx, rimY + 6, RelativeUnit.Absolute),
+                RadiusX = new RelativeScalar(ambientR, RelativeUnit.Absolute),
+                RadiusY = new RelativeScalar(Math.Max(40, h * 0.85), RelativeUnit.Absolute),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(Color.FromArgb((byte)(lvl * (isLight ? 95 : 115)), rgb.R, rgb.G, rgb.B), 0.0),
+                    new GradientStop(Color.FromArgb((byte)(lvl * (isLight ? 38 : 46)), rgb.R, rgb.G, rgb.B), 0.55),
+                    new GradientStop(Color.FromArgb(0, rgb.R, rgb.G, rgb.B), 1.0),
+                }
+            };
+            ctx.DrawRectangle(ambientBrush, null, new RoundedRect(new Rect(1, 1, w - 2, h - 2), 11));
 
-            ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(outerAlpha, rgb.R, rgb.G, rgb.B)), null,
-                new Point(cx, lampY + 26), rx, ry);
-            ctx.DrawEllipse(new SolidColorBrush(Color.FromArgb(innerAlpha, rgb.R, rgb.G, rgb.B)), null,
-                new Point(cx, lampY + 18), rx * 0.48, ry * 0.48);
+            // 向下体积光锥
+            var topHalf = 22.0;
+            var botHalf = Math.Min(w * 0.40, 128.0) * (0.65 + 0.35 * lvl);
+            var coneGeo = new StreamGeometry();
+            using (var sg = coneGeo.Open())
+            {
+                sg.BeginFigure(new Point(cx - topHalf, rimY + 1), true);
+                sg.LineTo(new Point(cx + topHalf, rimY + 1));
+                sg.LineTo(new Point(cx + botHalf, floorY));
+                sg.LineTo(new Point(cx - botHalf, floorY));
+                sg.EndFigure(true);
+            }
+            var coneBrush = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(cx, rimY, RelativeUnit.Absolute),
+                EndPoint = new RelativePoint(cx, floorY, RelativeUnit.Absolute),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(Color.FromArgb((byte)(lvl * (isLight ? 110 : 120)), rgb.R, rgb.G, rgb.B), 0.0),
+                    new GradientStop(Color.FromArgb((byte)(lvl * (isLight ? 42 : 48)), rgb.R, rgb.G, rgb.B), 0.65),
+                    new GradientStop(Color.FromArgb((byte)(lvl * 10), rgb.R, rgb.G, rgb.B), 1.0),
+                }
+            };
+            ctx.DrawGeometry(coneBrush, null, coneGeo);
+
+            // 底部台面光斑反射
+            var spotRx = botHalf * 0.72;
+            var spotBrush = new RadialGradientBrush
+            {
+                Center = new RelativePoint(cx, floorY, RelativeUnit.Absolute),
+                GradientOrigin = new RelativePoint(cx, floorY, RelativeUnit.Absolute),
+                RadiusX = new RelativeScalar(spotRx, RelativeUnit.Absolute),
+                RadiusY = new RelativeScalar(8, RelativeUnit.Absolute),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(Color.FromArgb((byte)(lvl * (isLight ? 95 : 130)), rgb.R, rgb.G, rgb.B), 0.0),
+                    new GradientStop(Color.FromArgb(0, rgb.R, rgb.G, rgb.B), 1.0),
+                }
+            };
+            ctx.DrawEllipse(spotBrush, null, new Point(cx, floorY), spotRx, 8);
         }
 
-        // 吊杆与灯罩轮廓
-        ctx.DrawLine(new Pen(new SolidColorBrush(fixture), 2), new Point(cx, 0), new Point(cx, lampY - 8));
-        var shadeBrush = _displayLevel > 0.02
-            ? new SolidColorBrush(Color.FromArgb(255, rgb.R, rgb.G, rgb.B))
-            : new SolidColorBrush(isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2D3344"));
-        ctx.DrawRectangle(new SolidColorBrush(fixture), null,
-            new RoundedRect(new Rect(cx - 24, lampY - 10, 48, 12), 6));
-        ctx.DrawEllipse(shadeBrush, new Pen(new SolidColorBrush(fixture), 1.5),
-            new Point(cx, lampY + 4), 22, 6);
+        // 顶部吸顶盘与吊线
+        ctx.DrawRectangle(new SolidColorBrush(fixtureDark), null,
+            new RoundedRect(new Rect(cx - 14, 0, 28, 4.5), 2));
+        ctx.DrawLine(new Pen(new SolidColorBrush(cordColor), 1.8),
+            new Point(cx, 4), new Point(cx, 17));
+
+        // 金属灯颈
+        ctx.DrawRectangle(new SolidColorBrush(fixtureMid), null,
+            new RoundedRect(new Rect(cx - 7, 16, 14, 7), 3));
+
+        // 现代圆顶灯罩
+        var shadeGeo = new StreamGeometry();
+        using (var sg = shadeGeo.Open())
+        {
+            sg.BeginFigure(new Point(cx - 8, 22), true);
+            sg.QuadraticBezierTo(new Point(cx - 24, 24), new Point(cx - 27, rimY));
+            sg.LineTo(new Point(cx + 27, rimY));
+            sg.QuadraticBezierTo(new Point(cx + 24, 24), new Point(cx + 8, 22));
+            sg.EndFigure(true);
+        }
+
+        var shadeBrush = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(cx - 24, 22, RelativeUnit.Absolute),
+            EndPoint = new RelativePoint(cx + 24, rimY, RelativeUnit.Absolute),
+            GradientStops = new GradientStops
+            {
+                new GradientStop(isLight ? Color.Parse("#64748B") : Color.Parse("#4B556B"), 0.0),
+                new GradientStop(isLight ? Color.Parse("#475569") : Color.Parse("#2D3548"), 0.55),
+                new GradientStop(isLight ? Color.Parse("#334155") : Color.Parse("#1F2433"), 1.0),
+            }
+        };
+        ctx.DrawGeometry(shadeBrush, new Pen(new SolidColorBrush(fixtureDark), 1.0), shadeGeo);
+
+        // 灯罩左上高光
+        ctx.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(85, 255, 255, 255)), 1.4, lineCap: PenLineCap.Round),
+            new Point(cx - 11, 25), new Point(cx - 19, 34));
+
+        // 发光底缘与柔和灯泡芯
+        var rimColor = _displayLevel > 0.02
+            ? Color.FromArgb((byte)Math.Clamp(110 + lvl * 145, 0, 255), rgb.R, rgb.G, rgb.B)
+            : (isLight ? Color.Parse("#CBD5E1") : Color.Parse("#2C3344"));
+        ctx.DrawEllipse(new SolidColorBrush(rimColor), new Pen(new SolidColorBrush(fixtureDark), 1.0),
+            new Point(cx, rimY + 0.5), 26.5, 4.2);
+
+        if (_displayLevel > 0.02)
+        {
+            ctx.DrawEllipse(
+                new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(150 + lvl * 105, 0, 255), 255, 255, 255)),
+                null, new Point(cx, rimY + 1.5), 11 * (0.6 + 0.4 * lvl), 2.8);
+        }
     }
 }
