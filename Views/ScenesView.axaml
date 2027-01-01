@@ -46,7 +46,16 @@
             <Button Grid.Column="2" Classes="BtnGhost" Margin="0,0,8,0" VerticalAlignment="Center"
                     Command="{Binding OpenSceneHealthCommand}"
                     ToolTip.Tip="扫描场景与自动化中的失效设备、离线引用和配置隐患">
-                <TextBlock Text="健康体检" FontSize="12" FontWeight="Normal" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Viewbox Width="13" Height="13" VerticalAlignment="Center">
+                        <Panel Width="24" Height="24">
+                            <Path StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Stroke="{DynamicResource Text3Brush}"
+                                  Data="M12,3 L20,6.5 V11.5 C20,16.5 16.6,20.2 12,21.5 C7.4,20.2 4,16.5 4,11.5 V6.5 Z M9,12 L11.2,14.2 L15.5,9.8" />
+                        </Panel>
+                    </Viewbox>
+                    <TextBlock Text="健康体检" FontSize="12" FontWeight="Normal" />
+                </StackPanel>
             </Button>
             <Button Grid.Column="3" Classes="BtnGhost" Margin="0,0,8,0" VerticalAlignment="Center"
                     Command="{Binding OpenDeviceReplaceCommand}"

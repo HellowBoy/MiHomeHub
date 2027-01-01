@@ -224,20 +224,22 @@
                 </Border>
                 <StackPanel Spacing="8" IsVisible="{Binding HasHomeList}">
                     <Border Height="1" Background="{DynamicResource LineBrush}" Margin="4,0" />
-                    <!-- 家庭：选中项带强调色与行尾勾选 -->
-                    <StackPanel Spacing="2">
-                        <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,6,2">
+                    <!-- 家庭：选中项带强调色与行尾勾选（拆两行避免 248px 浮层内挤满截断） -->
+                    <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,4,0">
                             <TextBlock Classes="PanelSection" Text="家庭" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Classes="PanelText" Content="下一个"
-                                    Margin="0,0,8,0" VerticalAlignment="Center"
+                            <Button Grid.Column="1" Classes="PanelText" Content="切换下一个 ›"
+                                    VerticalAlignment="Center"
                                     IsVisible="{Binding CanCycleHomes}"
                                     Command="{Binding SwitchNextHomeCommand}"
                                     ToolTip.Tip="快速切换到下一个家庭" />
-                            <CheckBox Grid.Column="2" IsChecked="{Binding PerHomeLayoutIsolated, Mode=TwoWay}"
-                                      Content="独立布局" FontSize="11"
-                                      VerticalAlignment="Center"
-                                      Foreground="{DynamicResource Text3Brush}"
-                                      ToolTip.Tip="为每个家庭单独保存数据看板卡片顺序、显隐与数据源" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" Margin="10,0,8,2">
+                            <TextBlock Text="按家庭独立保存看板布局" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Text3Brush}" />
+                            <ToggleButton Grid.Column="1" Classes="Switch" VerticalAlignment="Center"
+                                          IsChecked="{Binding PerHomeLayoutIsolated, Mode=TwoWay}"
+                                          ToolTip.Tip="开启后每个家庭单独记忆数据看板卡片顺序、显隐与数据源" />
                         </Grid>
                         <ItemsControl ItemsSource="{Binding HomeOptions}">
                             <ItemsControl.ItemTemplate>
