@@ -137,18 +137,40 @@
         <!-- 标题栏的全开 / 全关：全屋口径，停在某一间房时也能一键管整屋；
              同样固定摆着，没得开 / 没得关时只变灰、不消失 -->
         <ctl:DialogPopup.HeaderActions>
-            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0"
-                        IsVisible="{Binding ShowStatBatchActions}">
-                <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="15,0"
-                        Content="全开"
-                        Command="{Binding TurnOnAllStatDevicesCommand}"
-                        IsEnabled="{Binding CanTurnOnAllStatDevices}"
-                        ToolTip.Tip="{Binding TurnOnAllStatTip}" />
-                <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="15,0"
-                        Content="全关"
-                        Command="{Binding TurnOffAllStatDevicesCommand}"
-                        IsEnabled="{Binding CanTurnOffAllStatDevices}"
-                        ToolTip.Tip="{Binding TurnOffAllStatTip}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="6"
+                            IsVisible="{Binding ShowStatBatchActions}">
+                    <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="15,0"
+                            Content="全开"
+                            Command="{Binding TurnOnAllStatDevicesCommand}"
+                            IsEnabled="{Binding CanTurnOnAllStatDevices}"
+                            ToolTip.Tip="{Binding TurnOnAllStatTip}" />
+                    <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="15,0"
+                            Content="全关"
+                            Command="{Binding TurnOffAllStatDevicesCommand}"
+                            IsEnabled="{Binding CanTurnOffAllStatDevices}"
+                            ToolTip.Tip="{Binding TurnOffAllStatTip}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6"
+                            IsVisible="{Binding ShowOfflineTools}">
+                    <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="12,0" FontSize="12"
+                            Content="重检"
+                            Command="{Binding RefreshOfflineDevicesCommand}"
+                            ToolTip.Tip="立即重新拉取设备在线状态" />
+                    <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="12,0" FontSize="12"
+                            Content="复制报告"
+                            Command="{Binding CopyOfflineReportCommand}"
+                            ToolTip.Tip="按房间复制离线设备排查报告到剪贴板" />
+                    <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="12,0" FontSize="12"
+                            Content="忽略提醒"
+                            Command="{Binding MuteCurrentOfflineDevicesCommand}"
+                            ToolTip.Tip="忽略当前列表设备的启动离线提醒" />
+                    <Button Classes="StatPill" Height="32" CornerRadius="16" Padding="12,0" FontSize="12"
+                            Content="恢复提醒"
+                            IsVisible="{Binding HasMutedOffline}"
+                            Command="{Binding UnmuteAllOfflineDevicesCommand}"
+                            ToolTip.Tip="恢复所有已忽略设备的启动离线提醒" />
+                </StackPanel>
             </StackPanel>
         </ctl:DialogPopup.HeaderActions>
         <StackPanel>

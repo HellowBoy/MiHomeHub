@@ -962,6 +962,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _hasCurtains;
     [ObservableProperty] private bool _hasAcs;
     [ObservableProperty] private int _offlineCount;
+    [ObservableProperty] private int _maintenanceCount;
+    [ObservableProperty] private bool _hasMaintenanceWarnings;
+    [ObservableProperty] private bool _showOfflineTools;
+    [ObservableProperty] private bool _hasMutedOffline;
     [ObservableProperty] private bool _hasOffline;
 
     /// <summary>
@@ -976,6 +980,7 @@ public partial class MainViewModel : ObservableObject
         Cameras,
         Online,
         Offline,
+        Maintenance,
     }
 
     private StatListKind _statListKind = StatListKind.Lights;
@@ -2928,9 +2933,9 @@ HomeWatchTick();
             .ToList();
 
         // 名单按本次结果整份覆盖：这次在线的设备自然从名单里消失，之后再掉线还算新；
-        // 同一批设备一直离线，下次启动就不再弹
+        // 同一批设备一直离线或用户已忽略提醒，下次启动就不再弹
         var notified = new HashSet<string>(AppSettingsStore.OfflineNotifiedDids, StringComparer.Ordinal);
-        var fresh = rows.Where(d => !notified.Contains(d.Did)).ToList();
+        var fresh = rows.Where(d => !notified.Contains(d.Did) && !AppSettingsStore.IsOfflineAlertMuted(d.Did)).ToList();
         AppSettingsStore.SetOfflineNotifiedDids(rows.Select(d => d.Did));
         if (fresh.Count == 0) return;
 
@@ -5306,6 +5311,8 @@ HomeWatchTick();
         CurtainTotalText = $"/ {curtains.Count}";
         AcTotalText = $"/ {acs.Count}";
         CameraTotalText = $"/ {cameras.Count}";
+        MaintenanceCount = _visibleDevices.Count(IsMaintenanceDevice);
+        HasMaintenanceWarnings = MaintenanceCount > 0;
         RefreshStatList();
         UpdateBanner();
         // 桌面分区按 did 从这里取实例：列表换代后让它们重绑一次（同实例时内部直接跳过）
@@ -5556,7 +5563,7 @@ HomeWatchTick();
         // 不会再把整块四键面板当成一台设备塞进来。
         // 手动隐藏的设备只留在首页「已隐藏」那一段，类型卡弹窗里不再出现；
         // 离线清单例外：掉线是整台设备的事，隐藏与否都该看得见它联不上。
-        var pool = kind is StatListKind.Offline or StatListKind.Online
+        var pool = kind is StatListKind.Offline or StatListKind.Online or StatListKind.Maintenance
             ? _visibleDevices
             : _cardDevices.Where(d => !d.IsHidden).ToList();
         // 灯组的成员灯不单独上屏（组卡代表整组），但整组离线、或组里某一盏掉线时，
@@ -5582,6 +5589,8 @@ HomeWatchTick();
             StatListKind.Cameras => OrderDevices(pool.Where(d => d.IsCamera))
                 .OrderBy(d => d.IsOnline ? 0 : 1).ToList(),
             StatListKind.Online => OrderDevices(pool.Where(d => d.IsOnline)).ToList(),
+            StatListKind.Maintenance => OrderDevices(pool.Where(IsMaintenanceDevice))
+                .OrderBy(d => d.HasBattery && d.BatteryPercent >= 0 ? d.BatteryPercent : 101).ToList(),
             _ => OrderDevices(pool.Where(d => !d.IsOnline).Concat(offlineMembers)).ToList(),
         };
         // 页签按整份清单铺（只列真有设备的房间），再按选中房间筛出上屏的那一份
@@ -5609,6 +5618,7 @@ HomeWatchTick();
             StatListKind.Ac => "全屋空调",
             StatListKind.Cameras => "全屋监控",
             StatListKind.Online => "在线设备",
+            StatListKind.Maintenance => "低电 / 耗材",
             _ => "离线设备",
         };
         // 量词与动词按类型走：写死一个会出现「3 台窗帘」「开窗帘的电源键」
@@ -5633,7 +5643,10 @@ HomeWatchTick();
             ? kind switch
             {
                 StatListKind.Online => $"共 {list.Count} 台 · 当前在线可控制",
-                StatListKind.Offline => $"共 {list.Count} 台 · 云端失联，指令下发不会生效",
+                StatListKind.Maintenance => $"共 {list.Count} 台 · 低电量 (≤20%) 或耗材即将到期",
+                StatListKind.Offline => AppSettingsStore.MutedOfflineDids.Length > 0
+                    ? $"共 {list.Count} 台 · 已忽略 {list.Count(d => AppSettingsStore.IsOfflineAlertMuted(d.Did))} 台启动提醒"
+                    : $"共 {list.Count} 台 · 云端失联，指令下发不会生效",
                 // 监控卡点进来是看画面，不是开关设备：副标题直接写清楚怎么进去
                 StatListKind.Cameras => $"共 {list.Count} 台 · 在线的点卡片就能看实时画面",
                 // 灯光里可能混着多键墙开（卡片上没有电源键），所以只说「点卡片进去开关」
@@ -5648,6 +5661,7 @@ HomeWatchTick();
             StatListKind.Ac => "家里还没有识别到空调",
             StatListKind.Cameras => "家里还没有识别到摄像头",
             StatListKind.Online => "当前没有在线设备",
+            StatListKind.Maintenance => "所有设备电量充足，耗材状态正常",
             _ => "所有设备都在线，暂无离线设备",
         };
 
@@ -5657,6 +5671,8 @@ HomeWatchTick();
         _statScopeDevices = list;
         var batchKind = kind is StatListKind.Lights or StatListKind.Curtains or StatListKind.Ac;
         ShowStatBatchActions = batchKind && all.Count > 0;
+        ShowOfflineTools = kind == StatListKind.Offline && (all.Count > 0 || AppSettingsStore.MutedOfflineDids.Length > 0);
+        HasMutedOffline = kind == StatListKind.Offline && AppSettingsStore.MutedOfflineDids.Length > 0;
         if (batchKind)
         {
             var (allOn, allOff) = BatchUnitCounts(all, kind);
@@ -5981,6 +5997,72 @@ HomeWatchTick();
     /// <summary>「在线设备」卡右侧「离线」标签：弹窗列离线设备。</summary>
     [RelayCommand]
     private void OpenOfflineList() => OpenStatList(StatListKind.Offline);
+
+    /// <summary>「低电 / 耗材」汇总卡：弹窗列低电量或耗材预警设备。</summary>
+    [RelayCommand]
+    private void OpenMaintenanceList() => OpenStatList(StatListKind.Maintenance);
+
+    private static bool IsMaintenanceDevice(MijiaDevice d) =>
+        !d.IsHidden && (d.HasConsumableWarning || (d.HasBattery && d.BatteryPercent is >= 0 and <= 20));
+
+    [RelayCommand]
+    private async Task RefreshOfflineDevicesAsync()
+    {
+        Log("正在重新检测离线设备在线状态…");
+        await RefreshOnlineFlagsAsync();
+        RefreshStatList();
+        Log("离线设备在线状态已刷新");
+    }
+
+    [RelayCommand]
+    private void MuteCurrentOfflineDevices()
+    {
+        var dids = _statScopeDevices.Where(d => !string.IsNullOrEmpty(d.Did)).Select(d => d.Did).ToList();
+        if (dids.Count == 0) return;
+        AppSettingsStore.MuteOfflineDids(dids);
+        RefreshStatList();
+        Log($"已忽略 {dids.Count} 台设备的启动离线提醒");
+    }
+
+    [RelayCommand]
+    private void UnmuteAllOfflineDevices()
+    {
+        AppSettingsStore.ClearMutedOfflineDids();
+        RefreshStatList();
+        Log("已恢复所有离线设备的启动提醒");
+    }
+
+    [RelayCommand]
+    private async Task CopyOfflineReportAsync()
+    {
+        if (_statScopeDevices.Count == 0) return;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"MiHomeHub 离线设备排查报告 ({DateTime.Now:yyyy-MM-dd HH:mm})");
+        sb.AppendLine($"共 {_statScopeDevices.Count} 台离线设备：");
+        foreach (var grp in _statScopeDevices.GroupBy(d => string.IsNullOrWhiteSpace(d.RoomName) ? "未分房" : d.RoomName))
+        {
+            sb.AppendLine($"[{grp.Key}] ({grp.Count()} 台)");
+            foreach (var d in grp)
+            {
+                var muted = AppSettingsStore.IsOfflineAlertMuted(d.Did) ? " [已忽略提醒]" : "";
+                sb.AppendLine($"  - {d.Name} ({d.Model}) did={d.Did}{muted}");
+            }
+        }
+        try
+        {
+            var top = (Avalonia.Application.Current?.ApplicationLifetime
+                as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            if (top?.Clipboard is { } cb)
+            {
+                await cb.SetTextAsync(sb.ToString());
+                Log($"已复制 {_statScopeDevices.Count} 台离线设备的排查报告");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log($"复制离线排查报告失败：{ex.Message}");
+        }
+    }
 
     private void OpenStatList(StatListKind kind)
     {

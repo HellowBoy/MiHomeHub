@@ -1313,6 +1313,38 @@
                             </Viewbox>
                         </Panel>
                     </Button>
+                    <!-- 低电 / 耗材汇总卡：有低电量（≤20%）或耗材即将到期设备时才出现 -->
+                    <Button Classes="StatCard" Margin="0,0,10,10" Command="{Binding OpenMaintenanceListCommand}"
+                            IsVisible="{Binding HasMaintenanceWarnings}"
+                            ToolTip.Tip="点击查看低电量（≤20%）或耗材即将到期的设备">
+                        <Panel>
+                            <StackPanel Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Viewbox Classes="StatIc">
+                                        <Panel Width="24" Height="24">
+                                            <Path Classes="StatIc" Stroke="{DynamicResource StatAmberBrush}"
+                                                  Data="{StaticResource GeoBolt}" />
+                                        </Panel>
+                                    </Viewbox>
+                                    <TextBlock Text="低电/耗材" FontSize="11" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Text3Brush}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Bottom">
+                                    <TextBlock Text="{Binding MaintenanceCount}" FontSize="21" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource StatAmberBrush}" />
+                                    <TextBlock Text="待处理" FontSize="11.5" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Bottom"
+                                               Margin="0,0,0,3" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Viewbox Classes="StatGo">
+                                <Panel Width="24" Height="24">
+                                    <Path Classes="StatGoIc" Stroke="{DynamicResource StatAmberBrush}"
+                                          Data="{StaticResource GeoArrow}" />
+                                </Panel>
+                            </Viewbox>
+                        </Panel>
+                    </Button>
                 </WrapPanel>
             </StackPanel>
         </Grid>

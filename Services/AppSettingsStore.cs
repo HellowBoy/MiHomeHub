@@ -384,6 +384,9 @@ public static class AppSettingsStore
     /// 重新连上后从这里摘掉，之后再掉线还算新掉线。
     /// </summary>
     public static string[] OfflineNotifiedDids { get; private set; } = Array.Empty<string>();
+
+    /// <summary>用户主动忽略离线启动提醒的设备 DID 列表（如季节性收纳设备）。</summary>
+    public static string[] MutedOfflineDids { get; private set; } = Array.Empty<string>();
     /// <summary>
     /// 摄像头告警提示的消失方式独立设置：<see cref="CameraAlertDismissFollow"/> 跟随通用 /
     /// <see cref="DismissCustom"/> 自定义秒数 / 0 常驻 / &gt;0 秒数；默认常驻不自动关闭。
@@ -1008,6 +1011,14 @@ public static class AppSettingsStore
                     if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } did)
                         dids.Add(did);
                 OfflineNotifiedDids = dids.ToArray();
+            }
+            if (root.TryGetProperty("mutedOfflineDids", out var mutedDids) && mutedDids.ValueKind == JsonValueKind.Array)
+            {
+                var dids = new List<string>();
+                foreach (var item in mutedDids.EnumerateArray())
+                    if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } did)
+                        dids.Add(did);
+                MutedOfflineDids = dids.Distinct(StringComparer.Ordinal).OrderBy(d => d, StringComparer.Ordinal).ToArray();
             }
             if (root.TryGetProperty("cameraAlertDismiss", out var camDismiss) && camDismiss.ValueKind == JsonValueKind.Number)
             {
@@ -1685,6 +1696,28 @@ public static class AppSettingsStore
                        .ToHashSet(StringComparer.Ordinal);
         if (next.SetEquals(OfflineNotifiedDids)) return;
         OfflineNotifiedDids = next.OrderBy(d => d, StringComparer.Ordinal).ToArray();
+        Save();
+    }
+
+    public static bool IsOfflineAlertMuted(string? did) =>
+        !string.IsNullOrEmpty(did) && Array.IndexOf(MutedOfflineDids, did) >= 0;
+
+    public static void MuteOfflineDids(IEnumerable<string> dids)
+    {
+        var next = MutedOfflineDids.ToHashSet(StringComparer.Ordinal);
+        var added = false;
+        foreach (var d in dids)
+            if (!string.IsNullOrEmpty(d) && next.Add(d))
+                added = true;
+        if (!added) return;
+        MutedOfflineDids = next.OrderBy(d => d, StringComparer.Ordinal).ToArray();
+        Save();
+    }
+
+    public static void ClearMutedOfflineDids()
+    {
+        if (MutedOfflineDids.Length == 0) return;
+        MutedOfflineDids = Array.Empty<string>();
         Save();
     }
 
@@ -2859,6 +2892,7 @@ public static class AppSettingsStore
             toastPauseFullscreen = ToastPauseFullscreen,
             offlineReminderOnStart = OfflineReminderOnStart,
             offlineNotifiedDids = OfflineNotifiedDids,
+            mutedOfflineDids = MutedOfflineDids,
             cameraAlertDismiss = CameraAlertDismiss,
             cameraAlertDismissCustomSeconds = CameraAlertDismissCustomSeconds,
             cameraAlertDids = CameraAlertDids,
