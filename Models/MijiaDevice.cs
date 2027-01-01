@@ -2435,6 +2435,15 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
         || (Model ?? "").Contains("purifier", StringComparison.OrdinalIgnoreCase)
         || (Name ?? "").Contains("净化器", StringComparison.Ordinal);
 
+    /// <summary>是否智能门锁（用于抽屉展示锁梁开合动画）。</summary>
+    [JsonIgnore] public bool IsDoorLock =>
+        Category is "lock"
+        || (Model ?? "").Contains(".lock.", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("门锁", StringComparison.Ordinal);
+
+    /// <summary>门锁动画显示状态：未触发且未开启时视为已上锁。</summary>
+    [JsonIgnore] public bool IsDoorLockLocked => !SensorActive && !IsOn;
+
     /// <summary>是否第三方家电（洗衣机 / 干衣机 / 蒸烤箱 / 第三方洗碗机）：抽屉显示运行状态卡，不套空调面板。</summary>
     [JsonIgnore] public bool IsAppliance => Category is "washer" or "dryer" or "oven"
                                             || (Category == "dishwasher" && IsThirdParty);

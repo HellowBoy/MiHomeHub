@@ -3205,6 +3205,10 @@
                 IsVisible="{Binding DrawerDevice.IsVacuum}">
             <ctl:VacuumVisual Height="112" IsActive="{Binding DrawerDevice.IsOn}" />
         </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsDoorLock}">
+            <ctl:LockVisual Height="112" IsLocked="{Binding DrawerDevice.IsDoorLockLocked}" />
+        </Border>
         <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                 IsVisible="{Binding DrawerDevice.IsValveDevice}">
             <StackPanel Spacing="11">

@@ -96,4 +96,14 @@ public sealed class DeviceVisualMathTests
         Assert.Equal(270.0, FanVisual.AngularVelocityDegPerSec(0.5), 2);
         Assert.Equal(540.0, FanVisual.AngularVelocityDegPerSec(1.5), 2);
     }
+
+    [Fact]
+    public void LockVisual_ShackleLiftMapsLockedToZeroAndUnlockedToMax()
+    {
+        Assert.Equal(0.0, LockVisual.ShackleLiftPx(0.0), 2);
+        Assert.Equal(7.0, LockVisual.ShackleLiftPx(0.5), 2);
+        Assert.Equal(14.0, LockVisual.ShackleLiftPx(1.0), 2);
+        Assert.Equal(0.0, LockVisual.ShackleLiftPx(-0.5), 2);
+        Assert.Equal(14.0, LockVisual.ShackleLiftPx(2.0), 2);
+    }
 }
