@@ -154,8 +154,19 @@ public partial class TrayMenuWindow : Window
         };
         DesktopHost.PickerClosed += OnPickerClosed;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
+        ThemeStore.Changed += OnThemeChanged;
+        ApplyTheme();
         // 卡片一收起就把正在托盘里播的监控停掉：没人看着的画面不该继续解码、继续占会话
         PropertyChanged += OnWindowPropertyChanged;
+    }
+
+    private void OnThemeChanged() =>
+        Dispatcher.UIThread.Post(ApplyTheme);
+
+    private void ApplyTheme()
+    {
+        RequestedThemeVariant = ThemeStore.CurrentVariant;
+        GlassBrushScope.Apply(this, ThemeStore.Glass);
     }
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -380,6 +391,7 @@ public partial class TrayMenuWindow : Window
             Dispatcher.UIThread.Post(() => ShowNearAnchor(screen, anchor));
             return;
         }
+        ApplyTheme();
 
         if (IsVisible)
         {
@@ -701,7 +713,11 @@ public partial class TrayMenuWindow : Window
     /// </summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown) return;
+        if (e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
+        {
+            ThemeStore.Changed -= OnThemeChanged;
+            return;
+        }
         e.Cancel = true;
         Dismiss();
     }
@@ -830,6 +846,7 @@ public partial class TrayMenuWindow : Window
             Dispatcher.UIThread.Post(() => ShowPinned(screen));
             return;
         }
+        ApplyTheme();
 
         screen ??= Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;

@@ -61,6 +61,8 @@ public static class GlassBrushScope
         ("CardSoftBrush", "#12FFFFFF", "#8FF8FAFD"),
         ("SubCardBrush", "#0DFFFFFF", "#99FFFFFF"),
         ("CardSolidBrush", "#D90D0F14", "#C2FFFFFF"),
+        ("TrayPanelBrush", "#D914161E", "#E6F1F4F9"),
+        ("TrayTileBrush", "#CC242733", "#D9FFFFFF"),
         ("PickCardBrush", "#24FFFFFF", "#B3FFFFFF"),
         ("PickCardHoverBrush", "#33FFFFFF", "#CCF2F5FA"),
         ("PickCardOnFillBrush", "#66262E4A", "#99F7F5FE"),
