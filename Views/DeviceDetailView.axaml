@@ -3209,6 +3209,22 @@
                 IsVisible="{Binding DrawerDevice.IsDoorLock}">
             <ctl:LockVisual Height="112" IsLocked="{Binding DrawerDevice.IsDoorLockLocked}" />
         </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsWasherOrDryer}">
+            <ctl:WasherVisual Height="112" IsRunning="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsWaterHeaterDevice}">
+            <ctl:WaterHeaterVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsWaterPurifierDevice}">
+            <ctl:PurifierWaterVisual Height="112" IsOn="{Binding DrawerDevice.IsOn}" />
+        </Border>
+        <Border Classes="DrCard"
+                IsVisible="{Binding DrawerDevice.IsSmartPlugDevice}">
+            <ctl:PlugVisual Height="104" IsOn="{Binding DrawerDevice.IsOn}" Watts="{Binding DrawerDevice.PowerWatts, FallbackValue=0, TargetNullValue=0}" />
+        </Border>
         <Border Classes="DrCard" Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                 IsVisible="{Binding DrawerDevice.IsValveDevice}">
             <StackPanel Spacing="11">

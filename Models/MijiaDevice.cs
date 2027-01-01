@@ -2444,6 +2444,32 @@ public partial class MijiaDevice : ObservableObject, ICurtainMotorState
     /// <summary>门锁动画显示状态：未触发且未开启时视为已上锁。</summary>
     [JsonIgnore] public bool IsDoorLockLocked => !SensorActive && !IsOn;
 
+    /// <summary>是否洗衣机 / 干衣机（用于抽屉展示滚筒动画）。</summary>
+    [JsonIgnore] public bool IsWasherOrDryer =>
+        Category is "washer" or "dryer"
+        || (Name ?? "").Contains("洗衣", StringComparison.Ordinal)
+        || (Name ?? "").Contains("干衣", StringComparison.Ordinal);
+
+    /// <summary>是否热水器 / 饮水机（用于抽屉展示水波加热动画）。</summary>
+    [JsonIgnore] public bool IsWaterHeaterDevice =>
+        Category is "water-heater" or "water-dispenser"
+        || (Name ?? "").Contains("热水器", StringComparison.Ordinal)
+        || (Name ?? "").Contains("饮水", StringComparison.Ordinal)
+        || (Name ?? "").Contains("茶吧", StringComparison.Ordinal);
+
+    /// <summary>是否净水器 / 管线机（用于抽屉展示滤芯水流动画）。</summary>
+    [JsonIgnore] public bool IsWaterPurifierDevice =>
+        Category is "water-purifier"
+        || (Name ?? "").Contains("净水", StringComparison.Ordinal)
+        || (Name ?? "").Contains("管线机", StringComparison.Ordinal);
+
+    /// <summary>是否智能插座 / 排插（用于抽屉展示通电功率脉冲动画）。</summary>
+    [JsonIgnore] public bool IsSmartPlugDevice =>
+        Category is "outlet" or "power-strip"
+        || (Model ?? "").Contains(".plug.", StringComparison.OrdinalIgnoreCase)
+        || (Name ?? "").Contains("插座", StringComparison.Ordinal)
+        || (Name ?? "").Contains("排插", StringComparison.Ordinal);
+
     /// <summary>是否第三方家电（洗衣机 / 干衣机 / 蒸烤箱 / 第三方洗碗机）：抽屉显示运行状态卡，不套空调面板。</summary>
     [JsonIgnore] public bool IsAppliance => Category is "washer" or "dryer" or "oven"
                                             || (Category == "dishwasher" && IsThirdParty);
