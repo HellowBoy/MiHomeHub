@@ -16,6 +16,12 @@ public static class TtsService
     private static bool _activeIsEdge;
     private static int _generation;
 
+    /// <summary>最近一次在线音色回退到离线语音的原因（成功播放时清空）。</summary>
+    public static string? LastFallbackReason { get; private set; }
+
+    /// <summary>当在线 Edge 音色不可用并自动回退到本机离线音色时触发。</summary>
+    public static event Action<string>? FallbackOccurred;
+
     public static void Speak(string? text, Action? onCompleted = null)
     {
         var key = AppSettingsStore.AiFloatAutoSpeakVoice;
@@ -25,6 +31,7 @@ public static class TtsService
             EdgeTtsPlayer.Stop();
             LocalTtsPlayer.Stop();
             _activeIsEdge = TtsVoiceCatalog.IsEdgeVoice(key);
+            LastFallbackReason = null;
 
             if (_activeIsEdge)
             {
@@ -35,12 +42,16 @@ public static class TtsService
                     onCompleted,
                     onFallback: () =>
                     {
+                        var reason = $"在线音色（{shortName}）合成失败，已自动回退本机默认离线语音";
                         lock (Gate)
                         {
                             if (myGen != _generation) return;
                             _activeIsEdge = false;
-                            LocalTtsPlayer.Speak(text, onCompleted, localTokenId: null);
+                            LastFallbackReason = reason;
                         }
+                        DesktopLog.Write($"[TTS] {reason}");
+                        FallbackOccurred?.Invoke(reason);
+                        LocalTtsPlayer.Speak(text, onCompleted, localTokenId: null);
                     });
             }
             else

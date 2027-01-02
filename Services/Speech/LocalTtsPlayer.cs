@@ -318,7 +318,13 @@ public static partial class LocalTtsPlayer
         }
         catch (Exception ex)
         {
-            DesktopLog.Write($"[TTS] 切换离线音色失败：{ex.Message}");
+            DesktopLog.Write($"[TTS] 切换离线音色失败，回退系统默认音色：{ex.Message}");
+            try
+            {
+                com.Voice = null;
+                appliedTokenId = null;
+            }
+            catch { }
         }
     }
 

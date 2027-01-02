@@ -88,7 +88,13 @@ public static class EdgeTtsPlayer
     {
         lock (Gate)
         {
-            if (_waveOut is null || _isPaused) return;
+            // 合成尚未完成（_waveOut 为空但 _cts 在跑）时也要标记暂停，避免下载完后直接出声
+            if (_waveOut is null)
+            {
+                if (_cts is not null) _isPaused = true;
+                return;
+            }
+            if (_isPaused) return;
             _isPaused = true;
             try
             {
@@ -204,6 +210,15 @@ public static class EdgeTtsPlayer
         }
     }
 
+    private static string InferXmlLang(string? voiceShortName)
+    {
+        if (string.IsNullOrWhiteSpace(voiceShortName)) return "zh-CN";
+        var parts = voiceShortName.Split('-');
+        return parts.Length >= 2 && parts[0].Length == 2 && parts[1].Length == 2
+            ? $"{parts[0]}-{parts[1]}"
+            : "zh-CN";
+    }
+
     private static async Task<byte[]> SynthesizeAsync(string text, string voiceShortName, CancellationToken ct)
     {
         var connId = Guid.NewGuid().ToString("N");
@@ -236,8 +251,9 @@ public static class EdgeTtsPlayer
 
         var requestId = Guid.NewGuid().ToString("N");
         var escaped = SecurityElement.Escape(text) ?? text;
+        var xmlLang = InferXmlLang(voiceShortName);
         var ssml =
-            $"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'>" +
+            $"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='{xmlLang}'>" +
             $"<voice name='{voiceShortName}'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>{escaped}</prosody></voice></speak>";
         var ssmlMsg =
             $"X-RequestId:{requestId}\r\n" +
