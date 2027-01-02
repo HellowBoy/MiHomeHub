@@ -48,6 +48,8 @@ public partial class SpeechSettingsVm : ObservableObject
     {
         if (_loading || string.IsNullOrWhiteSpace(value)) return;
         AppSettingsStore.SetAiFloatAutoSpeakVoice(value);
+        if (TtsVoiceCatalog.IsKokoroVoice(value))
+            KokoroTtsPlayer.WarmUpAsync();
     }
 
     partial void OnAutoSpeakVolumeChanged(int value)

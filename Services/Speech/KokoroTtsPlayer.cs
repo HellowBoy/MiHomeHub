@@ -41,6 +41,17 @@ public static class KokoroTtsPlayer
         }
     }
 
+    /// <summary>后台静默预热 Kokoro 模型，消除首次播报 1～3 秒加载延迟。</summary>
+    public static void WarmUpAsync()
+    {
+        if (!OperatingSystem.IsWindows() || !LocalTtsModelManager.IsKokoroInstalled()) return;
+        _ = Task.Run(() =>
+        {
+            try { _ = EnsureModel(); }
+            catch (Exception ex) { DesktopLog.Write($"[KokoroTTS] 预热失败：{ex.Message}"); }
+        });
+    }
+
     public static void Speak(
         string text,
         int speakerId,
@@ -74,24 +85,41 @@ public static class KokoroTtsPlayer
             ct = cts.Token;
         }
 
-        _ = Task.Run(() =>
+        var sentences = LocalTtsPlayer.SplitForStreaming(clean);
+        if (sentences.Count == 0)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
+        _ = Task.Run(async () =>
         {
             try
             {
                 var tts = EnsureModel();
                 if (ct.IsCancellationRequested) return;
 
-                var audio = tts.Generate(clean, 1.0f, speakerId);
-                if (ct.IsCancellationRequested) return;
-                var samples = audio.Samples;
-                var rate = audio.SampleRate;
-                if (samples is null || samples.Length == 0 || rate <= 0)
+                // 按句推理与播放：第 1 句生成完立即出声，避免长回复整段等完
+                for (var i = 0; i < sentences.Count; i++)
                 {
-                    onFallback?.Invoke();
-                    return;
+                    var audio = tts.Generate(sentences[i], 1.0f, speakerId);
+                    if (ct.IsCancellationRequested) return;
+                    var samples = audio.Samples;
+                    var rate = audio.SampleRate;
+                    if (samples is null || samples.Length == 0 || rate <= 0)
+                    {
+                        if (i == 0) onFallback?.Invoke();
+                        else onCompleted?.Invoke();
+                        return;
+                    }
+
+                    var doneTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    PlayFloatPcm(samples, rate, myGen, ct, () => doneTcs.TrySetResult());
+                    await doneTcs.Task.ConfigureAwait(false);
+                    if (ct.IsCancellationRequested) return;
                 }
 
-                PlayFloatPcm(samples, rate, myGen, ct, onCompleted);
+                onCompleted?.Invoke();
             }
             catch (OperationCanceledException)
             {

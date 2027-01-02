@@ -42,6 +42,41 @@ public static partial class LocalTtsPlayer
         return s;
     }
 
+    /// <summary>按句切分文本以便首句抢跑播放，并合并过短片段减少握手/调用次数。</summary>
+    public static List<string> SplitForStreaming(string? cleanedText)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(cleanedText)) return result;
+
+        var raw = new List<string>();
+        var start = 0;
+        for (var i = 0; i < cleanedText.Length; i++)
+        {
+            var ch = cleanedText[i];
+            if (ch is '。' or '！' or '？' or '；' or '!' or '?' or ';' or '\n')
+            {
+                var part = cleanedText.Substring(start, i - start + 1).Trim();
+                if (part.Length > 0) raw.Add(part);
+                start = i + 1;
+            }
+        }
+        if (start < cleanedText.Length)
+        {
+            var tail = cleanedText[start..].Trim();
+            if (tail.Length > 0) raw.Add(tail);
+        }
+
+        // 合并过短片段（首句保持尽量快出声，后续短句并入前句减少请求数）
+        foreach (var seg in raw)
+        {
+            if (result.Count > 0 && seg.Length < 6 && result[^1].Length + seg.Length <= 60)
+                result[^1] += " " + seg;
+            else
+                result.Add(seg);
+        }
+        return result;
+    }
+
     /// <summary>暂停当前正在播报的语音（保留进度，可通过 <see cref="Resume"/> 续播）。</summary>
     public static void Pause()
     {

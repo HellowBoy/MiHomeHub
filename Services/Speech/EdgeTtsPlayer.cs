@@ -57,18 +57,48 @@ public static class EdgeTtsPlayer
             ct = cts.Token;
         }
 
+        var sentences = LocalTtsPlayer.SplitForStreaming(clean);
+        if (sentences.Count == 0)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
         _ = Task.Run(async () =>
         {
             try
             {
-                var mp3 = await SynthesizeAsync(clean, voiceShortName, ct).ConfigureAwait(false);
-                if (ct.IsCancellationRequested || mp3.Length == 0)
+                // 首句抢跑 + 下一句后台并行预合成：大幅缩短首字出声延迟
+                var nextTask = SynthesizeAsync(sentences[0], voiceShortName, ct);
+                for (var i = 0; i < sentences.Count; i++)
                 {
-                    if (!ct.IsCancellationRequested) onFallback?.Invoke();
-                    return;
-                }
+                    var mp3 = await nextTask.ConfigureAwait(false);
+                    if (ct.IsCancellationRequested) return;
+                    if (mp3.Length == 0)
+                    {
+                        if (i == 0) onFallback?.Invoke();
+                        else onCompleted?.Invoke();
+                        return;
+                    }
 
-                PlayMp3(mp3, myGen, ct, onCompleted);
+                    // 播放当前句的同时提前发起下一句合成
+                    Task<byte[]>? prefetch = (i + 1 < sentences.Count)
+                        ? SynthesizeAsync(sentences[i + 1], voiceShortName, ct)
+                        : null;
+
+                    var isLast = prefetch is null;
+                    var doneTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    PlayMp3(mp3, myGen, ct, () => doneTcs.TrySetResult());
+                    await doneTcs.Task.ConfigureAwait(false);
+                    if (ct.IsCancellationRequested) return;
+
+                    if (isLast)
+                    {
+                        onCompleted?.Invoke();
+                        return;
+                    }
+                    nextTask = prefetch!;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -235,9 +265,15 @@ public static class EdgeTtsPlayer
         ws.Options.SetRequestHeader("User-Agent", EdgeTtsDrm.EdgeUserAgent);
         ws.Options.SetRequestHeader("Cookie", $"muid={EdgeTtsDrm.GenerateMuid()};");
 
+        // 拆分握手超时（2.5s 快速回退）与接收超时（6s），避免断网或代理异常时干等 8 秒
+        using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            connectCts.CancelAfter(TimeSpan.FromMilliseconds(2500));
+            await ws.ConnectAsync(new Uri(url), connectCts.Token).ConfigureAwait(false);
+        }
+
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
-        await ws.ConnectAsync(new Uri(url), timeoutCts.Token).ConfigureAwait(false);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
 
         var timestamp = DateTime.UtcNow.ToString("ddd MMM dd yyyy HH:mm:ss 'GMT+0000 (Coordinated Universal Time)'",
             System.Globalization.CultureInfo.InvariantCulture);
