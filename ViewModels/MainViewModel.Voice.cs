@@ -753,39 +753,52 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>把输入框里的话交给默认音箱的 execute-text-directive 动作。</summary>
     [RelayCommand]
-    private async Task SendVoiceAsync()
+    private Task SendVoiceAsync() => SendVoiceCoreAsync(fromFloat: false);
+
+    private async Task SendVoiceCoreAsync(bool fromFloat)
     {
+        void ReportError(string msg)
+        {
+            SetVoiceHint(msg, true);
+            Log(msg);
+            if (fromFloat) FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", msg));
+        }
+
         if (_client is not { } client)
         {
-            SetVoiceHint("正在连接米家，稍后再试", true);
+            ReportError("正在连接米家，稍后再试");
             return;
         }
-        if (IsVoiceSending) return;
+        if (IsVoiceSending)
+        {
+            if (fromFloat) FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, "", "上一条指令仍在发送中，请稍候"));
+            return;
+        }
 
-        var text = VoiceText.Trim();
+        var text = VoiceText.Trim()
+            .Replace("\r\n", " ", StringComparison.Ordinal)
+            .Replace('\n', ' ')
+            .Replace('\r', ' ');
         if (text.Length == 0)
         {
-            SetVoiceHint("先输入要执行的指令", true);
+            ReportError("先输入要执行的指令");
             return;
         }
 
         var d = VoiceSpeaker;
         if (d == null)
         {
-            SetVoiceHint("没有支持小爱指令的音箱", true);
-            Log("没有支持小爱指令的音箱");
+            ReportError("没有支持小爱指令的音箱");
             return;
         }
         if (!d.IsOnline)
         {
-            SetVoiceHint($"{d.Name} 离线，指令未下发", true);
-            Log($"{d.Name} 离线，指令未下发");
+            ReportError($"{d.Name} 离线，指令未下发");
             return;
         }
         if (!d.HasTextDirective)
         {
-            SetVoiceHint($"{d.Name} 不支持文本指令", true);
-            Log($"{d.Name} 不支持文本指令");
+            ReportError($"{d.Name} 不支持文本指令");
             return;
         }
 
@@ -803,8 +816,9 @@ public partial class MainViewModel : ObservableObject
                 if (await TrySendSpeakingAsync(client, d, text))
                 {
                     SetVoiceHint(text, false);
-                    Log($"已让小爱回答：{text}");
+                    Log($"已让小爱回答（{text.Length} 字）：{text}");
                     VoiceText = "";
+                    if (fromFloat) FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.SpeakerSent, "", $"已发送：{text}"));
                     return;
                 }
 
@@ -816,13 +830,16 @@ public partial class MainViewModel : ObservableObject
             await client.SendTextDirectiveAsync(d, text, silent: true);
             // 浮层只回显发下去的内容本身，静默还是出声是内部行为，不写在提示里
             SetVoiceHint(muted ? text : $"{text}（这台音箱只能静默）", false);
-            if (muted) Log($"已让小爱静默执行：{text}");
+            if (muted) Log($"已让小爱静默执行（{text.Length} 字）：{text}");
             VoiceText = "";
+            if (fromFloat) FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.SpeakerSent, "", $"已发送：{text}"));
         }
         catch (Exception ex)
         {
-            SetVoiceHint($"发送失败：{ex.Message}", true);
-            Log($"语音指令失败：{ex.Message}");
+            var errMsg = text.Length > 100
+                ? $"发送失败（{text.Length} 字，可能超出音箱单次长度限制）：{ex.Message}"
+                : $"发送失败：{ex.Message}";
+            ReportError(errMsg);
         }
         finally
         {

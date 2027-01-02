@@ -359,24 +359,33 @@ public partial class MainViewModel
         ClearListeningState();
         session.Dispose();
 
-        var clean = (text ?? "").Trim().Trim('。', '！', '？', '，', '、', '；', '：', '.', '!', '?', ',', ';', ':', ' ');
+        var clean = (text ?? "").Trim()
+            .Replace("\r\n", " ", StringComparison.Ordinal)
+            .Replace('\n', ' ')
+            .Replace('\r', ' ')
+            .Replace('\t', ' ')
+            .Trim('。', '！', '？', '，', '、', '；', '：', '.', '!', '?', ',', ';', ':', ' ');
         var hasContent = clean.Length > 0 && clean.Any(char.IsLetterOrDigit);
         if (hasContent)
         {
             VoiceText = clean;
-            Log($"语音识别：{clean}");
+            Log($"语音识别（{clean.Length} 字）：{clean}");
             if (routeToAi)
             {
                 _ = RouteFloatingVoiceToAiAsync(clean);
             }
             else if (autoSend)
             {
-                // 悬浮窗下滑发送不再弹右下角消息框，统一在圆环旁语音识别框内以绿色卡片显示
                 if (fromFloat)
-                    FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.SpeakerSent, "", $"已发送：{clean}"));
+                {
+                    FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.AiWaiting, clean, "正在发送给小爱音箱…"));
+                    _ = SendVoiceCoreAsync(fromFloat: true);
+                }
                 else
+                {
                     ShowVoiceToast(clean, isError: false);
-                _ = SendVoiceAsync();
+                    _ = SendVoiceCoreAsync(fromFloat: false);
+                }
             }
             else
             {
