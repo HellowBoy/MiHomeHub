@@ -1144,6 +1144,142 @@
         </Style>
         <!-- 没有设备的趋势卡不再空着，改铺一份示例数据；卡上的「预览」标识由 HomeView 里的 TrendPreviewTag 负责 -->
 
+        <!-- 空气小卡全局样式（放在 MainWindowStyles 以便双击居中放大层 TrendCardZoomOverlay 与首页完全一致） -->
+        <Style Selector="Border.AirCard ctl|OptionPicker.TrendPick">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.AirCard:pointerover ctl|OptionPicker.TrendPick, Border.AirCard.pick-open ctl|OptionPicker.TrendPick, StackPanel.detail-always Border.AirCard ctl|OptionPicker.TrendPick">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.AirCard ctl|OptionPicker.TrendPick TextBlock.Cur">
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+        </Style>
+        <Style Selector="Border.AirCard Border.AirGrade">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.16" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.AirCard:pointerover Border.AirGrade, Border.AirCard.pick-open Border.AirGrade, StackPanel.detail-always Border.AirCard Border.AirGrade">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.AirCard">
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Margin" Value="8" />
+        </Style>
+        <Style Selector="Border.AirAccent">
+            <Setter Property="Background" Value="{DynamicResource Text3Brush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.AirLab">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.AirValue">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="-0.5" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.AirUnit">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+            <Setter Property="Margin" Value="3,0,0,3" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <Style Selector="TextBlock.AirSrc">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="6,0,0,3" />
+            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="Border.AirCard.pm25 Border.AirAccent">
+            <Setter Property="Background" Value="{DynamicResource AirPm25Brush}" />
+        </Style>
+        <Style Selector="Border.AirCard.pm25 TextBlock.AirLab">
+            <Setter Property="Foreground" Value="{DynamicResource AirPm25InkBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.pm10 Border.AirAccent">
+            <Setter Property="Background" Value="{DynamicResource AirPm10Brush}" />
+        </Style>
+        <Style Selector="Border.AirCard.pm10 TextBlock.AirLab">
+            <Setter Property="Foreground" Value="{DynamicResource AirPm10InkBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.hcho Border.AirAccent">
+            <Setter Property="Background" Value="{DynamicResource AirHchoBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.hcho TextBlock.AirLab">
+            <Setter Property="Foreground" Value="{DynamicResource AirHchoInkBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.tvoc Border.AirAccent">
+            <Setter Property="Background" Value="{DynamicResource AirTvocBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.tvoc TextBlock.AirLab">
+            <Setter Property="Foreground" Value="{DynamicResource AirTvocInkBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.co2 Border.AirAccent">
+            <Setter Property="Background" Value="{DynamicResource AirCo2Brush}" />
+        </Style>
+        <Style Selector="Border.AirCard.co2 TextBlock.AirLab">
+            <Setter Property="Foreground" Value="{DynamicResource AirCo2InkBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.good TextBlock.AirValue">
+            <Setter Property="Foreground" Value="{DynamicResource AirGoodTextBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.warn TextBlock.AirValue">
+            <Setter Property="Foreground" Value="{DynamicResource AirMildTextBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard.bad TextBlock.AirValue">
+            <Setter Property="Foreground" Value="{DynamicResource AirBadTextBrush}" />
+        </Style>
+        <Style Selector="Border.AirGrade">
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.AirGrade TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+        </Style>
+        <Style Selector="Border.AirGrade.is-good">
+            <Setter Property="Background" Value="{DynamicResource GreenSoftBrush}" />
+        </Style>
+        <Style Selector="Border.AirGrade.is-good TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+        </Style>
+        <Style Selector="Border.AirGrade.is-mild">
+            <Setter Property="Background" Value="{DynamicResource AmberSoftBrush}" />
+        </Style>
+        <Style Selector="Border.AirGrade.is-mild TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AmberTextBrush}" />
+        </Style>
+        <Style Selector="Border.AirGrade.is-poor">
+            <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
+        </Style>
+        <Style Selector="Border.AirGrade.is-poor TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+        </Style>
+        <Style Selector="Border.AirCard:pointerover Button.TrendPreviewTag, StackPanel.detail-always Border.AirCard Button.TrendPreviewTag">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+
         <!-- 离线数量：颜色只走样式，元素上写本地 Foreground 会压过 is-warn 覆盖 -->
         <Style Selector="TextBlock.OfflineTag">
             <Setter Property="FontSize" Value="10.5" />
