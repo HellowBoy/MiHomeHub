@@ -192,11 +192,70 @@ public partial class XiaoAiFloatCaptionWindow : Window
         ApplyTheme("ai");
 
         ShowAt(anchor);
+        PresentReplyAudio(bodyText, autoDismiss);
+        StartOutsideClickWatch();
+    }
+
+    public void ShowSpeakerSent(Window anchor, string message, TimeSpan autoDismiss)
+    {
+        StopWaitAnimation();
+        _actionCallback = null;
+        _mode = CaptionBubbleMode.SpeakerSent;
+
+        IsHitTestVisible = true;
+        CloseBtn.IsVisible = true;
+        HintText.IsVisible = false;
+        WaitingRow.IsVisible = false;
+        QuoteText.IsVisible = false;
+        ActionBtn.IsVisible = false;
+        BodyScroll.IsVisible = true;
+        var bodyText = string.IsNullOrWhiteSpace(message) ? "已发送到小爱同学" : message.Trim();
+        CaptionText.Text = bodyText;
+        CaptionText.TextAlignment = TextAlignment.Left;
+        BadgeText.Text = "小爱同学";
+        ApplyTheme("send");
+
+        ShowAt(anchor);
+        PresentReplyAudio(bodyText, autoDismiss);
+        StartOutsideClickWatch();
+    }
+
+    public void ShowError(Window anchor, string message, TimeSpan autoDismiss)
+    {
+        StopWaitAnimation();
+        _actionCallback = null;
+        _mode = CaptionBubbleMode.Error;
+
+        IsHitTestVisible = true;
+        CloseBtn.IsVisible = true;
+        HintText.IsVisible = false;
+        WaitingRow.IsVisible = false;
+        QuoteText.IsVisible = false;
+        ActionBtn.IsVisible = false;
+        BodyScroll.IsVisible = true;
+        var bodyText = string.IsNullOrWhiteSpace(message) ? "识别失败，请重试" : message.Trim();
+        CaptionText.Text = bodyText;
+        CaptionText.TextAlignment = TextAlignment.Left;
+        BadgeText.Text = "语音识别";
+        ApplyTheme("error");
+
+        ShowAt(anchor);
+        PresentReplyAudio(bodyText, autoDismiss);
+        StartOutsideClickWatch();
+    }
+
+    private bool IsReplyMode =>
+        _mode is CaptionBubbleMode.AiResult or CaptionBubbleMode.SpeakerSent or CaptionBubbleMode.Error;
+
+    private void PresentReplyAudio(string text, TimeSpan autoDismiss)
+    {
+        AutoSpeakBar.IsVisible = true;
+        UpdateAutoSpeakVisual();
         _pendingDismiss = autoDismiss > TimeSpan.Zero ? autoDismiss : null;
         _hasPausedSpeech = false;
-        if (Services.AppSettingsStore.AiFloatAutoSpeak)
+        if (Services.AppSettingsStore.AiFloatAutoSpeak && !string.IsNullOrWhiteSpace(text))
         {
-            SpeakCurrentReply(bodyText);
+            SpeakCurrentReply(text);
         }
         else
         {
@@ -204,61 +263,6 @@ public partial class XiaoAiFloatCaptionWindow : Window
             Services.Speech.TtsService.Stop();
             ScheduleDismiss(autoDismiss);
         }
-        StartOutsideClickWatch();
-    }
-
-    public void ShowSpeakerSent(Window anchor, string message, TimeSpan autoDismiss)
-    {
-        StopWaitAnimation();
-        Services.Speech.TtsService.Stop();
-        _isSpeaking = false;
-        _hasPausedSpeech = false;
-        _actionCallback = null;
-        _mode = CaptionBubbleMode.SpeakerSent;
-
-        IsHitTestVisible = true;
-        CloseBtn.IsVisible = true;
-        AutoSpeakBar.IsVisible = false;
-        HintText.IsVisible = false;
-        WaitingRow.IsVisible = false;
-        QuoteText.IsVisible = false;
-        ActionBtn.IsVisible = false;
-        BodyScroll.IsVisible = true;
-        CaptionText.Text = message;
-        CaptionText.TextAlignment = TextAlignment.Left;
-        BadgeText.Text = "小爱同学";
-        ApplyTheme("send");
-
-        ShowAt(anchor);
-        ScheduleDismiss(autoDismiss);
-        StartOutsideClickWatch();
-    }
-
-    public void ShowError(Window anchor, string message, TimeSpan autoDismiss)
-    {
-        StopWaitAnimation();
-        Services.Speech.TtsService.Stop();
-        _isSpeaking = false;
-        _hasPausedSpeech = false;
-        _actionCallback = null;
-        _mode = CaptionBubbleMode.Error;
-
-        IsHitTestVisible = true;
-        CloseBtn.IsVisible = true;
-        AutoSpeakBar.IsVisible = false;
-        HintText.IsVisible = false;
-        WaitingRow.IsVisible = false;
-        QuoteText.IsVisible = false;
-        ActionBtn.IsVisible = false;
-        BodyScroll.IsVisible = true;
-        CaptionText.Text = message;
-        CaptionText.TextAlignment = TextAlignment.Left;
-        BadgeText.Text = "语音识别";
-        ApplyTheme("error");
-
-        ShowAt(anchor);
-        ScheduleDismiss(autoDismiss);
-        StartOutsideClickWatch();
     }
 
     public void Dismiss()
@@ -500,14 +504,14 @@ public partial class XiaoAiFloatCaptionWindow : Window
         {
             _isSpeaking = false;
             _hasPausedSpeech = false;
-            if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
+            if (!_isHovered && _pendingDismiss is { } delay && IsVisible && IsReplyMode)
                 ScheduleDismiss(delay);
         }));
     }
 
     private void OnReplayClick(object? sender, RoutedEventArgs e)
     {
-        if (_mode != CaptionBubbleMode.AiResult || string.IsNullOrWhiteSpace(CaptionText.Text)) return;
+        if (!IsReplyMode || string.IsNullOrWhiteSpace(CaptionText.Text)) return;
         StartReplaySpin();
         if (!Services.AppSettingsStore.AiFloatAutoSpeak)
         {
@@ -560,10 +564,10 @@ public partial class XiaoAiFloatCaptionWindow : Window
                 _isSpeaking = false;
                 Services.Speech.TtsService.Pause();
             }
-            if (!_isHovered && _pendingDismiss is { } delay && IsVisible && _mode == CaptionBubbleMode.AiResult)
+            if (!_isHovered && _pendingDismiss is { } delay && IsVisible && IsReplyMode)
                 ScheduleDismiss(delay);
         }
-        else if (_mode == CaptionBubbleMode.AiResult)
+        else if (IsReplyMode)
         {
             if (_hasPausedSpeech)
             {
