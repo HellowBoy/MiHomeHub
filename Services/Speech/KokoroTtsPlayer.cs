@@ -99,27 +99,48 @@ public static class KokoroTtsPlayer
                 var tts = EnsureModel();
                 if (ct.IsCancellationRequested) return;
 
-                // 按句推理与播放：第 1 句生成完立即出声，避免长回复整段等完
-                for (var i = 0; i < sentences.Count; i++)
-                {
-                    var audio = tts.Generate(sentences[i], 1.0f, speakerId);
-                    if (ct.IsCancellationRequested) return;
-                    var samples = audio.Samples;
-                    var rate = audio.SampleRate;
-                    if (samples is null || samples.Length == 0 || rate <= 0)
-                    {
-                        if (i == 0) onFallback?.Invoke();
-                        else onCompleted?.Invoke();
-                        return;
-                    }
+            // 按句流水线推理与播放：第 1 句生成完立即出声，同时在播放期间预合成下一句，彻底消除句间等待
+            var nextGenTask = Task.Run(() =>
+            {
+                if (ct.IsCancellationRequested) return (Samples: (float[]?)null, Rate: 0);
+                var a = tts.Generate(sentences[0], 1.0f, speakerId);
+                return (Samples: a.Samples, Rate: a.SampleRate);
+            }, ct);
 
-                    var doneTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    PlayFloatPcm(samples, rate, myGen, ct, () => doneTcs.TrySetResult());
-                    await doneTcs.Task.ConfigureAwait(false);
-                    if (ct.IsCancellationRequested) return;
+            for (var i = 0; i < sentences.Count; i++)
+            {
+                var (samples, rate) = await nextGenTask.ConfigureAwait(false);
+                if (ct.IsCancellationRequested) return;
+                if (samples is null || samples.Length == 0 || rate <= 0)
+                {
+                    if (i == 0) onFallback?.Invoke();
+                    else onCompleted?.Invoke();
+                    return;
                 }
 
-                onCompleted?.Invoke();
+                // 播放当前句期间提前合成下一句（串行复用单一 OfflineTts，不争抢 CPU）
+                Task<(float[]? Samples, int Rate)>? prefetch = (i + 1 < sentences.Count)
+                    ? Task.Run(() =>
+                    {
+                        if (ct.IsCancellationRequested) return (Samples: (float[]?)null, Rate: 0);
+                        var nextText = sentences[i + 1];
+                        var a = tts.Generate(nextText, 1.0f, speakerId);
+                        return (Samples: a.Samples, Rate: a.SampleRate);
+                    }, ct)
+                    : null;
+
+                var doneTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                PlayFloatPcm(samples, rate, myGen, ct, () => doneTcs.TrySetResult());
+                await doneTcs.Task.ConfigureAwait(false);
+                if (ct.IsCancellationRequested) return;
+
+                if (prefetch is null)
+                {
+                    onCompleted?.Invoke();
+                    return;
+                }
+                nextGenTask = prefetch;
+            }
             }
             catch (OperationCanceledException)
             {
@@ -211,7 +232,7 @@ public static class KokoroTtsPlayer
             cfg.Model.Kokoro.Tokens = Path.Combine(dir, "tokens.txt");
             cfg.Model.Kokoro.DataDir = Directory.Exists(espeakDir) ? espeakDir : "";
             cfg.Model.Kokoro.Lexicon = string.Join(",", lexicons);
-            cfg.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+            cfg.Model.NumThreads = Math.Clamp(Environment.ProcessorCount - 1, 2, 8);
             cfg.Model.Provider = "cpu";
             cfg.Model.Debug = 0;
             cfg.MaxNumSentences = 1;
@@ -231,7 +252,11 @@ public static class KokoroTtsPlayer
             try { cts.Cancel(); } catch { }
             try { cts.Dispose(); } catch { }
         }
+        StopWaveLocked();
+    }
 
+    private static void StopWaveLocked()
+    {
         var wo = _waveOut;
         _waveOut = null;
         if (wo is not null)
@@ -262,6 +287,7 @@ public static class KokoroTtsPlayer
         lock (PlayGate)
         {
             if (myGen != _generation || ct.IsCancellationRequested) return;
+            StopWaveLocked();
             var ms = new MemoryStream(bytes, writable: false);
             var format = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1);
             var reader = new RawSourceWaveStream(ms, format);
@@ -279,8 +305,9 @@ public static class KokoroTtsPlayer
                 lock (PlayGate)
                 {
                     completedNormally = myGen == _generation && !_isPaused && !ct.IsCancellationRequested;
+                    // 单句播放完只释放音频句柄，绝不能取消整段 _cts，否则第 2 句及以后会被截断！
                     if (ReferenceEquals(_waveOut, waveOut))
-                        StopLocked();
+                        StopWaveLocked();
                 }
                 if (completedNormally) onCompleted?.Invoke();
             };

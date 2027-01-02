@@ -182,7 +182,11 @@ public static class EdgeTtsPlayer
             try { cts.Cancel(); } catch { }
             try { cts.Dispose(); } catch { }
         }
+        StopWaveLocked();
+    }
 
+    private static void StopWaveLocked()
+    {
         var wo = _waveOut;
         _waveOut = null;
         if (wo is not null)
@@ -213,6 +217,7 @@ public static class EdgeTtsPlayer
         lock (Gate)
         {
             if (myGen != _generation || ct.IsCancellationRequested) return;
+            StopWaveLocked();
             var ms = new MemoryStream(mp3Bytes, writable: false);
             var reader = new Mp3FileReader(ms);
             waveOut = new WaveOutEvent { DesiredLatency = 80 };
@@ -229,8 +234,9 @@ public static class EdgeTtsPlayer
                 lock (Gate)
                 {
                     completedNormally = myGen == _generation && !_isPaused && !ct.IsCancellationRequested;
+                    // 单句播放完只释放音频句柄，绝不能取消整段 _cts，否则第 2 句及以后会被截断！
                     if (ReferenceEquals(_waveOut, waveOut))
-                        StopLocked();
+                        StopWaveLocked();
                 }
                 if (completedNormally) onCompleted?.Invoke();
             };
