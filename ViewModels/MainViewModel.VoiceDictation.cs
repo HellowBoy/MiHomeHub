@@ -407,6 +407,8 @@ public partial class MainViewModel
         }
     }
 
+    private int _floatingAiRequestSeq;
+
     /// <summary>
     /// 悬浮窗上滑语音分流（不再主动弹出 AI 小爱管家窗口）：
     /// 1. 明确的本软件界面/MCP 控制指令直接静默执行，结果展示在圆环旁紫蓝气泡内；
@@ -415,15 +417,27 @@ public partial class MainViewModel
     /// </summary>
     private async Task RouteFloatingVoiceToAiAsync(string clean)
     {
+        var reqId = System.Threading.Interlocked.Increment(ref _floatingAiRequestSeq);
+        bool IsStale() => reqId != System.Threading.Volatile.Read(ref _floatingAiRequestSeq);
+
         var direct = FloatingAiCommandRouter.TryMatch(clean);
         if (direct is not null)
         {
-            var call = new AiToolCall($"float-{Guid.NewGuid():N}", direct.ToolName, direct.ArgumentsJson);
-            var result = await AiHomeTools.ExecuteAsync(call, BuildMcpToolContext());
-            var msg = ExtractToolMessage(result.Content, clean);
-            FloatingCaptionUpdated?.Invoke(result.Ok
-                ? new(FloatingCaptionKind.AiResult, clean, msg)
-                : new(FloatingCaptionKind.Error, clean, msg));
+            try
+            {
+                var call = new AiToolCall($"float-{Guid.NewGuid():N}", direct.ToolName, direct.ArgumentsJson);
+                var result = await AiHomeTools.ExecuteAsync(call, BuildMcpToolContext());
+                if (IsStale()) return;
+                var msg = ExtractToolMessage(result.Content, clean);
+                FloatingCaptionUpdated?.Invoke(result.Ok
+                    ? new(FloatingCaptionKind.AiResult, clean, msg)
+                    : new(FloatingCaptionKind.Error, clean, msg));
+            }
+            catch (Exception ex)
+            {
+                if (!IsStale())
+                    FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, clean, $"指令执行失败：{ex.Message}"));
+            }
             return;
         }
 
@@ -443,9 +457,15 @@ public partial class MainViewModel
         }
         catch (Exception ex)
         {
-            FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, clean, $"AI 回复失败：{ex.Message}"));
+            if (!IsStale())
+                FloatingCaptionUpdated?.Invoke(new(FloatingCaptionKind.Error, clean, $"AI 回复失败：{ex.Message}"));
             return;
         }
+
+        if (IsStale()) return;
+
+        // 若本轮触发了会话重置导致 Count < startIndex，从 0 开始向后回溯以免漏掉回复
+        if (startIndex > AiChat.Messages.Count) startIndex = 0;
 
         // 从本轮新增消息里提取最终助手回复、错误或交互卡片提示
         string? reply = null;
