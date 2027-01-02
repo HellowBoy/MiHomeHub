@@ -44,10 +44,34 @@ public partial class SpeechSettingsVm : ObservableObject
 
     public string AutoSpeakVolumeText => $"{AutoSpeakVolume}%";
 
+    [ObservableProperty] private string _voiceHintText = "";
+    public bool ShowVoiceHint => !string.IsNullOrWhiteSpace(VoiceHintText);
+
+    partial void OnVoiceHintTextChanged(string value) => OnPropertyChanged(nameof(ShowVoiceHint));
+
+    private void UpdateVoiceHintForSelection(string? key)
+    {
+        if (TtsVoiceCatalog.IsKokoroVoice(key) && !LocalTtsModelManager.IsKokoroInstalled())
+            VoiceHintText = "当前所选为 Kokoro 离线音色，模型尚未下载，试听/播报将暂用系统默认语音；请先点击下方「下载」按钮。";
+        else
+            VoiceHintText = "";
+    }
+
+    private void RefreshVoiceOptions()
+    {
+        var current = AutoSpeakVoiceKey;
+        AutoSpeakVoiceOptions = TtsVoiceCatalog.GetAllVoices()
+            .Select(v => new OptionItem { Label = v.Label, Value = v.Key }).ToList();
+        OnPropertyChanged(nameof(AutoSpeakVoiceOptions));
+        if (!string.IsNullOrEmpty(current))
+            AutoSpeakVoiceKey = current;
+    }
+
     partial void OnAutoSpeakVoiceKeyChanged(string value)
     {
         if (_loading || string.IsNullOrWhiteSpace(value)) return;
         AppSettingsStore.SetAiFloatAutoSpeakVoice(value);
+        UpdateVoiceHintForSelection(value);
         if (TtsVoiceCatalog.IsKokoroVoice(value))
             KokoroTtsPlayer.WarmUpAsync();
     }
@@ -108,6 +132,8 @@ public partial class SpeechSettingsVm : ObservableObject
         {
             await LocalTtsModelManager.DownloadAndInstallKokoroAsync(progress, _kokoroDownloadCts.Token);
             RefreshKokoroStatus();
+            RefreshVoiceOptions();
+            UpdateVoiceHintForSelection(AutoSpeakVoiceKey);
         }
         catch (OperationCanceledException)
         {
@@ -135,6 +161,8 @@ public partial class SpeechSettingsVm : ObservableObject
         {
             LocalTtsModelManager.DeleteKokoro();
             RefreshKokoroStatus();
+            RefreshVoiceOptions();
+            UpdateVoiceHintForSelection(AutoSpeakVoiceKey);
         }
         catch (Exception ex)
         {
@@ -268,6 +296,7 @@ public partial class SpeechSettingsVm : ObservableObject
         OnPropertyChanged(nameof(AutoSpeakVoiceOptions));
         AutoSpeakVoiceKey = AppSettingsStore.AiFloatAutoSpeakVoice;
         RefreshKokoroStatus();
+        UpdateVoiceHintForSelection(AutoSpeakVoiceKey);
         AutoSpeakVolume = AppSettingsStore.AiFloatAutoSpeakVolume;
         Token = config.Token;
         _loading = false;

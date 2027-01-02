@@ -62,20 +62,41 @@ public static class TtsVoiceCatalog
     public static string ExtractLocalTokenId(string key) =>
         key.StartsWith(LocalPrefix, StringComparison.OrdinalIgnoreCase) ? key[LocalPrefix.Length..] : "";
 
-    /// <summary>枚举全部可选音色（Kokoro 离线多音色 + Edge 在线神经语音 + 本机 OneCore/SAPI 离线语音）。</summary>
+    /// <summary>
+    /// 枚举全部可选音色并按「立即可用优先」合理排序：
+    /// - Kokoro 已下载：Kokoro（离线可商用） → Edge（在线） → 系统离线；
+    /// - Kokoro 未下载：Edge（在线） → 系统离线 → Kokoro（标注「需先下载」）。
+    /// </summary>
     public static IReadOnlyList<TtsVoiceOption> GetAllVoices()
     {
+        var kokoroReady = LocalTtsModelManager.IsKokoroInstalled();
         var list = new List<TtsVoiceOption>(KokoroVoices.Count + EdgeVoices.Count + 8);
-        list.AddRange(KokoroVoices);
-        list.AddRange(EdgeVoices);
-        list.Add(new TtsVoiceOption(LocalDefaultKey, "系统默认 · 离线语音", false));
 
-        if (!OperatingSystem.IsWindows()) return list;
+        if (kokoroReady)
+        {
+            list.AddRange(KokoroVoices);
+            list.AddRange(EdgeVoices);
+            AddLocalVoices(list);
+        }
+        else
+        {
+            list.AddRange(EdgeVoices);
+            AddLocalVoices(list);
+            foreach (var v in KokoroVoices)
+                list.Add(v with { Label = v.Label.Replace("（Kokoro 离线·商用）", "（Kokoro · 需先下载）", StringComparison.Ordinal) });
+        }
+
+        return list;
+    }
+
+    private static void AddLocalVoices(List<TtsVoiceOption> list)
+    {
+        list.Add(new TtsVoiceOption(LocalDefaultKey, "系统默认 · 离线语音", false));
+        if (!OperatingSystem.IsWindows()) return;
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         TryAddRegistryVoices(list, seen, @"SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens", "OneCore");
         TryAddRegistryVoices(list, seen, @"SOFTWARE\Microsoft\Speech\Voices\Tokens", "SAPI");
-        return list;
     }
 
     private static void TryAddRegistryVoices(

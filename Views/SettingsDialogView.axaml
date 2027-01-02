@@ -2387,8 +2387,12 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                                   Options="{Binding Speech.AutoSpeakVoiceOptions}"
                                                   SelectedValue="{Binding Speech.AutoSpeakVoiceKey, Mode=TwoWay}" />
                             </Grid>
-                            <TextBlock Text="支持 Kokoro 离线多音色（Apache-2.0 可商用）、Edge 在线神经语音与系统离线音色；在线/未下载时自动回退系统离线语音"
+                            <TextBlock Text="支持 Kokoro 离线多音色（Apache-2.0 可商用）、Edge 在线神经语音与系统离线音色；未下载或断网时自动回退系统离线语音"
                                        Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Speech.VoiceHintText}"
+                                       IsVisible="{Binding Speech.ShowVoiceHint}"
+                                       FontSize="11.5" Margin="46,2,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AmberTextBrush}" />
                         </StackPanel>
 
                         <!-- Kokoro 离线多音色模型按需下载（不增大安装包） -->
