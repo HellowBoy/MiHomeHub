@@ -51,6 +51,27 @@ public partial class AiChatWindow : SurfaceWindow
 
     private readonly AiChatVm _vm;
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private bool _allowRealClose;
+    private bool _hasShownOnce;
+
+    /// <summary>彻底关闭窗口（绕过隐藏复用），仅在关闭开发模式或退出应用时调用。</summary>
+    public void ForceClose()
+    {
+        _allowRealClose = true;
+        Close();
+    }
+
+    private void OnPanelHiding()
+    {
+        // 收起面板时退出记录页：下次打开回到对话，而不是停在记录列表
+        if (_vm.IsHistoryOpen) _vm.IsHistoryOpen = false;
+        if (_vm.IsSkillsMenuOpen) _vm.IsSkillsMenuOpen = false;
+        CloseLightbox();
+        // 隐藏时收掉仍在收听的语音输入，别让麦克风留在后台
+        _vm.AbortDictationOnClose();
+        _vm.PersistNow();
+        SavePanelState();
+    }
 
     /// <summary>模板里的标题栏：双击它等于最大化 / 还原。</summary>
     private Panel? _titleBar;
@@ -240,6 +261,17 @@ public partial class AiChatWindow : SurfaceWindow
             if (e.PropertyName != nameof(AiChatVm.IsPinned)) return;
             RestartSaveTimer();
         };
+        Closing += (_, e) =>
+        {
+            // 用户点关闭/Esc 时隐藏复用，避免下次再重建 3,300+ 行 XAML 与玻璃宿主；
+            // 系统关机、应用退出或 ForceClose 时正常销毁。
+            if (!_allowRealClose && e.CloseReason == WindowCloseReason.WindowClosing)
+            {
+                e.Cancel = true;
+                OnPanelHiding();
+                Hide();
+            }
+        };
         Closed += (_, _) =>
         {
             vm.Messages.CollectionChanged -= OnMessagesChanged;
@@ -258,14 +290,7 @@ public partial class AiChatWindow : SurfaceWindow
 
             if (_titleBar is not null) _titleBar.DoubleTapped -= OnTitleBarDoubleTapped;
 
-            // 收起面板时退出记录页：下次打开回到对话，而不是停在记录列表
-            if (vm.IsHistoryOpen) vm.IsHistoryOpen = false;
-
-            CloseLightbox();
-            // 关窗就收掉仍在收听的语音输入，别让麦克风留在后台
-            vm.AbortDictationOnClose();
-            vm.PersistNow();
-            SavePanelState();
+            OnPanelHiding();
         };
 
         // 最大化 / 还原时换字形，窗口状态从系统改（Win+↑、任务栏菜单）也要跟上
@@ -353,8 +378,16 @@ public partial class AiChatWindow : SurfaceWindow
         Activate();
         InputBox.Focus();
 
-        // 首次露面滚到最后一条在 Show() 亮出前完成；带图的消息高度会晚一点撑开，再补一次
-        DispatcherTimer.RunOnce(ScrollToEnd, TimeSpan.FromMilliseconds(120));
+        // 首次露面滚到最后一条在 Show() 亮出前完成；带图消息高度晚点撑开，仅首次显示补一次
+        if (!_hasShownOnce)
+        {
+            _hasShownOnce = true;
+            DispatcherTimer.RunOnce(ScrollToEnd, TimeSpan.FromMilliseconds(120));
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ScrollToEnd, DispatcherPriority.Background);
+        }
     }
 
     /// <summary>存档的窗口尺寸按当前屏幕可用区夹一次，换了小屏也不会整窗落在屏幕外。</summary>

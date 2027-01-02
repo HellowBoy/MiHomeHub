@@ -1767,7 +1767,10 @@ public partial class AiChatVm : ObservableObject
         return null;
     }
 
-    /// <summary>打开面板时注入上下文；重复打开只更新委托，不丢当前会话。</summary>
+    private int _configRefreshRunning;
+
+    /// <summary>打开面板时注入上下文；重复打开只更新委托，不丢当前会话。
+    /// 配置刷新改为后台异步执行，避免点击按钮时在 UI 线程连续打开多次 SQLite 造成卡顿。</summary>
     public void Attach(
         Func<AiHomeSnapshot> snapshot,
         Func<MijiaClient?> client,
@@ -1784,13 +1787,45 @@ public partial class AiChatVm : ObservableObject
         _refresh = refresh;
         _captureCamera = captureCamera;
         _moveCameraPtz = moveCameraPtz;
-        // 其他实例可能刚改过配置，打开面板前先读一遍磁盘
-        AiConfigStore.RefreshFromDisk();
-        SpeechConfigStore.RefreshFromDisk();
-        Draw.Reload();
-        RefreshStatus();
         // 打开面板默认接着上次的对话：当前还是空白就翻回最近一段未归档记录
         RestoreLastSessionIfEmpty();
+        RefreshConfigAsync();
+    }
+
+    private void RefreshConfigAsync()
+    {
+        if (Interlocked.Exchange(ref _configRefreshRunning, 1) != 0) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                AiConfigStore.RefreshFromDisk();
+                SpeechConfigStore.RefreshFromDisk();
+                ImageGenConfigStore.RefreshFromDisk();
+            }
+            catch
+            {
+                // 后台重读失败不阻塞面板打开，沿用当前内存配置
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _configRefreshRunning, 0);
+            }
+
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                Draw.Reload(refreshFromDisk: false);
+                RefreshStatus();
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    Draw.Reload(refreshFromDisk: false);
+                    RefreshStatus();
+                }, DispatcherPriority.Background);
+            }
+        });
     }
 
     /// <summary>

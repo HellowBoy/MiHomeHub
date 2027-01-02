@@ -342,10 +342,10 @@ public sealed partial class AiDrawVm : ObservableObject
         SelectedCountKey = "1";
     }
 
-    /// <summary>打开面板时重读一遍配置：别的实例可能刚改过 Key。</summary>
-    public void Reload()
+    /// <summary>打开面板时重读一遍配置：别的实例可能刚改过 Key；已在后台刷新过时传 false 避免重复读库。</summary>
+    public void Reload(bool refreshFromDisk = true)
     {
-        ImageGenConfigStore.RefreshFromDisk();
+        if (refreshFromDisk) ImageGenConfigStore.RefreshFromDisk();
         RebuildProviders();
         OnPropertyChanged(nameof(AutoSave));
         AutoSave = ImageGenConfigStore.AutoSave;
