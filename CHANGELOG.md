@@ -30,6 +30,16 @@
   - **烟感报警器**：吸顶式光学百叶圆顶；报警态渲染升腾烟雾团、红色脉冲环与告警灯眼。
 - **修复部分设备未显示动画卡片**：补齐 `IsWaterLeakSensor`、`IsGasSensor`（排除燃气热水器）、`IsSmokeSensor`、`IsTempHumiditySensor`（排除空调/温控器/热水器）、`IsLightLuxSensor`、`ShowEnvSensorVisualCard`、`ShowStandaloneLightVisual`（覆盖标记为灯的开关/灯带），`IsDiffuserOrHumidifier` 补充匹配 `香蒸` / `aroma`。
 - **GPL-3.0 第 5(a) 条合规完善**：对比 `main` 分支，为全部修改的 C# 文件补齐 `HellowBoy (modifications)` 修改声明（保留原作者版权），并新增本更新记录文件。
+- **2027-01-02 后续完善（版本号保持 `1.2.2`）**：
+  - **新增台式电脑开机卡动画**：新增 `PcBootVisual`（显示器 + 主机双风扇 + 电源脉冲/信号光点/进度条过渡），正确识别 `cddz.plug.pc*`、`电脑`、`主机` 等设备并从插座类排除。
+  - **温控面板双区升级**：`ThermostatVisual` 升级为左侧 24 道刻度精密表盘 + 右侧模式状态胶囊/室温/湿度/舒适区间提示，去除双层冗余边框并联动 `AcModeLabel`。
+  - **AI 小爱管家性能优化**：关闭窗口改为隐藏复用（退出/关闭开发模式时彻底销毁），将 SQLite 配置刷新移到后台异步执行，消除点击卡顿与闪烁。
+  - **空气小卡双击放大样式统一**：将 `Border.AirCard` 全套样式移至全局 `MainWindowStyles.axaml`，与大卡居中放大效果完全一致。
+  - **悬浮窗语音与 Kokoro 离线多音色 TTS**：
+    - 全部 3 类悬浮窗回复气泡默认开启自动播报；修复 Edge 合成中静音失效、推断 SSML `xml:lang`、增加回退状态事件。
+    - 修复下滑发给音箱先假报成功/吞掉错误/换行未清理问题；修复上滑发给 AI 连续竞态覆盖、直连指令缺 `try/catch` 及 `startIndex` 越界问题。
+    - 接入 **Kokoro-82M** 多音色离线 TTS（Apache-2.0 可商用，按需下载约 125 MB，含 8 中文 + 2 英文音色）；支持首句抢跑分句播报、Edge 2.5s 快速握手超时、Kokoro 后台预热、按「立即可用优先」动态排序与未下载内联提示。
+  - **更新引导教程**：同步更新 `MainViewModel.Onboarding.cs` 的 8 步引导内容，覆盖多家庭布局隔离、悬浮窗全回复播报与 Kokoro、双击大小卡放大、20 类设备动画、场景健康体检、PC 联动与本地 MCP/技能。
 
 ---
 

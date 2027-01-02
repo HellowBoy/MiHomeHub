@@ -103,3 +103,12 @@ Copyright (C) 2026 Feiyu
 - 重新设计灯（现代吊灯体积光锥）、香薰机/加湿器（陶瓷机身与分层超声波雾柱）、天然气卫士（壁挂格栅与火焰声波报警）、温湿度（玻璃温度计与动态水波滴）、水浸（3/4 视角圆盘与三层涟漪）、烟感（吸顶百叶圆顶与升腾烟雾）6 类动画，并补齐水浸/燃气/烟感/温湿度/光照及标记灯具的独立动画卡片与分类识别（`IsDiffuserOrHumidifier` 同步覆盖「香蒸」）。
 - 对比 `main` 分支完成全量源码 GPL-3.0 第 5(a) 条版权与修改标注审计，为全部修改文件补充 `HellowBoy (modifications)` 声明并保留原作者版权；新增 `CHANGELOG.md` 汇总功能更新记录。
 - 所有修改依 **GPL-3.0-only** 许可证提供，完整源码托管于 https://github.com/HellowBoy/MiHomeHub 。
+
+2027-01-02（`v1.2.2` 后续更新 · 维护者：HellowBoy）：
+
+- 新增台式电脑开机卡专属动画（`PcBootVisual`）并识别 `cddz.plug.pc*` / `电脑` / `主机` 等设备；将 `ThermostatVisual` 升级为左精密刻度表盘 + 右模式/环境双区布局。
+- 优化 AI 小爱管家窗口打开速度：关闭时隐藏复用（退出/关闭开发模式时 `ForceClose`），将 SQLite 配置刷新移到后台异步执行。
+- 统一空气小卡样式至 `MainWindowStyles.axaml`，修复双击小卡居中放大与大卡风格不一致问题。
+- 语音与悬浮窗增强：悬浮窗全部 3 类回复气泡默认开启自动播报；修复下滑长文本发送与假报成功问题、上滑连续竞态与异常吞没问题；修复 Edge 合成期间静音失效并拆分 2.5s 快速握手超时；新增开源可商用 **Kokoro-82M** 多音色离线 TTS（Apache-2.0，按需下载，含首句抢跑分句播报、后台预热与立即可用优先排序/提示，详见 `THIRD-PARTY-NOTICES.md`）。
+- 更新首次引导教程内容（`MainViewModel.Onboarding.cs`），同步更新 `CHANGELOG.md` 与 `README.md`；补齐近期修改文件的 GPL-3.0 第 5(a) 条修改标注。
+- 所有修改依 **GPL-3.0-only** 许可证提供，完整源码托管于 https://github.com/HellowBoy/MiHomeHub 。
