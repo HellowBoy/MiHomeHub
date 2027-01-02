@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Feiyu
-// Copyright (C) 2026 HellowBoy
+// Copyright (C) 2026-2027 HellowBoy
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -11,14 +11,32 @@ namespace MiHomeHub.Services.Speech;
 public sealed record TtsVoiceOption(string Key, string Label, bool IsOnline);
 
 /// <summary>
-/// 播报音色目录：同时保留「Edge 在线神经语音」与「Windows 本机离线语音（SAPI / OneCore）」。
+/// 播报音色目录：
+/// - Kokoro-82M 开源可商用离线多音色（Apache-2.0，按需下载）；
+/// - Edge 在线神经语音（免费非官方接口）；
+/// - Windows 本机离线语音（SAPI / OneCore）。
 /// </summary>
 public static class TtsVoiceCatalog
 {
+    public const string KokoroPrefix = "kokoro:";
     public const string EdgePrefix = "edge:";
     public const string LocalPrefix = "local:";
     public const string LocalDefaultKey = "local:default";
     public const string DefaultVoiceKey = "edge:zh-CN-XiaoxiaoNeural";
+
+    public static IReadOnlyList<TtsVoiceOption> KokoroVoices { get; } =
+    [
+        new("kokoro:47", "晓晓 · 自然女声（Kokoro 离线·商用）", false),
+        new("kokoro:48", "晓伊 · 甜美女声（Kokoro 离线·商用）", false),
+        new("kokoro:45", "晓北 · 温柔女声（Kokoro 离线·商用）", false),
+        new("kokoro:46", "晓妮 · 知性女声（Kokoro 离线·商用）", false),
+        new("kokoro:50", "云希 · 阳光男声（Kokoro 离线·商用）", false),
+        new("kokoro:52", "云扬 · 沉稳男声（Kokoro 离线·商用）", false),
+        new("kokoro:49", "云健 · 播音男声（Kokoro 离线·商用）", false),
+        new("kokoro:51", "云夏 · 少年男声（Kokoro 离线·商用）", false),
+        new("kokoro:3", "Heart · 英文女声（Kokoro 离线·商用）", false),
+        new("kokoro:16", "Michael · 英文男声（Kokoro 离线·商用）", false),
+    ];
 
     public static IReadOnlyList<TtsVoiceOption> EdgeVoices { get; } =
     [
@@ -29,6 +47,12 @@ public static class TtsVoiceCatalog
         new("edge:zh-CN-YunjianNeural", "云健 · 播音男声（在线神经）", true),
     ];
 
+    public static bool IsKokoroVoice(string? key) =>
+        !string.IsNullOrWhiteSpace(key) && key.StartsWith(KokoroPrefix, StringComparison.OrdinalIgnoreCase);
+
+    public static int ExtractKokoroSpeakerId(string key) =>
+        IsKokoroVoice(key) && int.TryParse(key[KokoroPrefix.Length..], out var sid) && sid >= 0 ? sid : 47;
+
     public static bool IsEdgeVoice(string? key) =>
         !string.IsNullOrWhiteSpace(key) && key.StartsWith(EdgePrefix, StringComparison.OrdinalIgnoreCase);
 
@@ -38,10 +62,11 @@ public static class TtsVoiceCatalog
     public static string ExtractLocalTokenId(string key) =>
         key.StartsWith(LocalPrefix, StringComparison.OrdinalIgnoreCase) ? key[LocalPrefix.Length..] : "";
 
-    /// <summary>枚举全部可选音色（在线神经语音 + 本机 OneCore/SAPI 离线语音）。</summary>
+    /// <summary>枚举全部可选音色（Kokoro 离线多音色 + Edge 在线神经语音 + 本机 OneCore/SAPI 离线语音）。</summary>
     public static IReadOnlyList<TtsVoiceOption> GetAllVoices()
     {
-        var list = new List<TtsVoiceOption>(EdgeVoices.Count + 8);
+        var list = new List<TtsVoiceOption>(KokoroVoices.Count + EdgeVoices.Count + 8);
+        list.AddRange(KokoroVoices);
         list.AddRange(EdgeVoices);
         list.Add(new TtsVoiceOption(LocalDefaultKey, "系统默认 · 离线语音", false));
 
@@ -70,7 +95,6 @@ public static class TtsVoiceCatalog
                 var display = token.GetValue("") as string;
                 if (string.IsNullOrWhiteSpace(display)) continue;
 
-                // 仅优先展示中文 / 常见英文语音，避免列表过长
                 var fullId = $@"HKEY_LOCAL_MACHINE\{subKeyPath}\{name}";
                 if (!seen.Add(display + "|" + tag)) continue;
                 var shortLabel = display

@@ -27,7 +27,7 @@
 - Avalonia.Svg.Skia：https://github.com/wieslawsoltes/Svg.Skia
 - CommunityToolkit.Mvvm：https://github.com/CommunityToolkit/dotnet
 - QRCoder：https://github.com/codebude/QRCoder
-- Sherpa-ONNX：https://github.com/k2-fsa/sherpa-onnx（Apache-2.0，可选下载的 Paraformer / SenseVoice 模型版权与许可归各自上游仓库）
+- Sherpa-ONNX：https://github.com/k2-fsa/sherpa-onnx（Apache-2.0，可选下载的 Paraformer / SenseVoice 识别模型与 Kokoro-82M `kokoro-int8-multi-lang-v1_0` 多音色离线播报模型版权与许可归各自上游仓库；Kokoro-82M 为 Apache-2.0）
 
 ## 传递依赖（随上述组件引入）
 

@@ -64,6 +64,82 @@ public partial class SpeechSettingsVm : ObservableObject
         TtsService.SetVolume(clamped);
     }
 
+    [ObservableProperty] private bool _isDownloadingKokoro;
+    [ObservableProperty] private double _kokoroDownloadPercent;
+    [ObservableProperty] private string _kokoroStatusText = "";
+    private CancellationTokenSource? _kokoroDownloadCts;
+
+    public bool IsKokoroInstalled => LocalTtsModelManager.IsKokoroInstalled();
+    public bool ShowKokoroDownloadBtn => !IsKokoroInstalled && !IsDownloadingKokoro;
+    public bool ShowKokoroDeleteBtn => IsKokoroInstalled && !IsDownloadingKokoro;
+
+    partial void OnIsDownloadingKokoroChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowKokoroDownloadBtn));
+        OnPropertyChanged(nameof(ShowKokoroDeleteBtn));
+    }
+
+    private void RefreshKokoroStatus()
+    {
+        OnPropertyChanged(nameof(IsKokoroInstalled));
+        OnPropertyChanged(nameof(ShowKokoroDownloadBtn));
+        OnPropertyChanged(nameof(ShowKokoroDeleteBtn));
+        KokoroStatusText = IsKokoroInstalled
+            ? $"已安装（{LocalTtsModelManager.GetKokoroInstalledSizeText()}，含 8 中文 + 2 英文音色）"
+            : $"未安装（{LocalTtsModelManager.KokoroApproxSizeText}，Apache-2.0 可商用，按需下载）";
+    }
+
+    [RelayCommand]
+    private async Task DownloadKokoroAsync()
+    {
+        if (IsDownloadingKokoro) return;
+        IsDownloadingKokoro = true;
+        KokoroDownloadPercent = 0;
+        KokoroStatusText = "准备下载 Kokoro 离线多音色模型…";
+        _kokoroDownloadCts = new CancellationTokenSource();
+        var progress = new Progress<(double Percent, string Status)>(p =>
+        {
+            KokoroDownloadPercent = p.Percent;
+            KokoroStatusText = p.Status;
+        });
+        try
+        {
+            await LocalTtsModelManager.DownloadAndInstallKokoroAsync(progress, _kokoroDownloadCts.Token);
+            RefreshKokoroStatus();
+        }
+        catch (OperationCanceledException)
+        {
+            KokoroStatusText = "已取消下载";
+        }
+        catch (Exception ex)
+        {
+            KokoroStatusText = $"下载失败：{ex.Message}";
+        }
+        finally
+        {
+            _kokoroDownloadCts?.Dispose();
+            _kokoroDownloadCts = null;
+            IsDownloadingKokoro = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelKokoroDownload() => _kokoroDownloadCts?.Cancel();
+
+    [RelayCommand]
+    private void DeleteKokoro()
+    {
+        try
+        {
+            LocalTtsModelManager.DeleteKokoro();
+            RefreshKokoroStatus();
+        }
+        catch (Exception ex)
+        {
+            KokoroStatusText = $"卸载失败：{ex.Message}";
+        }
+    }
+
     [RelayCommand]
     private void PreviewAutoSpeak()
     {
@@ -189,6 +265,7 @@ public partial class SpeechSettingsVm : ObservableObject
             .Select(v => new OptionItem { Label = v.Label, Value = v.Key }).ToList();
         OnPropertyChanged(nameof(AutoSpeakVoiceOptions));
         AutoSpeakVoiceKey = AppSettingsStore.AiFloatAutoSpeakVoice;
+        RefreshKokoroStatus();
         AutoSpeakVolume = AppSettingsStore.AiFloatAutoSpeakVolume;
         Token = config.Token;
         _loading = false;

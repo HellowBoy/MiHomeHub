@@ -2387,8 +2387,34 @@ Tag="3" Click="OnTabClick" Content="外观" />
                                                   Options="{Binding Speech.AutoSpeakVoiceOptions}"
                                                   SelectedValue="{Binding Speech.AutoSpeakVoiceKey, Mode=TwoWay}" />
                             </Grid>
-                            <TextBlock Text="在线神经语音音质更自然，断网时自动回退本机离线语音；也可选系统离线音色"
+                            <TextBlock Text="支持 Kokoro 离线多音色（Apache-2.0 可商用）、Edge 在线神经语音与系统离线音色；在线/未下载时自动回退系统离线语音"
                                        Classes="Hint Sub" Margin="46,0,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Kokoro 离线多音色模型按需下载（不增大安装包） -->
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="46,0,0,0">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Kokoro 离线多音色模型（Apache-2.0）" FontSize="12.5" FontWeight="Medium"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="{Binding Speech.KokoroStatusText}" Classes="Hint Sub"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Button Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
+                                            Content="下载" IsVisible="{Binding Speech.ShowKokoroDownloadBtn}"
+                                            Command="{Binding Speech.DownloadKokoroCommand}" />
+                                    <Button Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
+                                            Content="取消" IsVisible="{Binding Speech.IsDownloadingKokoro}"
+                                            Command="{Binding Speech.CancelKokoroDownloadCommand}" />
+                                    <Button Classes="BtnGhost" Height="28" Padding="12,0" FontSize="12"
+                                            Content="卸载" IsVisible="{Binding Speech.ShowKokoroDeleteBtn}"
+                                            Command="{Binding Speech.DeleteKokoroCommand}" />
+                                </StackPanel>
+                            </Grid>
+                            <ProgressBar Margin="46,0,0,0" Height="4" Minimum="0" Maximum="100"
+                                         Value="{Binding Speech.KokoroDownloadPercent}"
+                                         IsVisible="{Binding Speech.IsDownloadingKokoro}" />
                         </StackPanel>
 
                         <!-- 播报音量：控制小爱管家悬浮气泡本机 TTS 朗读音量 -->
