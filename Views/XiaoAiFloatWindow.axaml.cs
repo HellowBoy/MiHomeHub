@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Feiyu
+// Copyright (C) 2026-2027 HellowBoy (modifications)
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -40,6 +41,12 @@ public partial class XiaoAiFloatWindow : Window
     public XiaoAiFloatWindow()
     {
         InitializeComponent();
+        // 悬浮窗就绪时若当前选用 Kokoro 离线音色，后台静默预热模型以消除首条回复 1~3 秒冷加载延迟
+        if (Services.AppSettingsStore.AiFloatAutoSpeak &&
+            Services.Speech.TtsVoiceCatalog.IsKokoroVoice(Services.AppSettingsStore.AiFloatAutoSpeakVoice))
+        {
+            Services.Speech.KokoroTtsPlayer.WarmUpAsync();
+        }
 
         AddHandler(PointerPressedEvent, (_, _) => AuxiliaryWindowFocus.NoteInteraction(),
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);

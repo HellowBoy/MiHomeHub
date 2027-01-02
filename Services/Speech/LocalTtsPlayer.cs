@@ -74,6 +74,26 @@ public static partial class LocalTtsPlayer
             else
                 result.Add(seg);
         }
+
+        // 首句抢跑优化：若第一句超过 16 字且含逗号/冒号，切出前一小节（>=6 字）优先合成播放
+        if (result.Count > 0 && result[0].Length > 16)
+        {
+            var first = result[0];
+            for (var i = 5; i < Math.Min(first.Length - 4, 24); i++)
+            {
+                if (first[i] is '，' or ',' or '：' or ':')
+                {
+                    var head = first[..(i + 1)].Trim();
+                    var tail = first[(i + 1)..].Trim();
+                    if (head.Length >= 6 && tail.Length >= 4)
+                    {
+                        result[0] = head;
+                        result.Insert(1, tail);
+                    }
+                    break;
+                }
+            }
+        }
         return result;
     }
 

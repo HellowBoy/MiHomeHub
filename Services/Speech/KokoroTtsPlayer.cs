@@ -99,13 +99,9 @@ public static class KokoroTtsPlayer
                 var tts = EnsureModel();
                 if (ct.IsCancellationRequested) return;
 
-            // 按句流水线推理与播放：第 1 句生成完立即出声，同时在播放期间预合成下一句，彻底消除句间等待
-            var nextGenTask = Task.Run(() =>
-            {
-                if (ct.IsCancellationRequested) return (Samples: (float[]?)null, Rate: 0);
-                var a = tts.Generate(sentences[0], 1.0f, speakerId);
-                return (Samples: a.Samples, Rate: a.SampleRate);
-            }, ct);
+            // 按句流水线推理与播放：首句直接在当前后台线程立即合成（少一次线程池调度），播放期间预合成下一句
+            var firstAudio = tts.Generate(sentences[0], 1.0f, speakerId);
+            Task<(float[]? Samples, int Rate)> nextGenTask = Task.FromResult((firstAudio.Samples, firstAudio.SampleRate));
 
             for (var i = 0; i < sentences.Count; i++)
             {
